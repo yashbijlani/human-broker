@@ -1,0 +1,124 @@
+import time
+from dataclasses import dataclass
+from uuid import UUID
+
+import httpx
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.openai_compatible import OpenAICompatibleProvider
+from app.ai.opencode_go import OpenCodeGoProvider
+from app.ai.provider import AIProvider, AIProviderError, AIResponse, ChatMessage, T
+from app.core.config import Settings, get_settings
+from app.core.errors import AIConfigurationError, AppError
+from app.models.entities import AIInvocation
+
+
+@dataclass(frozen=True)
+class AIOperationContext:
+    user_id: UUID | None
+    request_id: str | None
+    operation: str
+
+
+class AIGateway:
+    """The only application-level entry point to model providers."""
+
+    def __init__(
+        self,
+        db: AsyncSession,
+        context: AIOperationContext,
+        settings: Settings | None = None,
+        provider: AIProvider | None = None,
+    ):
+        self.db = db
+        self.context = context
+        self.settings = settings or get_settings()
+        if provider:
+            self.provider = provider
+        else:
+            if not self.settings.ai_api_key:
+                raise AIConfigurationError()
+            providers = {
+                "openai_compatible": OpenAICompatibleProvider,
+                "opencode_go": OpenCodeGoProvider,
+            }
+            provider_type = providers.get(self.settings.ai_provider)
+            if not provider_type:
+                raise AppError(503, "ai_provider_unsupported", "Configured AI provider is unsupported.")
+            if provider_type is OpenCodeGoProvider:
+                self.provider = provider_type(self.settings, session_id=self.context.request_id)
+            else:
+                self.provider = provider_type(self.settings)
+
+    async def _record(
+        self,
+        *,
+        model: str,
+        started: float,
+        success: bool,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+        error_code: str | None = None,
+        metadata: dict | None = None,
+    ) -> None:
+        self.db.add(
+            AIInvocation(
+                user_id=self.context.user_id,
+                request_id=self.context.request_id,
+                provider=self.provider.name,
+                model=model,
+                operation=self.context.operation,
+                latency_ms=round((time.perf_counter() - started) * 1000),
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                success=success,
+                error_code=error_code,
+                metadata_=metadata or {},
+            )
+        )
+        await self.db.flush()
+
+    async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> AIResponse:
+        selected = model or self.settings.ai_fast_model
+        started = time.perf_counter()
+        try:
+            response = await self.provider.chat(messages, model=selected)
+            await self._record(
+                model=response.model,
+                started=started,
+                success=True,
+                input_tokens=response.usage.input_tokens,
+                output_tokens=response.usage.output_tokens,
+            )
+            return response
+        except (AIProviderError, httpx.HTTPError, ValueError, KeyError) as exc:
+            await self._record(model=selected, started=started, success=False, error_code=type(exc).__name__)
+            raise AppError(
+                502,
+                "ai_provider_unavailable",
+                self._public_error(exc, "AI provider unavailable."),
+            ) from exc
+
+    async def structured_output(
+        self, messages: list[ChatMessage], schema: type[T], *, model: str | None = None
+    ) -> T:
+        selected = model or self.settings.ai_reasoning_model
+        started = time.perf_counter()
+        try:
+            response = await self.provider.structured_output(messages, schema, model=selected)
+            await self._record(model=response.model, started=started, success=True, input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens, metadata={"schema": schema.__name__, "protocol": response.protocol})
+            return response.data
+        except (AIProviderError, httpx.HTTPError, ValueError, KeyError, RuntimeError) as exc:
+            await self._record(model=selected, started=started, success=False, error_code=type(exc).__name__)
+            raise AppError(
+                502,
+                "ai_provider_unavailable",
+                self._public_error(exc, "AI provider unavailable or returned invalid structured output."),
+            ) from exc
+
+    @staticmethod
+    def _public_error(exc: Exception, fallback: str) -> str:
+        if isinstance(exc, AIProviderError):
+            status = f" ({exc.status_code})" if exc.status_code else ""
+            return f"{fallback} {exc.provider}/{exc.protocol}{status}: {exc.detail}"
+        return f"{fallback} Check AI_API_KEY, AI_BASE_URL, and configured models."

@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+node_modules/
+.next/
+.next-dev/
+.next-build/
+dist/
+coverage/
+.DS_Store
