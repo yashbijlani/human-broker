@@ -17,6 +17,7 @@ import {
   type ProfileData,
   type UserSummary,
 } from "@/lib/api";
+import { isSupabaseAuthConfigured, supabase } from "@/lib/supabase";
 import { AgentChatSection } from "@/components/AgentChatSection";
 import { AccountModal } from "@/components/AccountModal";
 import { AuthGate } from "@/components/AuthGate";
@@ -100,7 +101,12 @@ export function App() {
           setDemoUsers(demoRes.demo_users);
         }
         const token = getStoredToken();
-        if (token) {
+        let hasSupabaseSession = false;
+        if (isSupabaseAuthConfigured && supabase) {
+          const { data } = await supabase.auth.getSession();
+          hasSupabaseSession = Boolean(data.session);
+        }
+        if (token || hasSupabaseSession) {
           const meRes = await api.me();
           if (mounted) {
             setUser(meRes.user);
