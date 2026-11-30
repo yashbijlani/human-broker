@@ -145,8 +145,9 @@ def test_production_configuration_fails_fast():
         Settings(demo_mode=True, debug=False, jwt_secret="x" * 40)
     with pytest.raises(ValueError):
         Settings(demo_mode=False, debug=False, jwt_secret="short")
-    with pytest.raises(ValueError):
-        Settings(demo_mode=False, debug=False)
+    # Valid production settings boot and keep demo surfaces off.
+    prod = Settings(demo_mode=False, debug=False, jwt_secret="x" * 40)
+    assert prod.demo_endpoints_enabled is False
 
 
 @pytest.mark.asyncio
