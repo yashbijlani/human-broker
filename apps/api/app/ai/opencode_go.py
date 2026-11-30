@@ -3,7 +3,6 @@ import json
 from uuid import uuid4
 
 import httpx
-from pydantic import BaseModel
 
 from app.ai.json_output import parse_and_validate_json
 from app.ai.provider import AIProvider, AIProviderError, AIResponse, AIUsage, ChatMessage, StructuredAIResponse, T
@@ -17,10 +16,8 @@ class OpenCodeProtocol(StrEnum):
 
 class OpenCodeGoProvider(AIProvider):
     name = "opencode_go"
-    # OpenCode Go routes models through different OpenAI protocols. Keep model
-    # routing here so no application service needs endpoint-specific logic.
     RESPONSE_MODELS = {"gpt-5.6-luna"}
-    CHAT_COMPLETION_MODELS = {"glm-5.2", "kimi-k2.6"}
+    CHAT_COMPLETION_MODELS = {"glm-5.2", "glm-5.3-flash", "kimi-k2.6"}
 
     def __init__(
         self,
@@ -29,8 +26,6 @@ class OpenCodeGoProvider(AIProvider):
         session_id: str | None = None,
     ):
         self.settings = settings
-        # OpenCode Go uses this opaque session ID for request routing. It must
-        # not contain user data and is unrelated to authentication.
         self.session_id = session_id or str(uuid4())
         self.client = httpx.AsyncClient(
             base_url=settings.ai_base_url.rstrip("/") + "/",
@@ -48,7 +43,7 @@ class OpenCodeGoProvider(AIProvider):
         normalized = model.lower().strip()
         if normalized in self.RESPONSE_MODELS or "luna" in normalized:
             return OpenCodeProtocol.RESPONSES
-        if normalized in self.CHAT_COMPLETION_MODELS or normalized.startswith(("glm-", "kimi-")):
+        if normalized in self.CHAT_COMPLETION_MODELS or normalized.startswith(("glm-", "kimi-", "gpt-", "claude-", "gemini-")):
             return OpenCodeProtocol.CHAT_COMPLETIONS
         raise AIProviderError(self.name, "unknown", None, f"No OpenCode Go protocol mapping for model '{model}'.")
 
@@ -104,12 +99,12 @@ class OpenCodeGoProvider(AIProvider):
         )
         content = payload.get("output_text")
         if not content:
-            text_parts=[]
+            text_parts = []
             for item in payload.get("output", []):
                 for part in item.get("content", []):
                     if part.get("type") in {"output_text", "text"} and part.get("text"):
                         text_parts.append(part["text"])
-            content="\n".join(text_parts)
+            content = "\n".join(text_parts)
         if not content:
             raise AIProviderError(self.name, OpenCodeProtocol.RESPONSES.value, 200, "Missing response text")
         return AIResponse(content=content, model=payload.get("model", model), protocol=OpenCodeProtocol.RESPONSES.value, usage=self._usage(payload))
@@ -130,8 +125,6 @@ class OpenCodeGoProvider(AIProvider):
                 "It must validate against this JSON Schema:\n" + json.dumps(schema.model_json_schema())
             ),
         )
-        # GLM-5.2's Go endpoint is chat/completions. We intentionally avoid
-        # assuming support for response_format/json_schema and validate text.
         prompt_messages = [*messages, schema_instruction]
         response = await self.chat(prompt_messages, model=selected)
         validated = parse_and_validate_json(response.content, schema)

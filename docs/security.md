@@ -1,7 +1,77 @@
-# Security
+# Security and privacy
 
-Threats include enumeration, contact harvesting, IDOR, spam, stalking, prompt injection, reputation abuse, and sensitive inference leakage. Controls include server-derived identity, centralized authorization, projection-based retrieval, deny-by-default contact access, accepted-introduction message grants, block/report foundations, bounded query/result sizes, pending-introduction limits, and structured errors.
+## Identity
 
-Passwords use Argon2 through `pwdlib`; JWTs expire after 24 hours. Production must rotate a strong secret, terminate TLS, add refresh-token rotation, CSRF controls if cookies replace bearer tokens, distributed rate limiting, encrypted backups, audit retention, content moderation, and database roles/RLS as defense in depth.
+- Local accounts: Argon2 password hashes (`pwdlib`), HS256 JWT (72h) minted with `JWT_SECRET`
+  and an `iss` marker so a deleted account is never re-provisioned from its own token.
+- Supabase Auth: HS256 legacy secrets or asymmetric keys verified through JWKS
+  (`SUPABASE_URL`); first-seen identities are provisioned into `users`/`profiles`.
+- Every data access is filtered by the authenticated user id. Supabase RLS policies exist for
+  owner-scoped tables as defense in depth; the API itself uses a service role.
 
-Logs should contain request/user IDs, operation, model, timing, token counts, counts, policy decision codes, and errors—not raw profile/message content. Retrieved content is sanitized and always marked as untrusted data.
+## Startup posture
+
+When `DEBUG=false` the settings validator refuses to boot if `DEMO_MODE` is still true or
+`JWT_SECRET` is shorter than 32 characters. Two silent production hazards become a crash at
+deploy time rather than a discovery at incident time.
+
+## Authorization
+
+- Incoming requests are readable and actionable only by their recipient.
+- Outgoing requests are readable only by their sender.
+- Blocks are one-directional to create, symmetric in effect.
+- `DELETE /api/account` and `GET /api/account/export` operate only on the caller.
+
+## Untrusted content
+
+Other users' `profile.md` and reasons are attacker-controlled text. Defenses:
+
+1. Delimited in `<untrusted_*_data>` blocks with an explicit instruction contract.
+2. Sanitizer strips instruction-like lines, delimiter escapes, and code fences; bounds length.
+3. Compatibility/match scores are blended 50/50 with a deterministic keyword-overlap baseline
+   and hard-capped (±20 compatibility, ±15 match).
+4. External packets ignore client-supplied profile text entirely.
+
+## Sharing and privacy
+
+- `profile.md` is shared only after explicit approval, and only the sections not marked private.
+- Contact details are optional and revealed only after an introduction is accepted.
+- Agent-to-agent payloads carry no email addresses, tokens, or internal ids beyond display
+  identity.
+- Account deletion removes rows (cascades) and the wiki mirror directory.
+
+## Abuse
+
+DB-backed: daily outreach cap, one pending request per pair (partial unique index), decline
+cooldown, daily model-call budget. In-process (or Redis) sliding windows on
+auth/chat/outreach/respond. Blocks remove a pair from discovery and inbox. Reports are
+token-gated for operator review.
+
+## Read state
+
+`incoming_seen_at` / `outgoing_seen_at` drive unread indicators. They are bookkeeping
+timestamps only — no content is derived from them and they are never exposed to other users.
+
+## Concurrency
+
+Dispatch writes inside a savepoint and treats a unique violation as "already contacted", so a
+double-submit or two concurrent approvals cannot duplicate outreach.
+
+## Email
+
+Notifications are opt-in per account and include a signed, expiring unsubscribe link plus
+`List-Unsubscribe` / `List-Unsubscribe-Post` headers, so one click from a mail client disables
+them without a session. `PUBLIC_BASE_URL` must be set for the links to appear; without it the
+preference toggle in Account is the only path.
+
+## Secrets and logs
+
+- Keys live in `.env`/`.env.prod` (gitignored); the browser receives no provider credentials.
+- Logs carry request id, route, status, duration, and error type — never prompt or profile content.
+- `SENTRY_DSN` enables error reporting with PII disabled.
+
+## Known gaps
+
+Email verification/password reset (to be delegated to Supabase Auth), moderation of profile
+content beyond reporting, per-field contact consent granularity, and CSRF/cookie hardening if
+bearer tokens are ever moved into cookies.

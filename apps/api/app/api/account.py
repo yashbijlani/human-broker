@@ -1,0 +1,171 @@
+import shutil
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agent.engine import PersonalAgentEngine
+from app.api.deps import get_current_user
+from app.api.requests import _serialize_request
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.errors import AppError
+from app.core.moderation import list_blocks
+from app.models.entities import (
+    AgentMessage,
+    AIInvocation,
+    IntroductionRequest,
+    PendingOutreach,
+    User,
+)
+
+router = APIRouter(prefix="/account", tags=["account"])
+
+
+class PreferencesPayload(BaseModel):
+    notifications_enabled: bool | None = None
+    contact_note: str | None = Field(default=None, max_length=240)
+
+
+@router.get("/export")
+async def export_account(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Full machine-readable export of everything the account holds."""
+    engine = PersonalAgentEngine(db=db)
+    profile = await engine.ensure_profile(current_user)
+
+    messages = (
+        await db.scalars(
+            select(AgentMessage)
+            .where(AgentMessage.user_id == current_user.id)
+            .order_by(AgentMessage.created_at.asc())
+        )
+    ).all()
+    outgoing = (
+        await db.scalars(
+            select(IntroductionRequest)
+            .where(IntroductionRequest.sender_id == current_user.id)
+            .order_by(IntroductionRequest.created_at.asc())
+        )
+    ).all()
+    incoming = (
+        await db.scalars(
+            select(IntroductionRequest)
+            .where(IntroductionRequest.recipient_id == current_user.id)
+            .order_by(IntroductionRequest.created_at.asc())
+        )
+    ).all()
+    pending = (
+        await db.scalars(
+            select(PendingOutreach).where(PendingOutreach.user_id == current_user.id)
+        )
+    ).all()
+
+    since = datetime.now(timezone.utc) - timedelta(days=30)
+    usage_calls = await db.scalar(
+        select(func.count())
+        .select_from(AIInvocation)
+        .where(AIInvocation.user_id == current_user.id, AIInvocation.created_at >= since)
+    ) or 0
+    tokens_in = await db.scalar(
+        select(func.coalesce(func.sum(AIInvocation.input_tokens), 0)).where(
+            AIInvocation.user_id == current_user.id, AIInvocation.created_at >= since
+        )
+    ) or 0
+    tokens_out = await db.scalar(
+        select(func.coalesce(func.sum(AIInvocation.output_tokens), 0)).where(
+            AIInvocation.user_id == current_user.id, AIInvocation.created_at >= since
+        )
+    ) or 0
+
+    await db.commit()
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "account": {
+            "id": str(current_user.id),
+            "email": current_user.email,
+            "display_name": current_user.display_name,
+            "agent_name": current_user.agent_name,
+            "agent_handle": current_user.agent_handle,
+            "created_at": current_user.created_at.isoformat(),
+            "notifications_enabled": current_user.notifications_enabled,
+            "contact_note": current_user.contact_note,
+        },
+        "profile": {
+            "profile_markdown": profile.profile_markdown,
+            "wiki_log": profile.wiki_log,
+            "structured_data": profile.structured_data,
+            "profile_approved": profile.profile_approved,
+            "hidden_sections": profile.hidden_sections or [],
+            "version": profile.version,
+        },
+        "blocks": await list_blocks(db, current_user),
+        "messages": [
+            {
+                "role": m.role,
+                "content": m.content,
+                "metadata": m.metadata_,
+                "created_at": m.created_at.isoformat(),
+            }
+            for m in messages
+        ],
+        "outgoing_requests": [_serialize_request(r) for r in outgoing],
+        "incoming_requests": [_serialize_request(r) for r in incoming],
+        "pending_outreaches": [
+            {
+                "search_intent": p.search_intent,
+                "search_criteria": p.search_criteria,
+                "selected_candidates": p.selected_candidates,
+                "status": p.status,
+                "created_at": p.created_at.isoformat(),
+            }
+            for p in pending
+        ],
+        "usage_last_30_days": {
+            "ai_calls": int(usage_calls),
+            "input_tokens": int(tokens_in),
+            "output_tokens": int(tokens_out),
+        },
+    }
+
+
+@router.patch("")
+async def update_account_preferences(
+    payload: PreferencesPayload,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if payload.notifications_enabled is not None:
+        current_user.notifications_enabled = payload.notifications_enabled
+    if payload.contact_note is not None:
+        current_user.contact_note = payload.contact_note.strip()[:240] or None
+    await db.commit()
+    return {
+        "notifications_enabled": current_user.notifications_enabled,
+        "contact_note": current_user.contact_note,
+    }
+
+
+@router.delete("")
+async def delete_account(
+    confirm: str = Query(..., description='Must be exactly "DELETE"'),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Irreversible account deletion: database rows and the wiki mirror directory."""
+    if confirm != "DELETE":
+        raise AppError(400, "confirmation_required", 'Send ?confirm=DELETE to delete the account.')
+
+    user_id = current_user.id
+    await db.delete(current_user)
+    await db.commit()
+
+    shutil.rmtree(
+        f"{get_settings().wiki_storage_dir}/{user_id}",
+        ignore_errors=True,
+    )
+    return {"deleted": True}

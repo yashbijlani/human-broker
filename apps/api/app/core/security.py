@@ -1,13 +1,96 @@
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from uuid import UUID
+
 import jwt
+from jwt import PyJWKClient
 from pwdlib import PasswordHash
+
 from app.core.config import get_settings
 
 passwords = PasswordHash.recommended()
-def hash_password(value: str) -> str: return passwords.hash(value)
-def verify_password(value: str, hashed: str) -> bool: return passwords.verify(value, hashed)
-def create_token(user_id: UUID) -> str:
-    return jwt.encode({"sub": str(user_id), "exp": datetime.now(timezone.utc) + timedelta(hours=24)}, get_settings().jwt_secret, algorithm="HS256")
+
+# Marks tokens minted by this service, so a deleted account is not re-provisioned
+# from its own (still cryptographically valid) token.
+LOCAL_ISSUER = "human-broker-local"
+
+
+def hash_password(value: str) -> str:
+    return passwords.hash(value)
+
+
+def verify_password(value: str, hashed: str) -> bool:
+    if not hashed:
+        return False
+    return passwords.verify(value, hashed)
+
+
+def _normalize_secret(secret: str) -> str:
+    return secret if len(secret.encode("utf-8")) >= 32 else secret.ljust(32, "0")
+
+
+def _hs256_secrets() -> list[str]:
+    settings = get_settings()
+    secrets = [_normalize_secret(settings.jwt_secret), settings.jwt_secret]
+    if settings.supabase_jwt_secret and settings.supabase_jwt_secret not in secrets:
+        secrets.insert(0, settings.supabase_jwt_secret)
+    return secrets
+
+
+@lru_cache
+def _jwks_client(supabase_url: str) -> PyJWKClient:
+    """Supabase projects sign with asymmetric (ECC/RSA) keys; verify via JWKS."""
+    base = supabase_url.rstrip("/")
+    return PyJWKClient(f"{base}/auth/v1/.well-known/jwks.json")
+
+
+def create_token(user_id: UUID, email: str | None = None) -> str:
+    payload = {
+        "sub": str(user_id),
+        "iss": LOCAL_ISSUER,
+        "exp": datetime.now(timezone.utc) + timedelta(hours=72),
+    }
+    if email:
+        payload["email"] = email
+    return jwt.encode(payload, _normalize_secret(get_settings().jwt_secret), algorithm="HS256")
+
+
+def verify_token(token: str) -> dict:
+    """Verify a bearer token from local auth (HS256) or Supabase Auth (HS256 legacy or JWKS)."""
+    header = jwt.get_unverified_header(token)
+    algorithm = str(header.get("alg", "HS256"))
+
+    if algorithm.upper() == "HS256":
+        last_error: Exception | None = None
+        for secret in _hs256_secrets():
+            try:
+                return jwt.decode(
+                    token,
+                    secret,
+                    algorithms=["HS256"],
+                    options={"verify_aud": False},
+                )
+            except Exception as exc:  # try the next candidate secret
+                last_error = exc
+        raise ValueError("Invalid token") from last_error
+
+    settings = get_settings()
+    if not settings.supabase_url:
+        raise ValueError(
+            "Asymmetric JWT received but SUPABASE_URL is not configured for JWKS verification."
+        )
+
+    signing_key = _jwks_client(settings.supabase_url).get_signing_key_from_jwt(token)
+    issuer = settings.supabase_url.rstrip("/") + "/auth/v1"
+    return jwt.decode(
+        token,
+        signing_key.key,
+        algorithms=[algorithm],
+        options={"verify_aud": False},
+        issuer=issuer,
+    )
+
+
 def decode_token(token: str) -> UUID:
-    return UUID(jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])["sub"])
+    payload = verify_token(token)
+    return UUID(str(payload["sub"]))

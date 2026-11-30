@@ -1,35 +1,39 @@
 import json
-
 import httpx
-
-from app.ai.provider import AIProvider, AIResponse, AIUsage, ChatMessage, StructuredAIResponse, T
+from app.ai.json_output import parse_and_validate_json
+from app.ai.provider import AIProvider, AIProviderError, AIResponse, AIUsage, ChatMessage, StructuredAIResponse, T
 from app.core.config import Settings
 
 
 class OpenAICompatibleProvider(AIProvider):
     name = "openai_compatible"
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
         self.client = httpx.AsyncClient(
-            # Relative endpoint paths must retain a provider base path such as
-            # /v1. A leading slash would incorrectly request /chat/completions.
             base_url=settings.ai_base_url.rstrip("/") + "/",
             headers={"Authorization": f"Bearer {settings.ai_api_key}"},
-            timeout=45,
+            timeout=httpx.Timeout(60.0, connect=15.0),
+            transport=transport,
         )
 
     async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> AIResponse:
         selected_model = model or self.settings.ai_fast_model
-        response = await self.client.post(
-            "chat/completions",
-            json={
-                "model": selected_model,
-                "messages": [message.model_dump() for message in messages],
-                "temperature": 0.2,
-            },
-        )
-        response.raise_for_status()
+        try:
+            response = await self.client.post(
+                "chat/completions",
+                json={
+                    "model": selected_model,
+                    "messages": [message.model_dump() for message in messages],
+                    "temperature": 0.2,
+                },
+            )
+        except httpx.HTTPError as exc:
+            raise AIProviderError(self.name, "chat_completions", None, type(exc).__name__) from exc
+        if response.is_error:
+            raise AIProviderError(
+                self.name, "chat_completions", response.status_code, response.text[:300]
+            )
         payload = response.json()
         usage = payload.get("usage", {})
         return AIResponse(
@@ -44,32 +48,22 @@ class OpenAICompatibleProvider(AIProvider):
     async def structured_output(
         self, messages: list[ChatMessage], schema: type[T], *, model: str | None = None
     ) -> StructuredAIResponse[T]:
-        payload = {
-            "model": model or self.settings.ai_reasoning_model,
-            "messages": [message.model_dump() for message in messages],
-            "temperature": 0,
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": schema.__name__,
-                    "strict": False,
-                    "schema": schema.model_json_schema(),
-                },
-            },
-        }
-        response = await self.client.post("chat/completions", json=payload)
-        response.raise_for_status()
-        response_payload = response.json()
-        content = response_payload["choices"][0]["message"]["content"]
-        usage = response_payload.get("usage", {})
-        return StructuredAIResponse(
-            data=schema.model_validate(json.loads(content)),
-            model=response_payload.get("model", payload["model"]),
-            protocol="chat_completions",
-            usage=AIUsage(
-                input_tokens=usage.get("prompt_tokens") or usage.get("input_tokens"),
-                output_tokens=usage.get("completion_tokens") or usage.get("output_tokens"),
+        selected = model or self.settings.ai_reasoning_model
+        schema_instruction = ChatMessage(
+            role="system",
+            content=(
+                "Return ONLY a single valid JSON object matching this JSON Schema. "
+                "Do not wrap in markdown commentary:\n"
+                + json.dumps(schema.model_json_schema())
             ),
+        )
+        response = await self.chat([*messages, schema_instruction], model=selected)
+        validated = parse_and_validate_json(response.content, schema)
+        return StructuredAIResponse(
+            data=validated,
+            model=response.model,
+            protocol=response.protocol,
+            usage=response.usage,
         )
 
     async def embed(self, texts: list[str]) -> list[list[float]]:

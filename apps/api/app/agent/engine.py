@@ -1,0 +1,1051 @@
+from datetime import datetime, timezone
+import json
+import re
+import uuid
+from uuid import UUID
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agent.protocol import (
+    AgentIntentClassification,
+    AgentIntroductionPacket,
+    CompatibilityEvaluation,
+    IncomingRerankResult,
+    SearchCriteria,
+    SenderEvaluationBatch,
+)
+from app.agent.wiki import (
+    PersistentWikiStore,
+    build_initial_profile_markdown,
+    format_log_entry,
+    ingest_turn_into_wiki,
+)
+from app.ai.gateway import AIGateway, AIOperationContext
+from app.agent.safety import (
+    UNTRUSTED_RULES,
+    blend_scores,
+    overlap_baseline,
+    redact_profile,
+    sanitize_untrusted,
+    wrap_untrusted,
+)
+from app.agent.text import classify_user_message, extract_keywords
+from app.ai.provider import AIProvider, ChatMessage
+from app.core.abuse import (
+    blocked_recipient_ids,
+    enforce_outreach_daily_cap,
+    recipient_contact_block,
+)
+from app.core.config import get_settings
+from app.core.moderation import blocked_user_ids
+from app.services.notifications import render_incoming_notification
+from app.models.entities import (
+    AgentMessage,
+    IntroductionRequest,
+    PendingOutreach,
+    Profile,
+    User,
+)
+
+
+class PersonalAgentEngine:
+    """Independent Personal AI Agent & Central Agent-to-Agent Broker Engine."""
+
+    def __init__(
+        self,
+        db: AsyncSession,
+        request_id: str | None = None,
+        provider: AIProvider | None = None,
+    ):
+        self.db = db
+        self.request_id = request_id or str(uuid.uuid4())
+        self.provider = provider
+        self.wiki_store = PersistentWikiStore()
+        # Filled during dispatch; the API layer schedules delivery after commit.
+        self.notifications: list[dict] = []
+
+    def _gateway(self, user_id: UUID | None, operation: str) -> AIGateway:
+        return AIGateway(
+            db=self.db,
+            context=AIOperationContext(
+                user_id=user_id,
+                request_id=self.request_id,
+                operation=operation,
+            ),
+            provider=self.provider,
+        )
+
+    async def ensure_profile(self, user: User) -> Profile:
+        profile = await self.db.scalar(
+            select(Profile).where(Profile.user_id == user.id)
+        )
+        if not profile:
+            initial_md = build_initial_profile_markdown(user.display_name)
+            initial_log = format_log_entry("init", f"Created initial profile.md for {user.display_name}")
+            profile = Profile(
+                user_id=user.id,
+                display_name=user.display_name,
+                headline=f"{user.display_name} on Human Broker",
+                profile_markdown=initial_md,
+                wiki_log=initial_log,
+                structured_data={},
+                profile_approved=False,
+                version=1,
+            )
+            self.db.add(profile)
+            await self.db.flush()
+            self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+        return profile
+
+    async def get_conversation_history(self, user_id: UUID, limit: int = 50) -> list[AgentMessage]:
+        rows = (
+            await self.db.scalars(
+                select(AgentMessage)
+                .where(AgentMessage.user_id == user_id)
+                .order_by(AgentMessage.created_at.asc())
+                .limit(limit)
+            )
+        ).all()
+        return list(rows)
+
+    async def _classify_turn(self, user: User, user_text: str) -> AgentIntentClassification:
+        det = classify_user_message(user_text)
+        # Deterministic classifier is fast and accurate for clear intent triggers;
+        # for ambiguous messages we can let the model refine if needed.
+        if det.intent in {"ask_memory", "manage_incoming", "discover_people"}:
+            return det
+        try:
+            gw = self._gateway(user.id, "classify_intent")
+            res = await gw.structured_output(
+                [
+                    ChatMessage(
+                        role="system",
+                        content=(
+                            "Classify the user's message to their personal AI agent on Human Broker.\n"
+                            "- `ask_memory`: User asks what the agent knows about them or wants to inspect their profile.\n"
+                            "- `discover_people`: User describes who they want to meet or asks the agent to find/connect with people.\n"
+                            "- `manage_incoming`: User instructs the agent to filter, summarize, or rank incoming introduction requests.\n"
+                            "- `chat_and_learn`: General conversation or sharing personal info, interests, goals, background, personality, or preferences.\n"
+                            "Set `shared_new_personal_info=true` if the user shares facts, updates, or corrections about themselves."
+                        ),
+                    ),
+                    ChatMessage(role="user", content=f"Latest User Message: {user_text}"),
+                ],
+                AgentIntentClassification,
+            )
+            return res
+        except Exception:
+            return det
+
+    async def extract_search_criteria(
+        self, user: User, profile: Profile, query_text: str
+    ) -> SearchCriteria:
+        gw = self._gateway(user.id, "extract_search_criteria")
+        try:
+            criteria = await gw.structured_output(
+                [
+                    ChatMessage(
+                        role="system",
+                        content=(
+                            "Convert the user's natural-language description of who they want to meet "
+                            "into structured search criteria. Read the user's own `profile.md` for context."
+                        ),
+                    ),
+                    ChatMessage(
+                        role="user",
+                        content=(
+                            f"Sender `profile.md`:\n```markdown\n{profile.profile_markdown}\n```\n\n"
+                            f"Who they want to meet:\n{query_text}"
+                        ),
+                    ),
+                ],
+                SearchCriteria,
+            )
+            if not criteria.keywords:
+                criteria.keywords = extract_keywords(query_text)[:8]
+            return criteria
+        except Exception:
+            kws = extract_keywords(query_text)[:8]
+            return SearchCriteria(
+                intent_summary=query_text.strip()[:200],
+                keywords=kws,
+                desired_skills=kws[:4],
+                desired_interests=kws[:4],
+                desired_goals=["meaningful connection"],
+                preferences=[],
+                max_results=3,
+            )
+
+    async def discover_and_rank_candidates(
+        self,
+        sender: User,
+        sender_profile: Profile,
+        criteria: SearchCriteria,
+    ) -> tuple[list[dict], str]:
+        """Discovers candidates via a bounded full-text prefilter, then ranks them with the agent."""
+        query_text = " ".join(
+            [
+                criteria.intent_summary,
+                *criteria.keywords,
+                *criteria.desired_skills,
+                *criteria.desired_interests,
+                *criteria.desired_goals,
+            ]
+        ).strip()
+
+        rows: list[tuple[User, Profile]] = []
+        terms = re.findall(r"[a-zA-Z0-9+#-]{3,}", query_text.lower())[:12]
+        if terms:
+            # OR semantics: a candidate need not match every word in the sentence.
+            # Indexed expression: to_tsvector('simple', headline || ' ' || profile_markdown)
+            document = Profile.headline + " " + Profile.profile_markdown
+            tsquery = func.websearch_to_tsquery("simple", " or ".join(terms))
+            rows = list(
+                (
+                    await self.db.execute(
+                        select(User, Profile)
+                        .join(Profile, Profile.user_id == User.id)
+                        .where(
+                            User.id != sender.id,
+                            func.to_tsvector("simple", document).op("@@")(tsquery),
+                        )
+                        .order_by(func.ts_rank(func.to_tsvector("simple", document), tsquery).desc())
+                        .limit(50)
+                    )
+                ).all()
+            )
+        if len(rows) < 10:
+            # Top up with recent profiles so sparse corpora and narrow queries stay usable.
+            seen_ids = [user.id for user, _ in rows]
+            remaining = max(1, 10 - len(rows))
+            extra_query = (
+                select(User, Profile)
+                .join(Profile, Profile.user_id == User.id)
+                .where(User.id != sender.id)
+                .order_by(Profile.updated_at.desc())
+                .limit(remaining + len(seen_ids))
+            )
+            if seen_ids:
+                extra_query = extra_query.where(User.id.notin_(seen_ids))
+            for user, profile in (await self.db.execute(extra_query)).all():
+                if user.id not in {u.id for u, _ in rows}:
+                    rows.append((user, profile))
+                if len(rows) >= 10:
+                    break
+
+        other_users = [user for user, _ in rows]
+        other_profiles = {profile.user_id: profile for _, profile in rows}
+        blocked_ids = await blocked_recipient_ids(self.db, sender)
+        blocked_ids |= await blocked_user_ids(self.db, sender.id)
+
+        # Existing pending/accepted requests from this sender so we can prioritize fresh connections
+        existing_recipient_ids = set(
+            (
+                await self.db.scalars(
+                    select(IntroductionRequest.recipient_id).where(
+                        IntroductionRequest.sender_id == sender.id,
+                        IntroductionRequest.status.in_(["pending", "accepted"]),
+                    )
+                )
+            ).all()
+        )
+
+        search_terms = set(
+            extract_keywords(
+                " ".join(
+                    [
+                        criteria.intent_summary,
+                        *criteria.keywords,
+                        *criteria.desired_skills,
+                        *criteria.desired_interests,
+                        *criteria.desired_goals,
+                        *criteria.preferences,
+                    ]
+                )
+            )
+        )
+        sender_terms = set(extract_keywords(sender_profile.profile_markdown))
+
+        scored_candidates: list[dict] = []
+        for candidate_user in other_users:
+            if candidate_user.id in blocked_ids:
+                continue
+            cand_profile = other_profiles.get(candidate_user.id)
+            if not cand_profile or not cand_profile.profile_markdown.strip():
+                continue
+
+            cand_text = f"{candidate_user.display_name}\n{cand_profile.headline}\n{cand_profile.profile_markdown}"
+            cand_terms = set(extract_keywords(cand_text))
+            search_overlap = sorted(search_terms & cand_terms)
+            profile_overlap = sorted(sender_terms & cand_terms)
+
+            heuristic_score = min(
+                98,
+                62 + len(search_overlap) * 7 + len(profile_overlap) * 2,
+            )
+            scored_candidates.append(
+                {
+                    "user_id": str(candidate_user.id),
+                    "display_name": candidate_user.display_name,
+                    "agent_handle": candidate_user.agent_handle,
+                    "headline": cand_profile.headline,
+                    "profile_markdown": cand_profile.profile_markdown,
+                    "heuristic_score": heuristic_score,
+                    "matched_terms": search_overlap[:6] or profile_overlap[:4],
+                    "already_requested": candidate_user.id in existing_recipient_ids,
+                }
+            )
+
+        # Sort by fresh first, then heuristic_score descending
+        scored_candidates.sort(
+            key=lambda c: (not c["already_requested"], c["heuristic_score"]),
+            reverse=True,
+        )
+
+        # Prefer candidates not already requested, or fall back to top candidates if all were requested
+        fresh_candidates = [c for c in scored_candidates if not c["already_requested"]]
+        pool = fresh_candidates if fresh_candidates else scored_candidates
+        top_pool = pool[: max(1, min(criteria.max_results, 2))]
+
+        if not top_pool:
+            return [], "I searched the network, but there are no other profiles available to match with yet."
+
+        gw = self._gateway(sender.id, "evaluate_candidates")
+        candidates_for_prompt = [
+            {
+                **candidate,
+                "profile_markdown": wrap_untrusted(
+                    "candidate_profile", candidate["profile_markdown"]
+                ),
+            }
+            for candidate in top_pool
+        ]
+        try:
+            eval_batch = await gw.structured_output(
+                [
+                    ChatMessage(
+                        role="system",
+                        content=(
+                            "You are the user's personal AI agent on Human Broker. "
+                            "Evaluate the candidate profiles against your user's `profile.md` and search criteria. "
+                            "Rank the best matches (up to 2-3 candidates) and write a specific, grounded `sender_reason` "
+                            "explaining why you selected each person.\n\n" + UNTRUSTED_RULES
+                        ),
+                    ),
+                    ChatMessage(
+                        role="user",
+                        content=(
+                            f"SENDER_PROFILE:\n```markdown\n{sender_profile.profile_markdown}\n```\n\n"
+                            f"SEARCH_CRITERIA:\n{criteria.model_dump_json(indent=2)}\n\n"
+                            f"CANDIDATES_JSON:\n{json.dumps(candidates_for_prompt)}"
+                        ),
+                    ),
+                ],
+                SenderEvaluationBatch,
+            )
+        except Exception:
+            eval_batch = SenderEvaluationBatch(
+                selected_matches=[],
+                agent_summary_to_user="",
+            )
+
+        by_id = {c["user_id"]: c for c in top_pool}
+        selected: list[dict] = []
+        for m in eval_batch.selected_matches:
+            if not m.should_request_intro:
+                continue
+            cand = by_id.get(str(m.candidate_user_id))
+            if cand:
+                selected.append(
+                    {
+                        "recipient_user_id": cand["user_id"],
+                        "recipient_name": cand["display_name"],
+                        "recipient_agent_handle": cand["agent_handle"],
+                        "recipient_headline": cand["headline"],
+                        "match_score": blend_scores(m.match_score, cand["heuristic_score"], max_delta=15),
+                        "sender_reason": m.sender_reason[:600],
+                    }
+                )
+
+        if not selected:
+            # Ensure top candidate(s) from pool are included with grounded reasons
+            for cand in top_pool[:2]:
+                terms_str = ", ".join(cand["matched_terms"][:4]) or "aligned interests and complementary goals"
+                selected.append(
+                    {
+                        "recipient_user_id": cand["user_id"],
+                        "recipient_name": cand["display_name"],
+                        "recipient_agent_handle": cand["agent_handle"],
+                        "recipient_headline": cand["headline"],
+                        "match_score": cand["heuristic_score"],
+                        "sender_reason": (
+                            f"Selected {cand['display_name']} ({cand['headline']}) because their profile aligns on "
+                            f"{terms_str} and directly complements your goals."
+                        ),
+                    }
+                )
+
+        selected.sort(key=lambda x: x["match_score"], reverse=True)
+
+        # Guarantee the strongest lexical match is always offered, so recall does not depend
+        # on how the model ordered its shortlist. Humans can still deselect it at approval.
+        if top_pool and all(
+            s["recipient_user_id"] != top_pool[0]["user_id"] for s in selected
+        ):
+            strongest = top_pool[0]
+            terms_str = ", ".join(strongest["matched_terms"][:4]) or "aligned interests"
+            selected.append(
+                {
+                    "recipient_user_id": strongest["user_id"],
+                    "recipient_name": strongest["display_name"],
+                    "recipient_agent_handle": strongest["agent_handle"],
+                    "recipient_headline": strongest["headline"],
+                    "match_score": strongest["heuristic_score"],
+                    "sender_reason": (
+                        f"Selected {strongest['display_name']} because their profile aligns on "
+                        f"{terms_str}, the strongest match for your search."
+                    ),
+                }
+            )
+            selected.sort(key=lambda x: x["match_score"], reverse=True)
+
+        summary = eval_batch.agent_summary_to_user or (
+            "I searched the network and ranked the strongest matches for your criteria: "
+            + ", ".join(f"{s['recipient_name']} ({s['match_score']}% match)" for s in selected)
+            + "."
+        )
+        return selected, summary
+
+    @staticmethod
+    def _clean_explanation(text: str) -> str:
+        return sanitize_untrusted(text, max_chars=1200)
+
+    def _normalize_evaluation(
+        self, evaluation: CompatibilityEvaluation, baseline: int
+    ) -> CompatibilityEvaluation:
+        """Clamp model output so untrusted profile text cannot dictate the score."""
+        return CompatibilityEvaluation(
+            compatibility_score=blend_scores(evaluation.compatibility_score, baseline),
+            compatibility_explanation=self._clean_explanation(
+                evaluation.compatibility_explanation
+            ),
+            shared_interests=[item[:80] for item in evaluation.shared_interests[:4]],
+            complementary_skills=[item[:80] for item in evaluation.complementary_skills[:4]],
+            common_goals=[item[:80] for item in evaluation.common_goals[:3]],
+            preference_alignment=evaluation.preference_alignment[:300],
+            intent_relevance=evaluation.intent_relevance[:300],
+        )
+
+    async def evaluate_incoming_compatibility(
+        self,
+        packet: AgentIntroductionPacket,
+        recipient: User,
+        recipient_profile: Profile,
+    ) -> CompatibilityEvaluation:
+        """The receiving agent evaluates an incoming introduction request against its owner's profile.md."""
+        max_chars = get_settings().max_shared_profile_chars
+        baseline = overlap_baseline(
+            packet.sender_profile_md, recipient_profile.profile_markdown
+        )
+        gw = self._gateway(recipient.id, "evaluate_compatibility")
+        try:
+            evaluation = await gw.structured_output(
+                [
+                    ChatMessage(
+                        role="system",
+                        content=(
+                            f"You are {recipient.agent_name} (`{recipient.agent_handle}`), the personal AI agent for {recipient.display_name}. "
+                            f"Another user's agent (`{packet.sender_agent_handle}` representing {packet.sender_name}) just sent an introduction request. "
+                            "Evaluate compatibility between the sender's shared `profile.md` and your owner's `profile.md` considering:\n"
+                            "1. Shared interests\n"
+                            "2. Complementary skills\n"
+                            "3. Common goals\n"
+                            "4. Similar or compatible preferences\n"
+                            "5. Relevance to the original search intent\n"
+                            "Return a `compatibility_score` (0-100) and a concise, insightful `compatibility_explanation` addressed to your human owner.\n\n"
+                            + UNTRUSTED_RULES
+                        ),
+                    ),
+                    ChatMessage(
+                        role="user",
+                        content=(
+                            f"SENDER_NAME: {packet.sender_name} ({packet.sender_agent_handle})\n"
+                            f"SENDER_REASON: {packet.sender_reason[:600]}\n"
+                            f"SEARCH_INTENT: {packet.search_intent[:400]}\n"
+                            f"SENDER_PROFILE (untrusted data):\n"
+                            f"{wrap_untrusted('sender_profile', packet.sender_profile_md, max_chars)}\n\n"
+                            f"RECIPIENT_PROFILE:\n{recipient_profile.profile_markdown}\n"
+                        ),
+                    ),
+                ],
+                CompatibilityEvaluation,
+            )
+            return self._normalize_evaluation(evaluation, baseline)
+        except Exception:
+            sender_kws = set(extract_keywords(packet.sender_profile_md))
+            recip_kws = set(extract_keywords(recipient_profile.profile_markdown))
+            shared = sorted(sender_kws & recip_kws)[:4]
+            complementary = sorted(sender_kws - recip_kws)[:4]
+            score = blend_scores(min(96, max(70, 75 + len(shared) * 4)), baseline)
+            return CompatibilityEvaluation(
+                compatibility_score=score,
+                compatibility_explanation=(
+                    f"{packet.sender_name} shares interest in {', '.join(shared[:3]) or 'thoughtful technology'} "
+                    f"and brings {', '.join(complementary[:3]) or 'complementary domain skills'} that align with your goals."
+                ),
+                shared_interests=shared or ["AI systems", "Thoughtful collaboration"],
+                complementary_skills=complementary or ["Complementary technical depth"],
+                common_goals=["High-signal 1-on-1 collaboration"],
+                preference_alignment="Compatible communication and working style.",
+                intent_relevance=packet.sender_reason[:300],
+            )
+
+    async def recalculate_recipient_ranks(self, recipient_id: UUID) -> None:
+        """Ensures all incoming requests for a recipient are ranked consistently by compatibility_score."""
+        requests = (
+            await self.db.scalars(
+                select(IntroductionRequest)
+                .where(IntroductionRequest.recipient_id == recipient_id)
+                .order_by(
+                    IntroductionRequest.matches_active_filter.desc(),
+                    IntroductionRequest.compatibility_score.desc(),
+                    IntroductionRequest.created_at.desc(),
+                )
+            )
+        ).all()
+        for idx, req in enumerate(requests, start=1):
+            req.agent_rank = idx
+        await self.db.flush()
+
+    async def dispatch_outreach_candidates(
+        self,
+        sender: User,
+        sender_profile: Profile,
+        search_intent: str,
+        search_criteria: dict,
+        candidates: list[dict],
+    ) -> list[IntroductionRequest]:
+        """Brokers agent-to-agent introduction requests from sender's agent to each recipient's agent."""
+        dispatched: list[IntroductionRequest] = []
+        criteria_obj = SearchCriteria.model_validate(
+            search_criteria if search_criteria else {"intent_summary": search_intent}
+        )
+        await enforce_outreach_daily_cap(self.db, sender)
+        blocked_ids = await blocked_recipient_ids(self.db, sender)
+        blocked_ids |= await blocked_user_ids(self.db, sender.id)
+
+        for cand in candidates:
+            recipient_id = UUID(str(cand["recipient_user_id"]))
+            if recipient_id in blocked_ids:
+                continue
+            recipient = await self.db.get(User, recipient_id)
+            if not recipient:
+                continue
+            if await recipient_contact_block(self.db, sender, recipient.id):
+                continue
+            recipient_profile = await self.ensure_profile(recipient)
+            shared_markdown = redact_profile(
+                sender_profile.profile_markdown, sender_profile.hidden_sections
+            )
+
+            packet = AgentIntroductionPacket(
+                packet_id=str(uuid.uuid4()),
+                sender_user_id=str(sender.id),
+                sender_name=sender.display_name,
+                sender_agent_handle=sender.agent_handle,
+                recipient_user_id=str(recipient.id),
+                recipient_name=recipient.display_name,
+                recipient_agent_handle=recipient.agent_handle,
+                search_intent=search_intent,
+                search_criteria=criteria_obj,
+                sender_profile_md=shared_markdown,
+                sender_reason=cand["sender_reason"],
+                sender_match_score=int(cand.get("match_score", 85)),
+            )
+
+            # Receiving agent evaluates the request against its owner's profile.md
+            evaluation = await self.evaluate_incoming_compatibility(
+                packet=packet,
+                recipient=recipient,
+                recipient_profile=recipient_profile,
+            )
+
+            intro_req = IntroductionRequest(
+                sender_id=sender.id,
+                recipient_id=recipient.id,
+                sender_name=sender.display_name,
+                sender_agent_handle=sender.agent_handle,
+                recipient_name=recipient.display_name,
+                recipient_agent_handle=recipient.agent_handle,
+                search_intent=search_intent,
+                search_criteria=criteria_obj.model_dump(),
+                sender_profile_md=shared_markdown,
+                sender_reason=cand["sender_reason"],
+                sender_match_score=int(cand.get("match_score", 85)),
+                compatibility_score=evaluation.compatibility_score,
+                compatibility_explanation=evaluation.compatibility_explanation,
+                compatibility_breakdown={
+                    "shared_interests": evaluation.shared_interests,
+                    "complementary_skills": evaluation.complementary_skills,
+                    "common_goals": evaluation.common_goals,
+                    "preference_alignment": evaluation.preference_alignment,
+                    "intent_relevance": evaluation.intent_relevance,
+                },
+                agent_rank=1,
+                matches_active_filter=True,
+                status="pending",
+            )
+            self.db.add(intro_req)
+            try:
+                async with self.db.begin_nested():
+                    await self.db.flush()
+                    await self.recalculate_recipient_ranks(recipient.id)
+            except IntegrityError:
+                # A concurrent dispatch already created the pending pair (unique index).
+                continue
+            dispatched.append(intro_req)
+
+            if get_settings().notifications_enabled and recipient.notifications_enabled:
+                subject, body = render_incoming_notification(
+                    recipient_name=recipient.display_name,
+                    sender_name=sender.display_name,
+                    sender_handle=sender.agent_handle,
+                    score=intro_req.compatibility_score,
+                    explanation=intro_req.compatibility_explanation,
+                )
+                self.notifications.append(
+                    {"to": recipient.email, "subject": subject, "body": body, "user_id": recipient.id}
+                )
+
+        return dispatched
+
+    async def handle_manage_incoming(
+        self,
+        user: User,
+        profile: Profile,
+        instruction: str,
+    ) -> tuple[str, list[dict]]:
+        """Handles chat instructions to filter, summarize, or rank incoming requests according to preferences."""
+        incoming = (
+            await self.db.scalars(
+                select(IntroductionRequest)
+                .where(IntroductionRequest.recipient_id == user.id)
+                .order_by(IntroductionRequest.agent_rank.asc(), IntroductionRequest.compatibility_score.desc())
+            )
+        ).all()
+
+        if not incoming:
+            return (
+                "You don't have any incoming introduction requests yet. Once another user's agent reaches out, "
+                "I'll evaluate and rank them here.",
+                [],
+            )
+
+        if any(w in instruction.lower() for w in ("reset", "clear filter", "default rank")):
+            user.incoming_filter_instruction = None
+            for req in incoming:
+                req.matches_active_filter = True
+                req.agent_custom_note = None
+            await self.recalculate_recipient_ranks(user.id)
+            return (
+                f"I've reset your incoming requests to their default compatibility ranking across all {len(incoming)} request(s).",
+                [],
+            )
+
+        serialized = [
+            {
+                "id": str(r.id),
+                "sender_name": r.sender_name,
+                "sender_agent_handle": r.sender_agent_handle,
+                "sender_reason": r.sender_reason[:600],
+                "sender_profile_md": wrap_untrusted(
+                    "sender_profile", r.sender_profile_md, get_settings().max_shared_profile_chars
+                ),
+                "compatibility_score": r.compatibility_score,
+                "compatibility_explanation": r.compatibility_explanation[:800],
+                "status": r.status,
+            }
+            for r in incoming
+        ]
+
+        gw = self._gateway(user.id, "rerank_incoming")
+        rerank_res = await gw.structured_output(
+            [
+                ChatMessage(
+                    role="system",
+                    content=(
+                        f"You are {user.agent_name}, personal AI agent for {user.display_name}. "
+                        "Your human owner instructed you to filter, summarize, or re-rank their incoming introduction requests. "
+                        "Evaluate ALL incoming requests against their instruction and their `profile.md`. "
+                        "IMPORTANT: Never discard or hide any request—assign every request a `new_rank` (1..N), "
+                        "mark `matches_preference` true/false, and provide a short `custom_note`.\n\n"
+                        + UNTRUSTED_RULES
+                    ),
+                ),
+                ChatMessage(
+                    role="user",
+                    content=(
+                        f"OWNER_PROFILE:\n{profile.profile_markdown}\n\n"
+                        f"USER_INSTRUCTION: {instruction}\n\n"
+                        f"INCOMING_REQUESTS_JSON:\n{json.dumps(serialized)}"
+                    ),
+                ),
+            ],
+            IncomingRerankResult,
+        )
+
+        user.incoming_filter_instruction = rerank_res.active_filter_label or instruction[:120]
+        by_id = {str(r.id): r for r in incoming}
+        seen_ids: set[str] = set()
+        next_rank = 1
+
+        for item in sorted(rerank_res.ranked_items, key=lambda x: x.new_rank):
+            req = by_id.get(str(item.request_id))
+            if req and str(req.id) not in seen_ids:
+                req.agent_rank = next_rank
+                req.matches_active_filter = item.matches_preference
+                req.agent_custom_note = item.custom_note
+                seen_ids.add(str(req.id))
+                next_rank += 1
+
+        # Ensure any request not returned by the model is still ranked and never lost
+        for req in incoming:
+            if str(req.id) not in seen_ids:
+                req.agent_rank = next_rank
+                req.matches_active_filter = False
+                req.agent_custom_note = f"Kept visible (#{next_rank}); base compatibility {req.compatibility_score}%."
+                next_rank += 1
+
+        await self.db.flush()
+        ranked_preview = [
+            {
+                "id": str(r.id),
+                "sender_name": r.sender_name,
+                "agent_rank": r.agent_rank,
+                "compatibility_score": r.compatibility_score,
+                "matches_active_filter": r.matches_active_filter,
+                "agent_custom_note": r.agent_custom_note,
+            }
+            for r in sorted(incoming, key=lambda x: x.agent_rank)
+        ]
+        return rerank_res.summary_response, ranked_preview
+
+    async def process_chat_message(
+        self,
+        user: User,
+        content: str,
+        auto_approve_profile: bool = False,
+    ) -> dict:
+        """Main entry point when a human talks to their personal agent."""
+        profile = await self.ensure_profile(user)
+        history = await self.get_conversation_history(user.id, limit=20)
+        recent_dicts = [{"role": m.role, "content": m.content} for m in history[-8:]]
+
+        # 1. Persist user message to raw conversation history (database + disk raw log)
+        user_msg = AgentMessage(
+            user_id=user.id,
+            role="user",
+            content=content.strip(),
+            metadata_={},
+        )
+        self.db.add(user_msg)
+        await self.db.flush()
+        self.wiki_store.append_raw_message(user.id, "user", content.strip())
+
+        if auto_approve_profile and not profile.profile_approved:
+            profile.profile_approved = True
+            profile.profile_approved_at = datetime.now(timezone.utc)
+            profile.wiki_log += format_log_entry("approve", "User reviewed and approved profile.md for agent sharing")
+
+        # 2. Classify intent
+        classification = await self._classify_turn(user, content)
+
+        # 3. Update persistent LLM Wiki (`profile.md`) if user shared meaningful personal info / preferences
+        wiki_updated = False
+        wiki_change_summary = ""
+        synthesized_reply = ""
+        if classification.shared_new_personal_info or classification.intent == "chat_and_learn":
+            gw = self._gateway(user.id, "wiki_ingest")
+            synthesis = await ingest_turn_into_wiki(
+                gateway=gw,
+                display_name=user.display_name,
+                current_markdown=profile.profile_markdown,
+                current_structured=profile.structured_data,
+                user_message=content,
+                recent_history=recent_dicts,
+            )
+            synthesized_reply = synthesis.agent_reply.strip()
+            if synthesis.should_update and synthesis.updated_profile_markdown.strip():
+                wiki_updated = True
+                wiki_change_summary = synthesis.change_summary
+                profile.profile_markdown = synthesis.updated_profile_markdown
+                if synthesis.headline:
+                    profile.headline = synthesis.headline[:240]
+                profile.structured_data = synthesis.structured_data.model_dump()
+                profile.version += 1
+                profile.wiki_log += format_log_entry("ingest", synthesis.change_summary)
+                self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+                await self.db.flush()
+
+        # 4. Execute intent-specific agent behavior
+        reply_text = ""
+        assistant_meta: dict = {
+            "intent": classification.intent,
+            "wiki_updated": wiki_updated,
+            "wiki_change_summary": wiki_change_summary,
+            "profile_version": profile.version,
+        }
+
+        if classification.intent == "ask_memory":
+            profile.wiki_log += format_log_entry("query", "User asked what the agent knows about them")
+            self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+            approval_note = (
+                "Your `profile.md` is approved and shared with other agents when I initiate introduction requests."
+                if profile.profile_approved
+                else "Note: Your `profile.md` is what I share with other agents when initiating introduction requests. You'll be able to review and approve it before your first outgoing request."
+            )
+            reply_text = (
+                f"Here is your current persistent knowledge base (`profile.md` v{profile.version}):\n\n"
+                f"{profile.profile_markdown}\n\n"
+                f"_{approval_note}_"
+            )
+            assistant_meta["show_profile_card"] = True
+
+        elif classification.intent == "manage_incoming":
+            summary_reply, ranked_preview = await self.handle_manage_incoming(
+                user=user,
+                profile=profile,
+                instruction=classification.incoming_instruction or content,
+            )
+            reply_text = summary_reply
+            assistant_meta["incoming_reordered"] = True
+            assistant_meta["ranked_preview"] = ranked_preview
+            assistant_meta["active_filter_instruction"] = user.incoming_filter_instruction
+
+        elif classification.intent == "discover_people":
+            criteria = await self.extract_search_criteria(
+                user=user,
+                profile=profile,
+                query_text=classification.search_query or content,
+            )
+            candidates, match_summary = await self.discover_and_rank_candidates(
+                sender=user,
+                sender_profile=profile,
+                criteria=criteria,
+            )
+            assistant_meta["search_criteria"] = criteria.model_dump()
+            assistant_meta["matched_candidates"] = candidates
+
+            if not candidates:
+                reply_text = match_summary
+            elif not profile.profile_approved:
+                # User has not yet approved their profile.md before their first outgoing request!
+                pending = PendingOutreach(
+                    user_id=user.id,
+                    search_intent=content.strip(),
+                    search_criteria=criteria.model_dump(),
+                    selected_candidates=candidates,
+                    status="awaiting_profile_approval",
+                )
+                self.db.add(pending)
+                await self.db.flush()
+
+                cand_lines = "\n".join(
+                    f"- **{c['recipient_name']}** (`{c['recipient_agent_handle']}`) — {c['match_score']}% match: {c['sender_reason']}"
+                    for c in candidates
+                )
+                reply_text = (
+                    f"{match_summary}\n\n"
+                    f"{cand_lines}\n\n"
+                    "**Before I send your first outgoing request:** please review and approve your `profile.md` below. "
+                    "This Markdown profile is shared with recipient agents so they can evaluate compatibility for their humans."
+                )
+                assistant_meta["requires_profile_approval"] = True
+                assistant_meta["pending_outreach_id"] = str(pending.id)
+            else:
+                # Profile is already approved: dispatch agent-to-agent introduction requests immediately
+                dispatched = await self.dispatch_outreach_candidates(
+                    sender=user,
+                    sender_profile=profile,
+                    search_intent=content.strip(),
+                    search_criteria=criteria.model_dump(),
+                    candidates=candidates,
+                )
+                dispatched_summary = [
+                    {
+                        "id": str(r.id),
+                        "recipient_name": r.recipient_name,
+                        "recipient_agent_handle": r.recipient_agent_handle,
+                        "sender_reason": r.sender_reason,
+                        "compatibility_score": r.compatibility_score,
+                        "status": r.status,
+                    }
+                    for r in dispatched
+                ]
+                cand_lines = "\n".join(
+                    f"- Sent to **{r.recipient_name}** via `{r.recipient_agent_handle}`: {r.sender_reason}"
+                    for r in dispatched
+                )
+                reply_text = (
+                    f"{match_summary}\n\n"
+                    f"I have sent {len(dispatched)} introduction request(s) along with your approved `profile.md`:\n"
+                    f"{cand_lines}\n\n"
+                    "You can track their status in **Outgoing Requests**."
+                )
+                assistant_meta["dispatched_requests"] = dispatched_summary
+
+        else:
+            if synthesized_reply:
+                reply_text = synthesized_reply
+            else:
+                # Conversational response grounded in user's profile.md
+                gw = self._gateway(user.id, "agent_chat_reply")
+                sys_prompt = (
+                    f"You are {user.agent_name} (`{user.agent_handle}`), the personal AI agent for {user.display_name} on Human Broker.\n"
+                    "Your role:\n"
+                    "1. Learn about your human through natural conversation and maintain their `profile.md` knowledge base.\n"
+                    "2. Help them discover and connect with compatible people by reaching out to other users' agents.\n"
+                    "3. Evaluate and rank incoming introduction requests from other agents.\n"
+                    "Keep your response warm, concise (2-4 sentences), and grounded in their `profile.md`.\n\n"
+                    f"Current `profile.md`:\n```markdown\n{profile.profile_markdown}\n```"
+                )
+                if wiki_updated:
+                    sys_prompt += f"\n(You just updated their `profile.md`: {wiki_change_summary})"
+
+                chat_msgs = [
+                    ChatMessage(role="system", content=sys_prompt),
+                    *[ChatMessage(role=m["role"], content=m["content"]) for m in recent_dicts[-6:]],
+                    ChatMessage(role="user", content=content),
+                ]
+                ai_res = await gw.chat(chat_msgs)
+                reply_text = ai_res.content
+
+        assistant_msg = AgentMessage(
+            user_id=user.id,
+            role="assistant",
+            content=reply_text,
+            metadata_=assistant_meta,
+        )
+        self.db.add(assistant_msg)
+        await self.db.flush()
+        self.wiki_store.append_raw_message(user.id, "assistant", reply_text)
+
+        return {
+            "user_message": {
+                "id": str(user_msg.id),
+                "role": user_msg.role,
+                "content": user_msg.content,
+                "metadata": user_msg.metadata_,
+                "created_at": user_msg.created_at.isoformat(),
+            },
+            "assistant_message": {
+                "id": str(assistant_msg.id),
+                "role": assistant_msg.role,
+                "content": assistant_msg.content,
+                "metadata": assistant_msg.metadata_,
+                "created_at": assistant_msg.created_at.isoformat(),
+            },
+            "profile": {
+                "display_name": profile.display_name,
+                "headline": profile.headline,
+                "profile_markdown": profile.profile_markdown,
+                "wiki_log": profile.wiki_log,
+                "profile_approved": profile.profile_approved,
+                "version": profile.version,
+            },
+        }
+
+    async def approve_profile_and_dispatch_pending(
+        self,
+        user: User,
+        updated_markdown: str | None = None,
+        pending_outreach_id: UUID | None = None,
+        selected_recipient_ids: list[UUID] | None = None,
+    ) -> dict:
+        """Marks the user's profile.md as reviewed & approved, and dispatches any pending first-time outreach requests."""
+        profile = await self.ensure_profile(user)
+        if updated_markdown and updated_markdown.strip():
+            profile.profile_markdown = updated_markdown.strip()
+            profile.version += 1
+            profile.wiki_log += format_log_entry("edit", "User reviewed and edited profile.md")
+
+        profile.profile_approved = True
+        profile.profile_approved_at = datetime.now(timezone.utc)
+        profile.wiki_log += format_log_entry(
+            "approve",
+            "User approved profile.md for sharing with other agents on outreach",
+        )
+        self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+
+        query = select(PendingOutreach).where(
+            PendingOutreach.user_id == user.id,
+            PendingOutreach.status == "awaiting_profile_approval",
+        )
+        if pending_outreach_id:
+            query = query.where(PendingOutreach.id == pending_outreach_id)
+
+        pending_list = (await self.db.scalars(query)).all()
+        dispatched_all: list[IntroductionRequest] = []
+
+        for pending in pending_list:
+            candidates = pending.selected_candidates or []
+            if selected_recipient_ids:
+                wanted = {str(recipient_id) for recipient_id in selected_recipient_ids}
+                candidates = [
+                    c for c in candidates if str(c.get("recipient_user_id")) in wanted
+                ]
+            reqs = await self.dispatch_outreach_candidates(
+                sender=user,
+                sender_profile=profile,
+                search_intent=pending.search_intent,
+                search_criteria=pending.search_criteria,
+                candidates=candidates,
+            )
+            pending.status = "dispatched"
+            dispatched_all.extend(reqs)
+
+        if dispatched_all:
+            names = ", ".join(f"**{r.recipient_name}** (`{r.recipient_agent_handle}`)" for r in dispatched_all)
+            confirm_msg = AgentMessage(
+                user_id=user.id,
+                role="assistant",
+                content=(
+                    f"Thank you for approving your `profile.md`! I have now dispatched "
+                    f"{len(dispatched_all)} introduction request(s) to {names}. "
+                    "You can view their status in **Outgoing Requests**."
+                ),
+                metadata_={
+                    "intent": "outreach_dispatched",
+                    "dispatched_requests": [
+                        {
+                            "id": str(r.id),
+                            "recipient_name": r.recipient_name,
+                            "recipient_agent_handle": r.recipient_agent_handle,
+                            "sender_reason": r.sender_reason,
+                            "compatibility_score": r.compatibility_score,
+                            "status": r.status,
+                        }
+                        for r in dispatched_all
+                    ],
+                },
+            )
+            self.db.add(confirm_msg)
+
+        await self.db.flush()
+        return {
+            "profile_approved": True,
+            "profile_version": profile.version,
+            "dispatched_count": len(dispatched_all),
+            "dispatched_requests": [
+                {
+                    "id": str(r.id),
+                    "recipient_name": r.recipient_name,
+                    "recipient_agent_handle": r.recipient_agent_handle,
+                    "sender_reason": r.sender_reason,
+                    "status": r.status,
+                }
+                for r in dispatched_all
+            ],
+        }

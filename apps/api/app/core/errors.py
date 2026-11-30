@@ -1,6 +1,9 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
+import structlog
+
+logger = structlog.get_logger()
 
 class AppError(Exception):
     def __init__(self, status: int, code: str, message: str):
@@ -17,9 +20,15 @@ class AIConfigurationError(AppError):
 async def app_error_handler(_: Request, exc: AppError):
     return JSONResponse(status_code=exc.status, content={"error": {"code": exc.code, "message": exc.message}})
 
-async def database_error_handler(_: Request, exc: Exception):
-    # Never return driver details or SQL to clients. Connection errors are a
-    # common local-development failure and should be actionable, not a raw 500.
+async def database_error_handler(request: Request, exc: Exception):
+    # Never return driver details or SQL to clients. Log the real cause internally.
+    logger.error(
+        "database_error",
+        request_id=getattr(request.state, "request_id", None),
+        path=request.url.path,
+        error_type=type(exc).__name__,
+        error=str(exc)[:500],
+    )
     return JSONResponse(
         status_code=503,
         content={

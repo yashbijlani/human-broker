@@ -1,27 +1,132 @@
 from functools import lru_cache
 from pathlib import Path
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT_ENV = Path(__file__).resolve().parents[4] / ".env"
+_HERE = Path(__file__).resolve()
+# Repo root when running from a checkout; "/" (no .env present) inside a container image,
+# where configuration arrives through environment variables.
+ROOT_DIR = _HERE.parents[4] if len(_HERE.parents) > 4 else _HERE.parents[-1]
+ROOT_ENV = ROOT_DIR / ".env"
+
 
 class Settings(BaseSettings):
-    database_url: str = "postgresql+asyncpg://human:human@localhost:5432/human_broker"
-    redis_url: str = "redis://localhost:6379/0"
+    database_url: str = "postgresql+asyncpg://human:human@localhost:5433/human_broker"
+    supabase_db_url: str = ""
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+    supabase_jwt_secret: str = ""
     jwt_secret: str = "development-only-change-me"
-    ai_api_key: str = ""
-    ai_base_url: str = "https://opencode.ai/zen/go/v1"
-    ai_reasoning_model: str = "glm-5.2"
-    ai_fast_model: str = "glm-5.2"
-    ai_embedding_model: str = ""
-    ai_evaluator_model: str = "glm-5.2"
+
+    # LLM configuration (configurable via LLM_* or AI_* env variables)
+    llm_provider: str = ""
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+
     ai_provider: str = "opencode_go"
-    debug: bool = False
-    dev_auth_bypass: bool = False
-    dev_user_email: str = "alice@example.test"
-    cors_origins: str = "http://localhost:3000"
-    # The API is normally launched from apps/api, while .env lives at the
-    # monorepo root. Use an absolute path so configuration is independent of cwd.
+    ai_base_url: str = "https://opencode.ai/zen/go/v1"
+    ai_api_key: str = ""
+    ai_reasoning_model: str = "glm-5.3-flash"
+    ai_fast_model: str = "glm-5.3-flash"
+    ai_embedding_model: str = ""
+    ai_evaluator_model: str = "glm-5.3-flash"
+    llm_fallback_to_mock: bool = True
+
+    # LLM Wiki mirror (Postgres remains the source of truth)
+    wiki_storage_dir: str = str(ROOT_DIR / "data" / "wiki")
+    wiki_storage_backend: str = "disk"  # disk | none
+    max_shared_profile_chars: int = 6000
+
+    # Demo mode: seeding, account switcher and /auth/reset-demo.
+    # Production must run with DEMO_MODE=false and DEBUG=false.
+    demo_mode: bool = True
+    demo_reset_token: str = ""
+
+    # Abuse + cost limits (DB-backed, survive restarts)
+    outreach_daily_cap: int = 10
+    pending_per_recipient_cap: int = 1
+    declined_cooldown_days: int = 14
+    llm_daily_call_budget: int = 300
+
+    # Idempotent writes
+    idempotency_ttl_hours: int = 24
+
+    # Email notifications on new incoming requests (off unless configured)
+    notifications_enabled: bool = False
+    notification_from: str = "Human Broker <hello@human-broker.local>"
+    # Public origin used for unsubscribe links in email (e.g. https://app.example.com)
+    public_base_url: str = ""
+    resend_api_key: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+
+    # Observability
+    log_json: bool = False
+    sentry_dsn: str = ""
+
+    # Optional Redis-backed rate limiting (multi-replica); empty disables it.
+    redis_url: str = ""
+
+    # Admin review of abuse reports (empty disables the endpoint)
+    admin_token: str = ""
+
+    # Per-process sliding-window rate limits (swap Limiter for Redis when scaling out)
+    auth_rate_limit_max: int = 15
+    auth_rate_limit_window: int = 60
+    chat_rate_limit_max: int = 30
+    chat_rate_limit_window: int = 60
+    outreach_rate_limit_max: int = 20
+    outreach_rate_limit_window: int = 3600
+    respond_rate_limit_max: int = 60
+    respond_rate_limit_window: int = 60
+
+    debug: bool = True
+    cors_origins: str = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000"
+
     model_config = SettingsConfigDict(env_file=ROOT_ENV, extra="ignore")
+
+    @model_validator(mode="after")
+    def unify_llm_and_db_settings(self) -> "Settings":
+        if self.supabase_db_url and not self.database_url:
+            self.database_url = self.supabase_db_url
+        if self.llm_provider:
+            self.ai_provider = self.llm_provider
+        if self.llm_base_url:
+            self.ai_base_url = self.llm_base_url
+        if self.llm_api_key:
+            self.ai_api_key = self.llm_api_key
+        if self.llm_model:
+            self.ai_reasoning_model = self.llm_model
+            self.ai_fast_model = self.llm_model
+        # If no API key is configured and provider isn't explicitly mock, fall back to mock when allowed
+        if not self.ai_api_key and self.ai_provider != "mock" and self.llm_fallback_to_mock:
+            self.ai_provider = "mock"
+        return self
+
+    @model_validator(mode="after")
+    def enforce_production_posture(self) -> "Settings":
+        """Refuse to boot with development defaults when DEBUG is off."""
+        if self.debug:
+            return self
+        problems: list[str] = []
+        if len(self.jwt_secret.encode("utf-8")) < 32 or self.jwt_secret == "development-only-change-me":
+            problems.append("JWT_SECRET must be at least 32 random characters")
+        if self.demo_mode:
+            problems.append("DEMO_MODE must be false when DEBUG=false")
+        if problems:
+            raise ValueError("Invalid production configuration: " + "; ".join(problems))
+        return self
+
+    @property
+    def demo_endpoints_enabled(self) -> bool:
+        """Demo seeding and reset are only available in an explicitly dev-configured instance."""
+        return bool(self.demo_mode and self.debug)
+
 
 @lru_cache
 def get_settings() -> Settings:

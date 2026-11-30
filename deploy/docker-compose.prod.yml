@@ -1,0 +1,69 @@
+# Option C: single box, managed Postgres + Auth, disks for the wiki mirror.
+#
+#   npm run build                 # produce apps/web/dist on the host
+#   docker compose -f deploy/docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# The API container is a single worker with a mounted wiki volume. To scale out later,
+# set WIKI_STORAGE_BACKEND=none and swap app.core.rate_limit.MemoryLimiter for a Redis one.
+
+services:
+  migrate:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    command: ["alembic", "-c", "alembic.ini", "upgrade", "head"]
+    restart: "no"
+    env_file:
+      - ../.env.prod
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ../.env.prod
+    # Local drills reach a database on the host; harmless in production.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - wiki:/var/lib/hb/wiki
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - ../.env.prod
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../apps/web/dist:/srv/www:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  wiki:
+  caddy_data:
+  caddy_config:

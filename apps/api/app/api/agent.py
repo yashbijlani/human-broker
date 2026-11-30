@@ -1,0 +1,244 @@
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agent.engine import PersonalAgentEngine
+from app.agent.protocol import AgentIntroductionPacket
+from app.agent.safety import redact_profile
+from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.errors import AppError
+from app.core.idempotency import fetch_cached_response, normalize_key, store_response
+from app.models.entities import IntroductionRequest, PendingOutreach, User
+from app.services.notifications import send_incoming_notifications
+
+router = APIRouter(prefix="/agent", tags=["agent"])
+
+
+class ChatTurnRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
+    auto_approve_profile: bool = False
+
+
+@router.get("/chat")
+async def get_chat_state(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    engine = PersonalAgentEngine(db=db)
+    profile = await engine.ensure_profile(current_user)
+    messages = await engine.get_conversation_history(current_user.id, limit=100)
+    pending_outreaches = (
+        await db.scalars(
+            select(PendingOutreach)
+            .where(
+                PendingOutreach.user_id == current_user.id,
+                PendingOutreach.status == "awaiting_profile_approval",
+            )
+            .order_by(PendingOutreach.created_at.desc())
+        )
+    ).all()
+    await db.commit()
+
+    return {
+        "agent": {
+            "name": current_user.agent_name,
+            "handle": current_user.agent_handle,
+        },
+        "profile": {
+            "display_name": profile.display_name,
+            "headline": profile.headline,
+            "profile_markdown": profile.profile_markdown,
+            "wiki_log": profile.wiki_log,
+            "profile_approved": profile.profile_approved,
+            "profile_approved_at": profile.profile_approved_at.isoformat() if profile.profile_approved_at else None,
+            "version": profile.version,
+        },
+        "pending_outreaches": [
+            {
+                "id": str(p.id),
+                "search_intent": p.search_intent,
+                "selected_candidates": p.selected_candidates,
+                "created_at": p.created_at.isoformat(),
+            }
+            for p in pending_outreaches
+        ],
+        "messages": [
+            {
+                "id": str(m.id),
+                "role": m.role,
+                "content": m.content,
+                "metadata": m.metadata_ or {},
+                "created_at": m.created_at.isoformat(),
+            }
+            for m in messages
+        ],
+    }
+
+
+@router.post("/chat")
+async def send_chat_message(
+    payload: ChatTurnRequest,
+    request: Request,
+    background: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("chat")),
+    __: None = Depends(within_llm_budget),
+    x_idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+):
+    key = normalize_key(x_idempotency_key)
+    cached = await fetch_cached_response(db, current_user.id, "agent.chat", key)
+    if cached is not None:
+        return cached
+
+    req_id = getattr(request.state, "request_id", None)
+    engine = PersonalAgentEngine(db=db, request_id=req_id)
+    result = await engine.process_chat_message(
+        user=current_user,
+        content=payload.content,
+        auto_approve_profile=payload.auto_approve_profile,
+    )
+    await store_response(db, current_user.id, "agent.chat", key, result)
+    await db.commit()
+
+    if engine.notifications:
+        background.add_task(send_incoming_notifications, engine.notifications)
+    return result
+
+
+@router.post("/external-packet")
+async def receive_external_agent_packet(
+    packet: AgentIntroductionPacket,
+    request: Request,
+    background: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("outreach")),
+    __: None = Depends(within_llm_budget),
+    x_idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+):
+    """Protocol endpoint for API-driven agents to submit an introduction packet.
+
+    Trust boundary: the sender identity and the shared profile come from our own records.
+    Anything the caller puts in `sender_profile_md` or `sender_name` is ignored, and the
+    request is refused until the owner has reviewed and approved `profile.md`.
+    """
+    from uuid import UUID
+
+    key = normalize_key(x_idempotency_key)
+    cached = await fetch_cached_response(db, current_user.id, "agent.external_packet", key)
+    if cached is not None:
+        return cached
+
+    if str(current_user.id) != packet.sender_user_id:
+        raise AppError(403, "sender_mismatch", "Sender user ID must match authenticated user.")
+
+    engine = PersonalAgentEngine(db=db, request_id=getattr(request.state, "request_id", None))
+    sender_profile = await engine.ensure_profile(current_user)
+    if not sender_profile.profile_approved:
+        raise AppError(
+            403,
+            "profile_not_approved",
+            "Review and approve profile.md before sending introduction requests.",
+        )
+
+    recipient = await db.get(User, UUID(packet.recipient_user_id))
+    if not recipient:
+        raise AppError(404, "recipient_not_found", "Recipient user does not exist.")
+    if recipient.id == current_user.id:
+        raise AppError(400, "self_request", "Cannot send an introduction request to yourself.")
+
+    from app.core.abuse import blocked_recipient_ids, recipient_contact_block
+
+    if recipient.id in await blocked_recipient_ids(db, current_user):
+        raise AppError(
+            409,
+            "recently_declined",
+            "This person declined a recent request. Respect the cooldown before trying again.",
+        )
+    block_reason = await recipient_contact_block(db, current_user, recipient.id)
+    if block_reason:
+        raise AppError(409, "request_already_pending", block_reason)
+
+    # Rebuild the packet from server-owned data so the client cannot forge what is shared.
+    shared_markdown = redact_profile(
+        sender_profile.profile_markdown, sender_profile.hidden_sections
+    )
+    trusted_packet = packet.model_copy(
+        update={
+            "sender_name": current_user.display_name,
+            "sender_agent_handle": current_user.agent_handle,
+            "recipient_name": recipient.display_name,
+            "recipient_agent_handle": recipient.agent_handle,
+            "sender_profile_md": shared_markdown,
+            "search_intent": packet.search_intent[:400],
+            "sender_reason": packet.sender_reason[:600],
+        }
+    )
+
+    recipient_profile = await engine.ensure_profile(recipient)
+    evaluation = await engine.evaluate_incoming_compatibility(
+        packet=trusted_packet,
+        recipient=recipient,
+        recipient_profile=recipient_profile,
+    )
+    intro_req = IntroductionRequest(
+        sender_id=current_user.id,
+        recipient_id=recipient.id,
+        sender_name=current_user.display_name,
+        sender_agent_handle=current_user.agent_handle,
+        recipient_name=recipient.display_name,
+        recipient_agent_handle=recipient.agent_handle,
+        search_intent=trusted_packet.search_intent,
+        search_criteria=trusted_packet.search_criteria.model_dump(),
+        sender_profile_md=shared_markdown,
+        sender_reason=trusted_packet.sender_reason,
+        sender_match_score=max(0, min(100, trusted_packet.sender_match_score)),
+        compatibility_score=evaluation.compatibility_score,
+        compatibility_explanation=evaluation.compatibility_explanation,
+        compatibility_breakdown={
+            "shared_interests": evaluation.shared_interests,
+            "complementary_skills": evaluation.complementary_skills,
+            "common_goals": evaluation.common_goals,
+            "preference_alignment": evaluation.preference_alignment,
+            "intent_relevance": evaluation.intent_relevance,
+        },
+        agent_rank=1,
+        matches_active_filter=True,
+        status="pending",
+    )
+    db.add(intro_req)
+    await db.flush()
+    await engine.recalculate_recipient_ranks(recipient.id)
+
+    if get_settings().notifications_enabled and recipient.notifications_enabled:
+        from app.services.notifications import render_incoming_notification
+
+        subject, body = render_incoming_notification(
+            recipient_name=recipient.display_name,
+            sender_name=current_user.display_name,
+            sender_handle=current_user.agent_handle,
+            score=intro_req.compatibility_score,
+            explanation=intro_req.compatibility_explanation,
+        )
+        engine.notifications.append(
+            {"to": recipient.email, "subject": subject, "body": body, "user_id": recipient.id}
+        )
+
+    response = {
+        "request_id": str(intro_req.id),
+        "compatibility_score": intro_req.compatibility_score,
+        "compatibility_explanation": intro_req.compatibility_explanation,
+        "status": intro_req.status,
+        "shared_profile_source": "server_stored_approved_profile",
+        "max_shared_chars": get_settings().max_shared_profile_chars,
+    }
+    await store_response(db, current_user.id, "agent.external_packet", key, response)
+    await db.commit()
+
+    if engine.notifications:
+        background.add_task(send_incoming_notifications, engine.notifications)
+    return response

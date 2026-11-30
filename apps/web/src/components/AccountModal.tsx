@@ -1,0 +1,280 @@
+import React, { useEffect, useState } from "react";
+import { AlertTriangle, Bell, Download, LogOut, ShieldOff, UserX, X } from "lucide-react";
+import { api, type UserSummary } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+interface AccountModalProps {
+  open: boolean;
+  user: UserSummary;
+  onClose: () => void;
+  onSignOut: () => void;
+  onDeleted: () => void;
+}
+
+export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: AccountModalProps) {
+  const [notifications, setNotifications] = useState(user.notifications_enabled ?? true);
+  const [contactNote, setContactNote] = useState(user.contact_note ?? "");
+  const [blocks, setBlocks] = useState<
+    Array<{ user_id: string; display_name: string; agent_handle: string }>
+  >([]);
+  const [confirmText, setConfirmText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNotifications(user.notifications_enabled ?? true);
+    setContactNote(user.contact_note ?? "");
+    setError(null);
+    setNotice(null);
+    setConfirmText("");
+    if (open) {
+      api
+        .getBlocks()
+        .then((res) => setBlocks(res.blocks))
+        .catch(() => setBlocks([]));
+    }
+  }, [open, user.notifications_enabled, user.contact_note]);
+
+  if (!open) return null;
+
+  const toggleNotifications = async () => {
+    const next = !notifications;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updatePreferences({ notifications_enabled: next });
+      setNotifications(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update preferences");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveContact = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.updatePreferences({ contact_note: contactNote.trim() || null });
+      setNotice("Contact saved. It is only revealed after you accept an introduction.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save contact");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unblock = async (userId: string) => {
+    setBusy(true);
+    try {
+      await api.unblockUser(userId);
+      setBlocks((prev) => prev.filter((b) => b.user_id !== userId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to unblock");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportData = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api.exportAccount();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `human-broker-${user.agent_handle}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (confirmText !== "DELETE") return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteAccount();
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Deletion failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 backdrop-blur-[1px] p-4">
+      <div className="w-full max-w-md rounded-lg border border-stone-200 bg-white shadow-xl">
+        <div className="flex items-start justify-between border-b border-stone-200 px-5 py-3.5 bg-stone-50/70">
+          <div>
+            <h2 className="text-sm font-semibold text-stone-900">Account</h2>
+            <p className="text-[11px] text-stone-500">
+              {user.email} · <span className="font-mono">{user.agent_handle}</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded p-1 text-stone-400 hover:bg-stone-200/60 hover:text-stone-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-4 p-5">
+          {error && (
+            <div className="rounded bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-800">
+              {error}
+            </div>
+          )}
+          {notice && (
+            <div className="rounded bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
+              {notice}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="text-xs font-medium text-stone-900">Contact to share on acceptance</div>
+            <p className="text-[11px] text-stone-500">
+              Optional. Only revealed to someone whose introduction you accept (or who accepts
+              yours). Nothing is shared before that.
+            </p>
+            <div className="flex items-center gap-2">
+              <Input
+                value={contactNote}
+                onChange={(e) => setContactNote(e.target.value)}
+                placeholder="email, @handle, or how to reach you"
+                className="h-8 text-xs"
+                maxLength={240}
+              />
+              <Button variant="outline" size="sm" onClick={saveContact} disabled={busy}>
+                Save
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
+            <div className="flex items-start gap-2">
+              <Bell className="mt-0.5 h-4 w-4 text-stone-500" />
+              <div>
+                <div className="text-xs font-medium text-stone-900">Email notifications</div>
+                <p className="text-[11px] text-stone-500">
+                  Get an email when an agent sends you an introduction request.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={toggleNotifications}
+              role="switch"
+              aria-checked={notifications}
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                notifications ? "bg-stone-900" : "bg-stone-300"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${
+                  notifications ? "left-4.5" : "left-0.5"
+                }`}
+                style={{ left: notifications ? "1.125rem" : "0.125rem" }}
+              />
+            </button>
+          </div>
+
+          <div className="border-t border-stone-100 pt-3">
+            <Button variant="outline" size="sm" onClick={exportData} disabled={busy}>
+              <Download className="h-3.5 w-3.5" />
+              Export my data
+            </Button>
+          </div>
+
+          <div className="border-t border-stone-100 pt-3 space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-stone-900">
+              <UserX className="h-3.5 w-3.5 text-stone-500" />
+              Blocked people
+            </div>
+            {blocks.length === 0 ? (
+              <p className="text-[11px] text-stone-500">
+                No one is blocked. Blocking someone removes them from discovery and your inbox.
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {blocks.map((b) => (
+                  <li
+                    key={b.user_id}
+                    className="flex items-center justify-between rounded border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <span>
+                      {b.display_name}{" "}
+                      <span className="font-mono text-[11px] text-stone-400">
+                        {b.agent_handle}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => unblock(b.user_id)}
+                      disabled={busy}
+                      className="inline-flex items-center gap-1 text-[11px] text-stone-600 hover:text-stone-900 underline"
+                    >
+                      <ShieldOff className="h-3 w-3" />
+                      Unblock
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="rounded-md border border-rose-200 bg-rose-50/50 p-3.5 space-y-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 text-rose-700" />
+              <div>
+                <div className="text-xs font-medium text-rose-900">Delete account</div>
+                <p className="text-[11px] text-rose-800/80">
+                  Permanently removes your profile, conversations and requests. Type DELETE to confirm.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                value={confirmText}
+                onChange={(e) => setConfirmText(e.target.value)}
+                placeholder="DELETE"
+                className="h-8 font-mono text-xs"
+              />
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={busy || confirmText !== "DELETE"}
+                onClick={deleteAccount}
+              >
+                Delete
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-stone-200 px-5 py-3 bg-stone-50">
+          <Button variant="ghost" size="sm" onClick={onSignOut}>
+            <LogOut className="h-3.5 w-3.5" />
+            Sign out
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Done
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

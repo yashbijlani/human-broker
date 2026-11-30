@@ -1,0 +1,313 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agent.engine import PersonalAgentEngine
+from app.api.deps import get_current_user, user_rate_limit
+from app.core.database import get_db
+from app.core.errors import AppError
+from app.core.moderation import blocked_user_ids
+from app.models.entities import IntroductionRequest, PendingOutreach, User
+from app.services.notifications import (
+    render_connection_notification,
+    render_decision_notification,
+    send_incoming_notifications,
+)
+
+router = APIRouter(prefix="/requests", tags=["requests"])
+
+
+class RespondRequestPayload(BaseModel):
+    decision: str
+
+
+def _serialize_request(
+    r: IntroductionRequest, counterparty_contact: str | None = None
+) -> dict:
+    return {
+        "id": str(r.id),
+        "sender_id": str(r.sender_id),
+        "recipient_id": str(r.recipient_id),
+        "sender_name": r.sender_name,
+        "sender_agent_handle": r.sender_agent_handle,
+        "recipient_name": r.recipient_name,
+        "recipient_agent_handle": r.recipient_agent_handle,
+        "search_intent": r.search_intent,
+        "search_criteria": r.search_criteria or {},
+        "sender_profile_md": r.sender_profile_md,
+        "sender_reason": r.sender_reason,
+        "sender_match_score": r.sender_match_score,
+        "compatibility_score": r.compatibility_score,
+        "compatibility_explanation": r.compatibility_explanation,
+        "compatibility_breakdown": r.compatibility_breakdown or {},
+        "agent_rank": r.agent_rank,
+        "agent_custom_note": r.agent_custom_note,
+        "matches_active_filter": r.matches_active_filter,
+        "status": r.status,
+        "responded_at": r.responded_at.isoformat() if r.responded_at else None,
+        "created_at": r.created_at.isoformat(),
+        # Only populated for accepted requests, and only for the deciding pair.
+        "counterparty_contact": counterparty_contact if r.status == "accepted" else None,
+    }
+
+
+async def _contacts_for(
+    db: AsyncSession, requests: list[IntroductionRequest], viewer_id: UUID
+) -> dict[UUID, str | None]:
+    ids = {
+        (r.sender_id if r.recipient_id == viewer_id else r.recipient_id)
+        for r in requests
+        if r.status == "accepted"
+    }
+    if not ids:
+        return {}
+    users = (await db.scalars(select(User).where(User.id.in_(ids)))).all()
+    return {user.id: user.contact_note for user in users}
+
+
+async def _unread_incoming(db: AsyncSession, user: User, blocked: set[UUID]) -> int:
+    since = user.incoming_seen_at or datetime(1970, 1, 1, tzinfo=timezone.utc)
+    query = (
+        select(func.count())
+        .select_from(IntroductionRequest)
+        .where(
+            IntroductionRequest.recipient_id == user.id,
+            IntroductionRequest.status == "pending",
+            IntroductionRequest.created_at > since,
+        )
+    )
+    if blocked:
+        query = query.where(IntroductionRequest.sender_id.notin_(blocked))
+    return int(await db.scalar(query) or 0)
+
+
+async def _unread_outgoing(db: AsyncSession, user: User) -> int:
+    since = user.outgoing_seen_at or datetime(1970, 1, 1, tzinfo=timezone.utc)
+    return int(
+        await db.scalar(
+            select(func.count())
+            .select_from(IntroductionRequest)
+            .where(
+                IntroductionRequest.sender_id == user.id,
+                IntroductionRequest.status.in_(["accepted", "declined"]),
+                IntroductionRequest.responded_at.is_not(None),
+                IntroductionRequest.responded_at > since,
+            )
+        )
+        or 0
+    )
+
+
+@router.get("/outgoing")
+async def list_outgoing_requests(
+    offset: int = Query(default=0, ge=0, le=5000),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    filters = [IntroductionRequest.sender_id == current_user.id]
+    total = int(
+        await db.scalar(
+            select(func.count()).select_from(IntroductionRequest).where(*filters)
+        )
+        or 0
+    )
+    rows = list(
+        (
+            await db.scalars(
+                select(IntroductionRequest)
+                .where(*filters)
+                .order_by(IntroductionRequest.created_at.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+    )
+    contacts = await _contacts_for(db, rows, current_user.id)
+
+    pending_outreaches = (
+        await db.scalars(
+            select(PendingOutreach)
+            .where(
+                PendingOutreach.user_id == current_user.id,
+                PendingOutreach.status == "awaiting_profile_approval",
+            )
+            .order_by(PendingOutreach.created_at.desc())
+        )
+    ).all()
+
+    return {
+        "outgoing_requests": [
+            _serialize_request(
+                r,
+                contacts.get(r.recipient_id if r.sender_id == current_user.id else r.sender_id),
+            )
+            for r in rows
+        ],
+        "total_count": total,
+        "new_count": await _unread_outgoing(db, current_user),
+        "next_offset": offset + limit if offset + limit < total else None,
+        "pending_outreaches": [
+            {
+                "id": str(p.id),
+                "search_intent": p.search_intent,
+                "selected_candidates": p.selected_candidates,
+                "created_at": p.created_at.isoformat(),
+            }
+            for p in pending_outreaches
+        ],
+    }
+
+
+@router.get("/incoming")
+async def list_incoming_requests(
+    offset: int = Query(default=0, ge=0, le=5000),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """All incoming requests, sorted by the agent's ranking. Never silently discards anyone.
+
+    Requests from users you explicitly blocked are excluded; they remain listed under
+    Blocked people in Account.
+    """
+    blocked = await blocked_user_ids(db, current_user.id)
+    filters = [IntroductionRequest.recipient_id == current_user.id]
+    if blocked:
+        filters.append(IntroductionRequest.sender_id.notin_(blocked))
+
+    total = int(
+        await db.scalar(
+            select(func.count()).select_from(IntroductionRequest).where(*filters)
+        )
+        or 0
+    )
+    rows = list(
+        (
+            await db.scalars(
+                select(IntroductionRequest)
+                .where(*filters)
+                .order_by(
+                    IntroductionRequest.agent_rank.asc(),
+                    IntroductionRequest.compatibility_score.desc(),
+                    IntroductionRequest.created_at.desc(),
+                )
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+    )
+    contacts = await _contacts_for(db, rows, current_user.id)
+
+    return {
+        "active_filter_instruction": current_user.incoming_filter_instruction,
+        "total_count": total,
+        "new_count": await _unread_incoming(db, current_user, blocked),
+        "next_offset": offset + limit if offset + limit < total else None,
+        "incoming_requests": [
+            _serialize_request(
+                r,
+                contacts.get(r.sender_id if r.recipient_id == current_user.id else r.recipient_id),
+            )
+            for r in rows
+        ],
+    }
+
+
+@router.post("/incoming/seen")
+async def mark_incoming_seen(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    current_user.incoming_seen_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {"status": "ok"}
+
+
+@router.post("/outgoing/seen")
+async def mark_outgoing_seen(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    current_user.outgoing_seen_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {"status": "ok"}
+
+
+@router.post("/{request_id}/respond")
+async def respond_to_incoming_request(
+    request_id: UUID,
+    payload: RespondRequestPayload,
+    background: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    if payload.decision not in {"accepted", "declined"}:
+        raise AppError(400, "invalid_decision", "Decision must be 'accepted' or 'declined'.")
+
+    req = await db.get(IntroductionRequest, request_id)
+    if not req or req.recipient_id != current_user.id:
+        raise AppError(404, "request_not_found", "Incoming introduction request not found.")
+
+    sender = await db.get(User, req.sender_id)
+    if sender and sender.id in await blocked_user_ids(db, current_user.id):
+        raise AppError(409, "user_blocked", "Unblock this person before responding.")
+
+    req.status = payload.decision
+    req.responded_at = datetime.now(timezone.utc)
+    await db.commit()
+
+    accepted = payload.decision == "accepted"
+    notifications: list[dict] = []
+    if sender and sender.notifications_enabled:
+        subject, body = render_decision_notification(
+            sender_name=sender.display_name,
+            recipient_name=current_user.display_name,
+            accepted=accepted,
+            recipient_contact=current_user.contact_note,
+        )
+        notifications.append(
+            {"to": sender.email, "subject": subject, "body": body, "user_id": sender.id}
+        )
+
+    if accepted and current_user.notifications_enabled and sender:
+        subject, body = render_connection_notification(
+            recipient_name=current_user.display_name,
+            sender_name=sender.display_name,
+            sender_contact=sender.contact_note,
+            recipient_contact=current_user.contact_note,
+        )
+        notifications.append(
+            {"to": current_user.email, "subject": subject, "body": body, "user_id": current_user.id}
+        )
+    if notifications:
+        background.add_task(send_incoming_notifications, notifications)
+
+    return {
+        "request": _serialize_request(req, sender.contact_note if sender else None)
+    }
+
+
+@router.post("/incoming/reset-filter")
+async def reset_incoming_filter(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    current_user.incoming_filter_instruction = None
+    rows = (
+        await db.scalars(
+            select(IntroductionRequest).where(IntroductionRequest.recipient_id == current_user.id)
+        )
+    ).all()
+    for r in rows:
+        r.matches_active_filter = True
+        r.agent_custom_note = None
+    engine = PersonalAgentEngine(db=db)
+    await engine.recalculate_recipient_ranks(current_user.id)
+    await db.commit()
+    return {"status": "ok"}

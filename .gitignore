@@ -1,4 +1,8 @@
 .env
+.env.prod
+.env.*
+!.env.example
+!.env.prod.example
 .venv/
 __pycache__/
 .pytest_cache/
@@ -9,4 +13,7 @@ node_modules/
 .next-build/
 dist/
 coverage/
+data/wiki/
+*.tsbuildinfo
 .DS_Store
+*.egg-info/

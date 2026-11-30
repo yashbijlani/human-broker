@@ -1,1 +1,22 @@
-{"name":"human-broker","private":true,"scripts":{"dev":"npm --workspace apps/web run dev","build":"npm --workspace apps/web run build","test:api":"cd apps/api && pytest","eval":"cd apps/api && PYTHONPATH=. python ../../evals/run.py --output ../../evals/results/latest.json","red-team":"python evals/red_team.py","seed":"cd apps/api && python ../../db/seed/seed.py"},"workspaces":["apps/web","packages/*"]}
+{
+  "name": "human-broker",
+  "private": true,
+  "scripts": {
+    "dev": "npm --workspace apps/web run dev",
+    "build": "npm --workspace apps/web run build",
+    "typecheck": "npm --workspace apps/web run typecheck",
+    "test:e2e": "npm --workspace apps/web exec playwright test",
+    "test:api": "cd apps/api && ../../.venv/bin/pytest",
+    "eval": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../evals/run.py",
+    "costs": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/cost_report.py --days 7",
+    "migrate": "cd apps/api && ../../.venv/bin/alembic upgrade head",
+    "seed": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../db/seed/seed.py",
+    "prod:build": "npm run build && docker compose -f deploy/docker-compose.prod.yml --env-file .env.prod build",
+    "prod:up": "npm run build && docker compose -f deploy/docker-compose.prod.yml --env-file .env.prod up -d --build",
+    "prod:logs": "docker compose -f deploy/docker-compose.prod.yml --env-file .env.prod logs -f api"
+  },
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ]
+}

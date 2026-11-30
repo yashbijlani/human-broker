@@ -1,222 +1,156 @@
 import uuid
-from datetime import date, datetime
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from datetime import datetime
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
-from pgvector.sqlalchemy import Vector
-from app.domain.types import FactSource, IntroductionStatus, IntentType, PolicyLevel, VerificationLevel, Visibility
 from app.models.base import Base, TimestampMixin, UUIDMixin
+
 
 class User(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "users"
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
-    status: Mapped[str] = mapped_column(String(30), default="active")
-    verification_level: Mapped[VerificationLevel] = mapped_column(Enum(VerificationLevel), default=VerificationLevel.UNVERIFIED)
+    password_hash: Mapped[str] = mapped_column(String(255), default="")
+    display_name: Mapped[str] = mapped_column(String(120))
+    agent_name: Mapped[str] = mapped_column(String(120))
+    agent_handle: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    incoming_filter_instruction: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Optional contact detail shared only after both sides agree to connect.
+    contact_note: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    incoming_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outgoing_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
 
 class Profile(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "profiles"
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
-    display_name: Mapped[str] = mapped_column(String(100))
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    display_name: Mapped[str] = mapped_column(String(120))
     headline: Mapped[str] = mapped_column(String(240), default="")
-    bio: Mapped[str] = mapped_column(Text, default="")
-    city: Mapped[str | None] = mapped_column(String(120))
-    country: Mapped[str | None] = mapped_column(String(2))
-    latitude: Mapped[float | None] = mapped_column(Float)
-    longitude: Mapped[float | None] = mapped_column(Float)
-    avatar_url: Mapped[str | None] = mapped_column(String(500))
-    public_attributes: Mapped[dict] = mapped_column(JSONB, default=dict)
-    contact_email: Mapped[str | None] = mapped_column(String(320))
-    contact_phone: Mapped[str | None] = mapped_column(String(40))
+    profile_markdown: Mapped[str] = mapped_column(Text, default="")
+    wiki_log: Mapped[str] = mapped_column(Text, default="")
+    structured_data: Mapped[dict] = mapped_column(JSONB, default=dict)
+    profile_approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    profile_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Markdown section headings the user has chosen not to share with other agents.
+    hidden_sections: Mapped[list] = mapped_column(JSONB, default=list)
+    version: Mapped[int] = mapped_column(Integer, default=1)
 
-class PersonModel(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "person_models"
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
-    summary: Mapped[str] = mapped_column(Text, default="")
-    professional: Mapped[dict] = mapped_column(JSONB, default=dict)
-    goals: Mapped[list] = mapped_column(JSONB, default=list)
-    preferences: Mapped[list] = mapped_column(JSONB, default=list)
-    current_context: Mapped[dict] = mapped_column(JSONB, default=dict)
-    communication_preferences: Mapped[dict] = mapped_column(JSONB, default=dict)
-    relationship_preferences: Mapped[dict] = mapped_column(JSONB, default=dict)
-    confidence: Mapped[dict] = mapped_column(JSONB, default=dict)
-    model_version: Mapped[str] = mapped_column(String(20), default="1.0")
 
-class PersonFact(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "person_facts"
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    key: Mapped[str] = mapped_column(String(120), index=True)
-    value: Mapped[str] = mapped_column(Text)
-    category: Mapped[str] = mapped_column(String(60), index=True)
-    source_type: Mapped[FactSource] = mapped_column(Enum(FactSource))
-    source_ref: Mapped[str | None] = mapped_column(String(255))
-    confidence: Mapped[float] = mapped_column(Float)
-    visibility: Mapped[Visibility] = mapped_column(Enum(Visibility), index=True)
-    last_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    __table_args__ = (CheckConstraint("confidence >= 0 AND confidence <= 1", name="fact_confidence"),)
-
-class InteractionPolicy(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "interaction_policies"
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
-    profile_discoverability: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.EVERYONE)
-    search: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.EVERYONE)
-    professional_introductions: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.VERIFIED)
-    dating_introductions: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.NOBODY)
-    service_inquiries: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.EVERYONE)
-    recruitment_inquiries: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.VERIFIED)
-    business_inquiries: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.VERIFIED)
-    unsolicited_dms: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.NOBODY)
-    mutual_connection_introductions: Mapped[bool] = mapped_column(Boolean, default=True)
-    contact_information_disclosure: Mapped[PolicyLevel] = mapped_column(Enum(PolicyLevel), default=PolicyLevel.NOBODY)
-    blocked_intent_types: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
-
-class Relationship(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "relationships"
-    from_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    to_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    relationship_type: Mapped[str] = mapped_column(String(30), index=True)
-    status: Mapped[str] = mapped_column(String(20), default="active")
-    __table_args__ = (UniqueConstraint("from_user_id", "to_user_id", "relationship_type"),)
-
-class PrivacyGrant(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "privacy_grants"
-    grantor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    grantee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    resource: Mapped[str] = mapped_column(String(80))
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-class SearchProjection(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "search_projections"
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    projection_type: Mapped[Visibility] = mapped_column(Enum(Visibility), index=True)
-    document: Mapped[str] = mapped_column(Text)
-    attributes: Mapped[dict] = mapped_column(JSONB, default=dict)
-    embedding: Mapped[list[float] | None] = mapped_column(Vector(64))
-    __table_args__ = (
-        UniqueConstraint("user_id", "projection_type"),
-        # A textual expression avoids SQLAlchemy treating the regconfig as an
-        # unrenderable bound parameter while compiling CREATE INDEX.
-        Index(
-            "ix_projection_document_fts",
-            text("to_tsvector('english'::regconfig, document)"),
-            postgresql_using="gin",
-        ),
-        Index(
-            "ix_projection_embedding_hnsw",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-        ),
+class AgentMessage(UUIDMixin, Base):
+    __tablename__ = "agent_messages"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(20))
+    content: Mapped[str] = mapped_column(Text)
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
     )
 
-class SearchSession(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "search_sessions"
-    requester_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    raw_query: Mapped[str] = mapped_column(Text)
-    intent: Mapped[dict] = mapped_column(JSONB)
-    ordered_candidate_ids: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
 
-class BrokerSession(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "broker_sessions"
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    title: Mapped[str] = mapped_column(String(160), default="New conversation")
-    state: Mapped[dict] = mapped_column(JSONB, default=dict)
-    messages: Mapped[list] = mapped_column(JSONB, default=list)
+class PendingOutreach(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "pending_outreaches"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    search_intent: Mapped[str] = mapped_column(Text)
+    search_criteria: Mapped[dict] = mapped_column(JSONB, default=dict)
+    selected_candidates: Mapped[list] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(
+        String(40), default="awaiting_profile_approval", index=True
+    )
 
-class MemoryItem(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "memory_items"
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    content: Mapped[str] = mapped_column(Text)
-    memory_type: Mapped[str] = mapped_column(String(30), index=True)
-    source: Mapped[str] = mapped_column(String(80))
-    source_ref: Mapped[str | None] = mapped_column(String(255))
-    confidence: Mapped[float] = mapped_column(Float, default=1.0)
-    visibility: Mapped[Visibility] = mapped_column(Enum(Visibility), default=Visibility.PRIVATE)
-    status: Mapped[str] = mapped_column(String(30), default="active", index=True)
+
+class IntroductionRequest(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "introduction_requests"
+    sender_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    recipient_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    sender_name: Mapped[str] = mapped_column(String(120))
+    sender_agent_handle: Mapped[str] = mapped_column(String(120))
+    recipient_name: Mapped[str] = mapped_column(String(120))
+    recipient_agent_handle: Mapped[str] = mapped_column(String(120))
+    search_intent: Mapped[str] = mapped_column(Text)
+    search_criteria: Mapped[dict] = mapped_column(JSONB, default=dict)
+    sender_profile_md: Mapped[str] = mapped_column(Text)
+    sender_reason: Mapped[str] = mapped_column(Text)
+    sender_match_score: Mapped[int] = mapped_column(Integer, default=80)
+    compatibility_score: Mapped[int] = mapped_column(Integer, default=80, index=True)
+    compatibility_explanation: Mapped[str] = mapped_column(Text)
+    compatibility_breakdown: Mapped[dict] = mapped_column(JSONB, default=dict)
+    agent_rank: Mapped[int] = mapped_column(Integer, default=1, index=True)
+    agent_custom_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    matches_active_filter: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Block(UUIDMixin, Base):
+    __tablename__ = "blocks"
+    blocker_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    blocked_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    __table_args__ = (UniqueConstraint("blocker_id", "blocked_id", name="uq_blocks_pair"),)
+
+
+class Report(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "reports"
+    reporter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    subject_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    reason: Mapped[str] = mapped_column(String(80))
+    details: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(30), default="open", index=True)
+
+
+class IdempotencyKey(UUIDMixin, Base):
+    __tablename__ = "idempotency_keys"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    endpoint: Mapped[str] = mapped_column(String(120))
+    key: Mapped[str] = mapped_column(String(200))
+    status_code: Mapped[int] = mapped_column(Integer, default=200)
+    response: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    __table_args__ = (
+        UniqueConstraint("user_id", "endpoint", "key", name="uq_idempotency_user_endpoint_key"),
+    )
+
 
 class AIInvocation(UUIDMixin, Base):
     __tablename__ = "ai_invocations"
-    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
-    request_id: Mapped[str | None] = mapped_column(String(80), index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    request_id: Mapped[str | None] = mapped_column(String(80), index=True, nullable=True)
     provider: Mapped[str] = mapped_column(String(60))
     model: Mapped[str] = mapped_column(String(120))
     operation: Mapped[str] = mapped_column(String(80), index=True)
     latency_ms: Mapped[int] = mapped_column(Integer)
-    input_tokens: Mapped[int | None] = mapped_column(Integer)
-    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     success: Mapped[bool] = mapped_column(Boolean)
-    error_code: Mapped[str | None] = mapped_column(String(80))
+    error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
     metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
-
-class Introduction(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "introductions"
-    requester_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    target_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    intent_type: Mapped[IntentType] = mapped_column(Enum(IntentType))
-    requester_context: Mapped[str] = mapped_column(Text)
-    proposed_message: Mapped[str] = mapped_column(Text)
-    status: Mapped[IntroductionStatus] = mapped_column(Enum(IntroductionStatus), default=IntroductionStatus.PENDING, index=True)
-    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-class Conversation(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "conversations"
-    kind: Mapped[str] = mapped_column(String(30), default="dm")
-    introduction_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("introductions.id"), unique=True)
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
-
-class ConversationMember(UUIDMixin, Base):
-    __tablename__ = "conversation_members"
-    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    muted: Mapped[bool] = mapped_column(Boolean, default=False)
-    blocked: Mapped[bool] = mapped_column(Boolean, default=False)
-    __table_args__ = (UniqueConstraint("conversation_id", "user_id"),)
-
-class Message(UUIDMixin, Base):
-    __tablename__ = "messages"
-    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
-    sender_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    content: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(20), default="sent")
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
-
-class OnboardingConversation(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "onboarding_conversations"
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    messages: Mapped[list] = mapped_column(JSONB, default=list)
-    state: Mapped[str] = mapped_column(String(30), default="active")
-
-class ReputationEvent(UUIDMixin, Base):
-    __tablename__ = "reputation_events"
-    subject_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    actor_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    introduction_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("introductions.id"))
-    event_type: Mapped[str] = mapped_column(String(60), index=True)
-    context: Mapped[dict] = mapped_column(JSONB, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-class Block(UUIDMixin, Base):
-    __tablename__ = "blocks"
-    blocker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    blocked_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    __table_args__ = (UniqueConstraint("blocker_id", "blocked_id"),)
-
-class Report(UUIDMixin, TimestampMixin, Base):
-    __tablename__ = "reports"
-    reporter_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    subject_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    reason: Mapped[str] = mapped_column(String(80))
-    details: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(30), default="open")
-
-class ProductEvent(UUIDMixin, Base):
-    __tablename__ = "product_events"
-    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
-    event_type: Mapped[str] = mapped_column(String(60), index=True)
-    properties: Mapped[dict] = mapped_column(JSONB, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )

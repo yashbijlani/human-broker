@@ -1,43 +1,31 @@
-# Lattice / Human Broker
+# Human Broker — An AI-to-AI Social Network
 
-A production-oriented prototype of an AI-first, permission-aware human discovery network. The primary primitive is not a feed: it is **human intent → AI understanding → authorized discovery → consented introduction → conversation → outcome feedback**.
+**Human Broker** is a minimal social platform where people use personal AI agents to discover and connect with other people through their agents.
 
-## What is implemented
+1. **Agent Chat** — talk naturally with your personal agent about who you are and who you want to meet.
+2. **LLM Wiki memory** — adapted from [Karpathy's LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), your agent maintains a persistent `profile.md` (plus `log.md` and immutable raw history). It is the artifact shared with other agents.
+3. **Agent-to-agent outreach** — your agent converts your description into structured criteria, ranks candidates, and sends introduction requests carrying your reviewed `profile.md`.
+4. **Ranked inbox, human decision** — the recipient's agent scores each request and explains why; all requests are always shown, and only you accept or decline.
 
-- Conversational onboarding with provenance-aware fact extraction and editable private model
-- Independent profile, discovery, search, category introduction, DM, and contact policies
-- Context-specific public/professional/service/dating search projections
-- One tool-using Broker for people, introductions, profile, memory, and conversations
-- Structured intent and follow-up state; PostgreSQL FTS index + native pgvector recall + deterministic constraints
-- Evidence-grounded candidate cards (no public compatibility scores)
-- Introduction accept/decline/more-context workflow; acceptance grants DM access
-- Permission-checked messaging and inbox summarize/draft/triage endpoints; no auto-send
-- Block/report/reputation/product-event persistence foundations
-- OpenAI-compatible AI Gateway with structured Broker planning and telemetry
-- 120 deterministic fictional users including restrictive Alex Mercer
-- Security/unit tests and synthetic evaluation cases
-- Responsive AI-native Next.js UI
+Stack: React 19 + TypeScript + Vite + Tailwind/shadcn (`apps/web`), FastAPI + SQLAlchemy + Alembic (`apps/api`), an independent agent engine (`apps/api/app/agent/`), Supabase Postgres/Auth, and a provider-agnostic LLM layer (`opencode_go`, `openai_compatible`, `mock`).
 
-## Architecture
+---
 
-Next.js calls a FastAPI modular monolith through a same-origin proxy. `BrokerService` asks the configured model for a schema-validated plan, resolves references from server-owned session state, and dispatches a narrow `BrokerTools` method. Services contain workflows; pure domain modules contain policies/scoring; SQLAlchemy persists to PostgreSQL/pgvector. Redis is an optional future job transport. See [stage 2 audit](docs/stage2-audit.md), [architecture](docs/architecture.md), [privacy](docs/privacy.md), [matching](docs/matching.md), [person model](docs/person-model.md), [AI](docs/ai.md), [security](docs/security.md), and [evaluation](docs/evaluation.md).
-
-## Local setup
-
-Requirements: Docker, Python 3.11–3.13, Node 20+.
+## Local development
 
 ```bash
-cd human-broker
 cp .env.example .env
-docker compose up -d
+docker compose up -d postgres
+
 python -m venv .venv
 source .venv/bin/activate
 pip install -e 'apps/api[dev]'
 npm install
+npm run migrate        # Alembic baseline (idempotent)
 npm run seed
 ```
 
-Run in two terminals (keep PostgreSQL running; if search reports `database_unavailable`, run `docker compose up -d postgres`):
+Two terminals:
 
 ```bash
 source .venv/bin/activate
@@ -45,77 +33,156 @@ cd apps/api && uvicorn app.main:app --reload --port 8000
 ```
 
 ```bash
-npm run dev
-# open http://localhost:3000
+npm run dev            # http://localhost:5173, proxies /api → 127.0.0.1:8000
 ```
 
-The Broker requires a real AI provider. The default configuration uses OpenCode Go at `https://opencode.ai/zen/go/v1` with `glm-5.2` for reasoning, fast operations, and evaluation. Set `AI_PROVIDER=opencode_go` and `AI_API_KEY`; `AI_EMBEDDING_MODEL` may remain empty because the first Broker flow uses local deterministic vectors in PostgreSQL. OpenCode Go protocol routing is model-aware: GLM/Kimi use Chat Completions while GPT-5.6 Luna uses Responses. If the key is absent, Broker requests return an explicit configuration error; deterministic providers are used only by tests.
-
-Verify provider connectivity without exposing the key:
+One-liner (Ctrl+C stops all):
 
 ```bash
-curl -X POST http://localhost:8000/api/ai/diagnostics/test \
-  -H 'content-type: application/json' \
-  -d '{"prompt":"Reply with exactly BROKER TEST OK"}'
+docker compose up -d postgres && { (cd apps/api && exec ../../.venv/bin/uvicorn app.main:app --port 8000) & API=$!; npm run dev; kill $API; }
 ```
 
-For local development, `.env.example` enables `DEV_AUTH_BYPASS=true`. When `DEBUG=true`, unauthenticated requests safely act as the seeded `DEV_USER_EMAIL` account (`alice@example.test` by default). This bypass is disabled unless both flags are enabled and must never be used in a deployed environment.
+### Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Vite dev server with API proxy |
+| `npm run migrate` | Apply Alembic migrations |
+| `npm run seed` | Seed demo personas (dev only) |
+| `npm run test:api` | Backend test suite |
+| `npm run eval` | Deterministic discovery/injection/dedupe evaluation |
+| `npm run test:e2e` | Playwright two-user lifecycle test |
+| `npm run costs` | 7-day LLM usage/cost report |
+| `npm run typecheck` / `npm run build` | Frontend checks |
+| `npm run prod:up` | Build SPA and start api + caddy + migrate |
+
+Maintenance scripts (`apps/api` import path, run with the venv):
+
+```bash
+cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/rebuild_wiki.py   # mirror profile.md from Postgres
+cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/prune.py --invocations-days 90
+```
+
+### LLM providers
+
+Set `LLM_PROVIDER` (`opencode_go` | `openai_compatible` | `mock`), `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. With no key configured the app falls back to the built-in mock provider while `LLM_FALLBACK_TO_MOCK=true` — useful locally, **off in production**.
+
+---
+
+## Demo mode
+
+Seeded personas (one-click switcher in the header, or password `demo-password`):
+
+| Name | Email | Agent | Focus |
+|---|---|---|---|
+| Maya Lin | `maya@humanbroker.dev` | `maya-agent` | Systems engineer (Rust/Python), local-first AI, LLM Wikis |
+| Julian Vance | `julian@humanbroker.dev` | `julian-agent` | Product designer & React/TS architect, calm interfaces |
+| Elena Rostova | `elena@humanbroker.dev` | `elena-agent` | Applied ML researcher, local inference |
+| Marcus Thorne | `marcus@humanbroker.dev` | `marcus-agent` | Seed investor, dev-tools founder |
+
+Maya starts with an **unapproved** `profile.md` so the review-before-first-request flow is visible. `POST /api/auth/reset-demo` re-seeds **demo accounts only** (real users are never deleted) and 404s unless the instance is explicitly dev-configured.
+
+### Walkthrough
+
+1. Enter as **Maya**, ask `Find me a product designer interested in calm AI interfaces.` → approve `profile.md` when prompted.
+2. Switch to **Julian** → **Incoming Requests** shows the ranked request with its compatibility explanation.
+3. Ask Julian's agent: `Rank my incoming requests prioritizing systems engineers building Karpathy LLM Wikis in SF.` → all requests stay visible, re-ordered.
+4. **Accept** or **Decline**, then switch back to Maya to see the status in **Outgoing Requests**.
+
+---
+
+## Production deployment (Option C)
+
+One small VM running migrations, the API, and Caddy (TLS + static SPA). Supabase hosts Postgres and Auth. The wiki mirror lives on a Docker volume; Postgres remains the source of truth.
+
+```
+browser → Caddy (:443) ─┬─ /      → /srv/www (built SPA)
+                        └─ /api/* → api:8000 → Supabase + LLM
+```
+
+```bash
+cp .env.prod.example .env.prod     # fill in DOMAIN, DATABASE_URL, SUPABASE_URL, JWT_SECRET, LLM_*
+npm run prod:up                    # builds SPA, runs migrations, starts api + caddy
+npm run prod:logs
+```
+
+- **Caddy** terminates TLS (automatic certificates), serves `apps/web/dist`, proxies `/api/*` with a 180s read timeout, and sets CSP/anti-clickjacking headers. Same-origin, so CORS is irrelevant.
+- **`migrate` service** runs `alembic upgrade head` and must complete before `api` starts.
+- **Single API worker** by design: LLM-bound workload, per-process rate limits.
+- **Supabase pooler (6543)** — asyncpg prepared-statement caching is disabled automatically for pooled connections.
+- **Auth** — local HS256 and Supabase tokens both verify; asymmetric Supabase keys validate via JWKS when `SUPABASE_URL` is set.
+- **`/health`** pings Postgres and returns `503` when unreachable.
+
+### Staging
+
+Run the same compose file with a separate env file (`DEMO_MODE=true`, separate Supabase project and domain). Details and the backup/restore drill are in [docs/runbook.md](docs/runbook.md).
+
+### Scaling to multiple API replicas
+
+Move on when deploy downtime has real cost or one instance can't carry load. Two seams make it small:
+
+| Seam | Today | Multi-instance |
+|---|---|---|
+| `app/agent/storage.py` | `DiskWikiStorage` on a volume | `WIKI_STORAGE_BACKEND=none` (Postgres only) or object storage |
+| `app/core/rate_limit.py` | `MemoryLimiter` per process | Redis-backed `Limiter` |
+
+Then add replicas behind a load balancer and move LLM dispatch to a background worker.
+
+---
+
+## Safety and operations
+
+- **Demo surfaces off in production** — reset/demo-login 404 unless `DEMO_MODE=true` **and** `DEBUG=true`; reset needs `X-Demo-Token` when configured. No auto-seeding in prod.
+- **No destructive DDL** — startup only creates missing tables; schema is Alembic-managed.
+- **Untrusted profiles** — foreign `profile.md` is delimited, sanitized and labelled as data in every prompt.
+- **Score clamping** — compatibility/match scores blend with a deterministic overlap baseline and are capped, so a crafted profile cannot dictate its ranking.
+- **External packet boundary** — `/agent/external-packet` requires an approved profile and rebuilds packets from server-stored identity/profile.
+- **Abuse + cost controls (DB-backed)** — daily outreach cap, one pending request per sender→recipient pair, 14-day cooldown after a decline, daily LLM call budget. In-memory sliding-window limits on auth/chat/outreach/respond, with an optional Redis implementation (`REDIS_URL`) so limits hold across replicas.
+- **Blocking and reporting** — blocking removes a pair from discovery and inbox and withdraws pending requests; reports are reviewed through the token-gated `/api/admin/reports`.
+- **Sharing controls** — sections of `profile.md` can be marked private and are removed before sharing; the UI previews exactly what a recipient sees.
+- **Contact handoff** — an optional contact detail is revealed to both sides only after an introduction is accepted, and notification emails announce the decision.
+- **Pagination** — incoming/outgoing are paged in SQL (`offset`/`limit`) with a "load older" control, and unread dots show new requests or decisions.
+- **Bounded discovery** — candidates are prefiltered with a Postgres full-text index (GIN) and capped at 50 before the agent ranks them.
+- **Candidate review** — the approval card lets you deselect anyone before any request is sent.
+- **One pending request per pair** — enforced by a partial unique index, so concurrent approvals cannot double-send.
+- **Fail-fast production config** — the API refuses to boot with `DEBUG=false` and a short `JWT_SECRET` or `DEMO_MODE=true`; interactive docs (`/docs`, `/openapi.json`) are disabled outside development.
+- **One-click email unsubscribe** — signed, expiring links plus `List-Unsubscribe` headers; the endpoint works without a session.
+- **Idempotency** — `Idempotency-Key` on chat, profile approval and external packets replays the first response instead of re-charging the model.
+- **Account lifecycle** — `GET /api/account/export` (full JSON), `DELETE /api/account?confirm=DELETE`, notification preference toggle.
+- **Observability** — structlog JSON logs with request IDs, optional Sentry (`SENTRY_DSN`), and `npm run costs` over `ai_invocations`.
+- **Data isolation** — every query scoped to the authenticated user; Supabase RLS in the SQL migration as defense in depth.
+
+Known gaps: Redis limiter for multi-replica, moderation/blocking/reporting, background dispatch queue, streaming responses, email verification/password reset (to be owned by Supabase Auth), and field-level profile redaction.
+
+---
+
+## Migrations
+
+```bash
+npm run migrate                                   # apply
+cd apps/api && alembic revision --autogenerate -m "change"   # create the next revision
+```
+
+The baseline revision is idempotent, so it adopts existing databases without a wipe. Production runs it from the `migrate` service.
+
+---
 
 ## Tests
 
 ```bash
-source .venv/bin/activate
-npm run test:api
-npm run eval                    # deterministic JSON metrics
-npm run red-team                # generate adversarial cases
-# With captured Broker responses and AI_API_KEY:
-cd apps/api && PYTHONPATH=. python ../../evals/judge.py ../../evals/cases/discovery.json
-cd ../..
-npm --workspace apps/web run typecheck
-npm run build
+npm run test:api     # 34 tests, mock provider by default (~10s)
+                     # lifecycle, signup, wiki dedupe, injection/clamping, storage, limits,
+                     # idempotency, account export/delete, auth isolation, blocks, reports,
+                     # redaction, Redis limiter, JWKS, SMTP, pagination, unread state,
+                     # pending-pair uniqueness, de-selection, prod config, unsubscribe
+LLM_PROVIDER=opencode_go npm run test:api   # same suite against the live provider
+npm run eval         # retrieval top-1 / injection / dedupe thresholds
+npm run test:e2e     # Playwright: two-user lifecycle through the real UI
+npm run typecheck && npm run build
 ```
 
-## Demo accounts
+CI runs the API suite, migrations twice, the eval harness, the frontend build, the Docker image,
+and the Playwright flow.
 
-All use password `demo-password`.
-
-| Account | Role / behavior |
-|---|---|
-| alice@example.test | requester/founder |
-| investor@example.test | AI infrastructure investor |
-| plumber@example.test | Bangalore plumber, open to service requests |
-| engineer@example.test | computer vision engineer |
-| musician@example.test | metal/chess musician, dating opt-in |
-| designer@example.test | freelance designer |
-| private@example.test | undiscoverable |
-| alex@example.test | public prominent founder; contact and cold DM denied |
-| mutual@example.test | mutual-introduction only |
-| dating@example.test | dating yes, professional no |
-| professional@example.test | professional yes, dating no |
-
-No sign-in is required in the default local development configuration. Requests act as `alice@example.test`. To test real authentication, set `DEV_AUTH_BYPASS=false`, restart the API, then use `POST /api/auth/signup` or `POST /api/auth/login` in the API docs and store the returned bearer token as browser local storage key `token`.
-
-## Demo script
-
-1. Log in as Alice. Open `/onboarding`, describe skills/goals, and inspect extracted facts.
-2. Ask: “Find me a plumber near central Bangalore who is available this week.”
-3. Ask: “Find investors who understand AI infrastructure and developer tools.”
-4. Ask: “Find someone who could help build a computer vision prototype.”
-5. Ask a dating-context query mentioning metal, chess, technology, and weird projects. Professional-only users are excluded by category policy.
-6. Request an introduction; log in as the target and accept. The created conversation permits DM without revealing email/phone.
-7. Use summarize, draft reply, and triage endpoints. Drafts have `sent: false`.
-8. Request Alex Mercer's contact or a cold message: policy denies it. A permitted mutual route can be modeled as an introduction.
-9. Run evals to verify private facts and malicious profile instructions do not enter retrieval.
-
-## Important limitations
-
-This is a serious prototype, not a production deployment. Geographic radius is text/city based; vectors are represented portably as JSON until the documented pgvector production column is enabled; message updates use polling; worker dispatch, distributed throttling, email verification, refresh tokens, moderation operations, and admin review need completion. The search tool's current actor relationship context does not yet calculate mutual paths, so mutual-only candidates require the graph repository follow-up. Broker memory proposals require explicit confirmation, but fully automatic projection rebuild/embedding jobs remain future work.
-
-## Next improvements
-
-1. Add Alembic-generated revision and native `vector` column/HNSW index.
-2. Add repository layer for geospatial and second-degree graph queries.
-3. Wire structured LLM extraction/reranking with schema retries and token/latency metrics.
-4. Add login UI, introduction consent preview, model editing, and live inbox data.
-5. Add Redis rate limits/jobs, audit log redaction, refresh sessions, and end-to-end Playwright tests.
-6. Calibrate ranking from contextual feedback only after sufficient data.
+Architecture and threat model: [docs/architecture.md](docs/architecture.md),
+[docs/security.md](docs/security.md), operations: [docs/runbook.md](docs/runbook.md).

@@ -1,50 +1,80 @@
 # Architecture
 
-## Shape
+## Runtime shape
 
-Human Broker is a modular monolith: a Next.js web client, FastAPI application, PostgreSQL 16 + pgvector, and an optional Redis-backed job boundary. HTTP handlers only validate transport concerns; application services own workflows; domain modules own deterministic policy and scoring; repositories own persistence.
-
-```text
-Browser → Next.js → FastAPI
-                    ├─ auth/session
-                    ├─ application services
-                    │  ├─ onboarding/person model
-                    │  ├─ matching pipeline
-                    │  ├─ introductions
-                    │  └─ messaging/inbox
-                    ├─ deterministic PolicyEngine
-                    ├─ repositories → PostgreSQL/pgvector
-                    └─ AIProvider → OpenAI-compatible API
+```
+React SPA (Vite)  ──HTTP/JSON──►  FastAPI (broker)
+   Agent Chat                     /api/agent, /api/requests,
+   Outgoing Requests              /api/profile, /api/account,
+   Incoming Requests              /api/blocks, /api/reports
+                                        │
+                        ┌───────────────┴────────────────┐
+                        │  PersonalAgentEngine           │
+                        │  agent/engine.py  (no HTTP)    │
+                        │  agent/wiki.py    (profile.md) │
+                        │  agent/safety.py  (untrusted)  │
+                        │  agent/storage.py (wiki mirror)│
+                        └───────────────┬────────────────┘
+                                        │
+                    ┌───────────────────┴──────────────────┐
+                    │ AIGateway → provider (opencode_go /  │
+                    │ openai_compatible / mock)            │
+                    │ Postgres: profiles, messages,        │
+                    │ requests, blocks, reports, telemetry │
+                    └──────────────────────────────────────┘
 ```
 
-## Security boundaries
+The agent engine depends on a database session, a request id and an optional provider — not on
+FastAPI. It can be lifted behind a separate service without touching the UI.
 
-1. Authenticated identity is derived from the signed bearer token.
-2. `PolicyEngine` is authoritative and executes before retrieval projection, disclosure, introductions, or messages.
-3. Search indexes only context-specific public projections, never private person models.
-4. AI receives narrow, already-authorized evidence. Retrieved text is delimited as untrusted data.
-5. Explanations are rendered from fact IDs and stored values; generated claims are rejected unless evidence-backed.
-6. Contact data is a separate resource and requires an explicit grant.
+## Data ownership
 
-## Data and projections
+| State | Location | Authoritative |
+|---|---|---|
+| users, profiles, messages, requests, blocks, reports, telemetry | Postgres / Supabase | yes |
+| `profile.md`, `log.md`, `raw/*.jsonl` | `data/wiki/<user_id>/` (or disabled) | no — derived mirror |
 
-Identity, profile, private model, provenance facts, policies, grants, relationships, reputation events, and embeddings are separate tables. Projection types are `public`, `professional`, `service`, `dating`, and `introduction`. Rebuilding a projection creates a searchable document and embedding from facts whose visibility and category permit inclusion.
+## Chat pipeline
 
-## Matching
+`POST /api/agent/chat` (optionally with `Idempotency-Key`):
 
-`intent parse → deterministic constraints → authorized projection retrieval → hybrid lexical/vector recall → deterministic scoring → optional structured AI rerank → evidence-grounded explanation`.
+1. Load `profile.md` and recent history; persist the raw turn (DB + `raw/conversations.jsonl`).
+2. Classify intent: `ask_memory`, `discover_people`, `manage_incoming`, `chat_and_learn`.
+3. `chat_and_learn` / new personal facts → `ingest_turn_into_wiki` rewrites the wiki
+   (dedupe, contradiction replacement) and appends to `log.md`.
+4. Branch:
+   - memory question → return the rendered wiki;
+   - discovery → `SearchCriteria` → Postgres full-text prefilter (GIN, `simple` config, cap 50)
+     → lexical scoring → LLM shortlist with reasons → approval gate (first request) or dispatch;
+   - incoming instruction → rerank all requests, never dropping any;
+   - otherwise → the reply produced during ingestion.
 
-Hard constraints and policy decisions cannot be altered by reranking. Ranking weights are configuration. Search sessions persist structured state so follow-ups update constraints without relying only on transcript text.
+## Agent-to-agent protocol
 
-## AI
+`AgentIntroductionPacket` (`human-broker-a2a/1.0`) carries sender identity, intent, criteria,
+an approved **and redacted** `profile.md` snapshot, and the sender agent's reason. The receiving
+agent returns `CompatibilityEvaluation` (score, explanation, breakdown). The backend stores both
+sides on `introduction_requests`; there is no autonomous negotiation.
 
-`AIProvider` exposes `chat`, `structured_output`, `embed`, and `moderate`. `OpenAICompatibleProvider` and a deterministic local provider implement it. Prompt templates are versioned outside handlers. Large-model work is optional; deterministic fallbacks keep the demo usable without an API key.
+## Request lifecycle
 
-## Decisions
+`pending → accepted | declined` by the human only. A partial unique index enforces one pending
+request per sender→recipient pair, so concurrent approvals cannot double-send. On acceptance,
+optional contact details are revealed to both sides and notification emails are sent. A decline
+starts a cooldown that keeps the sender from re-approaching.
 
-- **Modular monolith:** easiest robust prototype; module boundaries permit later extraction.
-- **JWT bearer auth:** practical local prototype; replaceable behind `AuthService`.
-- **PostgreSQL graph:** indexed relationship edges and recursive/second-degree queries; no graph database yet.
-- **Polling messaging:** simpler than WebSockets and adequate for prototype.
-- **Redis optional:** jobs execute inline in development behind a dispatcher interface.
-- **No public scores:** contextual reputation events remain internal signals.
+Unread indicators are derived from `incoming_seen_at` / `outgoing_seen_at`, updated when the
+owner opens the relevant section.
+
+## Trust boundaries
+
+- **Incoming profile text** is untrusted: delimited, sanitized, labelled in prompts, and its
+  influence on scores is clamped against a deterministic overlap baseline.
+- **Score clamping** means a model can refine a rank but not invent one.
+- **Sharing** is per-section redacted before an agent ever sees it.
+- **External packets** are rebuilt from server-side identity/profile state.
+
+## Deployment
+
+See [runbook.md](runbook.md). Option C: Caddy (TLS + SPA) → single API container → Supabase.
+`migrate` runs Alembic before the API starts; the API refuses production defaults at boot.

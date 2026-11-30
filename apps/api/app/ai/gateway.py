@@ -5,6 +5,7 @@ from uuid import UUID
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.mock_provider import MockLLMProvider
 from app.ai.openai_compatible import OpenAICompatibleProvider
 from app.ai.opencode_go import OpenCodeGoProvider
 from app.ai.provider import AIProvider, AIProviderError, AIResponse, ChatMessage, T
@@ -21,7 +22,7 @@ class AIOperationContext:
 
 
 class AIGateway:
-    """The only application-level entry point to model providers."""
+    """Configurable LLM gateway supporting OpenCode Go, OpenAI-compatible providers, and Mock LLM."""
 
     def __init__(
         self,
@@ -33,26 +34,37 @@ class AIGateway:
         self.db = db
         self.context = context
         self.settings = settings or get_settings()
+        self.fallback_provider = MockLLMProvider()
         if provider:
             self.provider = provider
+        elif self.settings.ai_provider == "mock":
+            self.provider = MockLLMProvider()
         else:
             if not self.settings.ai_api_key:
-                raise AIConfigurationError()
-            providers = {
-                "openai_compatible": OpenAICompatibleProvider,
-                "opencode_go": OpenCodeGoProvider,
-            }
-            provider_type = providers.get(self.settings.ai_provider)
-            if not provider_type:
-                raise AppError(503, "ai_provider_unsupported", "Configured AI provider is unsupported.")
-            if provider_type is OpenCodeGoProvider:
-                self.provider = provider_type(self.settings, session_id=self.context.request_id)
+                if self.settings.llm_fallback_to_mock:
+                    self.provider = MockLLMProvider()
+                else:
+                    raise AIConfigurationError()
             else:
-                self.provider = provider_type(self.settings)
+                providers = {
+                    "openai_compatible": OpenAICompatibleProvider,
+                    "opencode_go": OpenCodeGoProvider,
+                    "mock": MockLLMProvider,
+                }
+                provider_type = providers.get(self.settings.ai_provider)
+                if not provider_type:
+                    raise AppError(503, "ai_provider_unsupported", "Configured AI provider is unsupported.")
+                if provider_type is OpenCodeGoProvider:
+                    self.provider = provider_type(self.settings, session_id=self.context.request_id)
+                elif provider_type is MockLLMProvider:
+                    self.provider = MockLLMProvider()
+                else:
+                    self.provider = provider_type(self.settings)
 
     async def _record(
         self,
         *,
+        provider_name: str,
         model: str,
         started: float,
         success: bool,
@@ -65,7 +77,7 @@ class AIGateway:
             AIInvocation(
                 user_id=self.context.user_id,
                 request_id=self.context.request_id,
-                provider=self.provider.name,
+                provider=provider_name,
                 model=model,
                 operation=self.context.operation,
                 latency_ms=round((time.perf_counter() - started) * 1000),
@@ -84,6 +96,7 @@ class AIGateway:
         try:
             response = await self.provider.chat(messages, model=selected)
             await self._record(
+                provider_name=self.provider.name,
                 model=response.model,
                 started=started,
                 success=True,
@@ -92,7 +105,15 @@ class AIGateway:
             )
             return response
         except (AIProviderError, httpx.HTTPError, ValueError, KeyError) as exc:
-            await self._record(model=selected, started=started, success=False, error_code=type(exc).__name__)
+            await self._record(
+                provider_name=self.provider.name,
+                model=selected,
+                started=started,
+                success=False,
+                error_code=type(exc).__name__,
+            )
+            if self.settings.llm_fallback_to_mock and not isinstance(self.provider, MockLLMProvider):
+                return await self.fallback_provider.chat(messages, model=selected)
             raise AppError(
                 502,
                 "ai_provider_unavailable",
@@ -106,10 +127,27 @@ class AIGateway:
         started = time.perf_counter()
         try:
             response = await self.provider.structured_output(messages, schema, model=selected)
-            await self._record(model=response.model, started=started, success=True, input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens, metadata={"schema": schema.__name__, "protocol": response.protocol})
+            await self._record(
+                provider_name=self.provider.name,
+                model=response.model,
+                started=started,
+                success=True,
+                input_tokens=response.usage.input_tokens,
+                output_tokens=response.usage.output_tokens,
+                metadata={"schema": schema.__name__, "protocol": response.protocol},
+            )
             return response.data
         except (AIProviderError, httpx.HTTPError, ValueError, KeyError, RuntimeError) as exc:
-            await self._record(model=selected, started=started, success=False, error_code=type(exc).__name__)
+            await self._record(
+                provider_name=self.provider.name,
+                model=selected,
+                started=started,
+                success=False,
+                error_code=type(exc).__name__,
+            )
+            if self.settings.llm_fallback_to_mock and not isinstance(self.provider, MockLLMProvider):
+                fallback_res = await self.fallback_provider.structured_output(messages, schema, model=selected)
+                return fallback_res.data
             raise AppError(
                 502,
                 "ai_provider_unavailable",

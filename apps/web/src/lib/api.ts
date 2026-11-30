@@ -1,0 +1,367 @@
+import { isSupabaseAuthConfigured, supabase } from "./supabase";
+
+const TOKEN_STORAGE_KEY = "human_broker_auth_token";
+
+// Empty base keeps same-origin `/api` (Vite proxy, Caddy). Set VITE_API_BASE_URL
+// when the SPA is hosted separately from the API.
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+export interface UserSummary {
+  id: string;
+  email: string;
+  display_name: string;
+  agent_name: string;
+  agent_handle: string;
+  is_demo: boolean;
+  incoming_filter_instruction: string | null;
+  profile_approved: boolean;
+  profile_version: number;
+  headline: string;
+  notifications_enabled?: boolean;
+  contact_note?: string | null;
+  outgoing_count: number;
+  incoming_count: number;
+  incoming_pending_count: number;
+}
+
+export interface DemoUserOption {
+  id: string;
+  email: string;
+  display_name: string;
+  agent_name: string;
+  agent_handle: string;
+  headline: string;
+  profile_approved: boolean;
+}
+
+export interface ProfileData {
+  user_id?: string;
+  display_name: string;
+  agent_handle?: string;
+  headline: string;
+  profile_markdown: string;
+  wiki_log: string;
+  structured_data?: Record<string, string[]>;
+  profile_approved: boolean;
+  profile_approved_at?: string | null;
+  hidden_sections?: string[];
+  available_sections?: string[];
+  version: number;
+  schema_doc?: string;
+}
+
+export interface PendingOutreach {
+  id: string;
+  search_intent: string;
+  selected_candidates: Array<{
+    recipient_user_id: string;
+    recipient_name: string;
+    recipient_agent_handle: string;
+    recipient_headline?: string;
+    match_score: number;
+    sender_reason: string;
+  }>;
+  created_at: string;
+}
+
+export interface ChatMessageItem {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  metadata: {
+    intent?: string;
+    wiki_updated?: boolean;
+    wiki_change_summary?: string;
+    profile_version?: number;
+    requires_profile_approval?: boolean;
+    pending_outreach_id?: string;
+    matched_candidates?: PendingOutreach["selected_candidates"];
+    dispatched_requests?: Array<{
+      id: string;
+      recipient_name: string;
+      recipient_agent_handle: string;
+      sender_reason: string;
+      compatibility_score?: number;
+      status: string;
+    }>;
+    incoming_reordered?: boolean;
+    active_filter_instruction?: string | null;
+    ranked_preview?: Array<{
+      id: string;
+      sender_name: string;
+      agent_rank: number;
+      compatibility_score: number;
+      matches_active_filter: boolean;
+      agent_custom_note?: string | null;
+    }>;
+  };
+  created_at: string;
+}
+
+export interface IntroductionRequestItem {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  sender_name: string;
+  sender_agent_handle: string;
+  recipient_name: string;
+  recipient_agent_handle: string;
+  search_intent: string;
+  search_criteria: Record<string, unknown>;
+  sender_profile_md: string;
+  sender_reason: string;
+  sender_match_score: number;
+  compatibility_score: number;
+  compatibility_explanation: string;
+  compatibility_breakdown: {
+    shared_interests?: string[];
+    complementary_skills?: string[];
+    common_goals?: string[];
+    preference_alignment?: string;
+    intent_relevance?: string;
+  };
+  agent_rank: number;
+  agent_custom_note: string | null;
+  matches_active_filter: boolean;
+  counterparty_contact?: string | null;
+  status: "pending" | "accepted" | "declined";
+  responded_at: string | null;
+  created_at: string;
+}
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let token = getStoredToken();
+  if (!token && isSupabaseAuthConfigured && supabase) {
+    const { data } = await supabase.auth.getSession();
+    token = data.session?.access_token ?? null;
+  }
+
+  const headers = new Headers(init.headers || {});
+  if (!headers.has("Content-Type") && init.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${API_BASE}/api${path}`, {
+    ...init,
+    headers,
+  });
+
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message =
+      payload?.error?.message ||
+      payload?.detail ||
+      `Request failed (${res.status})`;
+    throw new Error(message);
+  }
+  return payload as T;
+}
+
+export const api = {
+  getDemoUsers: () => apiFetch<{ demo_users: DemoUserOption[] }>("/auth/demo-users"),
+
+  demoLogin: async (email: string) => {
+    const res = await apiFetch<{ token: string; user: UserSummary }>("/auth/demo-login", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+    setStoredToken(res.token);
+    return res;
+  },
+
+  resetDemo: () =>
+    apiFetch<{ status: string }>("/auth/reset-demo", {
+      method: "POST",
+    }),
+
+  login: async (email: string, password: string) => {
+    if (isSupabaseAuthConfigured && supabase) {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (!error && data.session?.access_token) {
+        setStoredToken(data.session.access_token);
+        const me = await apiFetch<{ user: UserSummary }>("/auth/me");
+        return { token: data.session.access_token, user: me.user };
+      }
+    }
+    const res = await apiFetch<{ token: string; user: UserSummary }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    setStoredToken(res.token);
+    return res;
+  },
+
+  signup: async (email: string, password: string, displayName: string) => {
+    if (isSupabaseAuthConfigured && supabase) {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { display_name: displayName } },
+      });
+      if (!error && data.session?.access_token) {
+        setStoredToken(data.session.access_token);
+        const me = await apiFetch<{ user: UserSummary }>("/auth/me");
+        return { token: data.session.access_token, user: me.user };
+      }
+    }
+    const res = await apiFetch<{ token: string; user: UserSummary }>("/auth/signup", {
+      method: "POST",
+      body: JSON.stringify({ email, password, display_name: displayName }),
+    });
+    setStoredToken(res.token);
+    return res;
+  },
+
+  logout: async () => {
+    if (isSupabaseAuthConfigured && supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    setStoredToken(null);
+  },
+
+  me: () => apiFetch<{ user: UserSummary }>("/auth/me"),
+
+  getChatState: () =>
+    apiFetch<{
+      agent: { name: string; handle: string };
+      profile: ProfileData;
+      pending_outreaches: PendingOutreach[];
+      messages: ChatMessageItem[];
+    }>("/agent/chat"),
+
+  sendChatMessage: (content: string, autoApproveProfile = false) =>
+    apiFetch<{
+      user_message: ChatMessageItem;
+      assistant_message: ChatMessageItem;
+      profile: ProfileData;
+    }>("/agent/chat", {
+      method: "POST",
+      body: JSON.stringify({ content, auto_approve_profile: autoApproveProfile }),
+    }),
+
+  getProfile: () => apiFetch<ProfileData>("/profile"),
+
+  updateProfile: (profileMarkdown: string, headline?: string, approve?: boolean, hiddenSections?: string[]) =>
+    apiFetch<ProfileData>("/profile", {
+      method: "PUT",
+      body: JSON.stringify({
+        profile_markdown: profileMarkdown,
+        headline,
+        approve,
+        hidden_sections: hiddenSections,
+      }),
+    }),
+
+  approveProfile: (profileMarkdown?: string, pendingOutreachId?: string, selectedRecipientIds?: string[]) =>
+    apiFetch<{
+      profile_approved: boolean;
+      profile_version: number;
+      dispatched_count: number;
+      dispatched_requests: Array<{
+        id: string;
+        recipient_name: string;
+        recipient_agent_handle: string;
+        sender_reason: string;
+        status: string;
+      }>;
+    }>("/profile/approve", {
+      method: "POST",
+      body: JSON.stringify({
+        profile_markdown: profileMarkdown,
+        pending_outreach_id: pendingOutreachId,
+        selected_recipient_ids: selectedRecipientIds,
+      }),
+    }),
+
+  getOutgoingRequests: (offset = 0, limit = 50) =>
+    apiFetch<{
+      outgoing_requests: IntroductionRequestItem[];
+      pending_outreaches: PendingOutreach[];
+      total_count: number;
+      new_count: number;
+      next_offset: number | null;
+    }>(`/requests/outgoing?offset=${offset}&limit=${limit}`),
+
+  getIncomingRequests: (offset = 0, limit = 50) =>
+    apiFetch<{
+      active_filter_instruction: string | null;
+      total_count: number;
+      new_count: number;
+      next_offset: number | null;
+      incoming_requests: IntroductionRequestItem[];
+    }>(`/requests/incoming?offset=${offset}&limit=${limit}`),
+
+  markIncomingSeen: () =>
+    apiFetch<{ status: string }>("/requests/incoming/seen", { method: "POST" }),
+
+  markOutgoingSeen: () =>
+    apiFetch<{ status: string }>("/requests/outgoing/seen", { method: "POST" }),
+
+  respondToRequest: (requestId: string, decision: "accepted" | "declined") =>
+    apiFetch<{ request: IntroductionRequestItem }>(`/requests/${requestId}/respond`, {
+      method: "POST",
+      body: JSON.stringify({ decision }),
+    }),
+
+  resetIncomingFilter: () =>
+    apiFetch<{ status: string }>("/requests/incoming/reset-filter", {
+      method: "POST",
+    }),
+
+  updatePreferences: (payload: {
+    notifications_enabled?: boolean;
+    contact_note?: string | null;
+  }) =>
+    apiFetch<{ notifications_enabled: boolean; contact_note: string | null }>("/account", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  exportAccount: () => apiFetch<Record<string, unknown>>("/account/export"),
+
+  deleteAccount: () =>
+    apiFetch<{ deleted: boolean }>("/account?confirm=DELETE", {
+      method: "DELETE",
+    }),
+
+  getBlocks: () =>
+    apiFetch<{
+      blocks: Array<{
+        user_id: string;
+        display_name: string;
+        agent_handle: string;
+        blocked_at: string;
+      }>;
+    }>("/blocks"),
+
+  blockUser: (userId: string) =>
+    apiFetch<{ blocked: string }>(`/blocks/${userId}`, { method: "POST" }),
+
+  unblockUser: (userId: string) =>
+    apiFetch<{ unblocked: string }>(`/blocks/${userId}`, { method: "DELETE" }),
+
+  reportUser: (subjectUserId: string, reason: string, details: string) =>
+    apiFetch<{ report_id: string; status: string }>("/reports", {
+      method: "POST",
+      body: JSON.stringify({
+        subject_user_id: subjectUserId,
+        reason,
+        details,
+      }),
+    }),
+};
