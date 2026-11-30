@@ -92,6 +92,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def unify_llm_and_db_settings(self) -> "Settings":
+        # Providers hand out `postgres://` or `postgresql://`; we always drive asyncpg.
+        if self.database_url.startswith("postgres://"):
+            self.database_url = "postgresql+asyncpg://" + self.database_url[len("postgres://") :]
+        elif self.database_url.startswith("postgresql://"):
+            self.database_url = (
+                "postgresql+asyncpg://" + self.database_url[len("postgresql://") :]
+            )
         if self.supabase_db_url and not self.database_url:
             self.database_url = self.supabase_db_url
         if self.llm_provider:

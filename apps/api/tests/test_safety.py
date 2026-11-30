@@ -117,6 +117,19 @@ def test_demo_endpoints_require_explicit_dev_configuration():
     )
 
 
+def test_database_url_is_normalised_to_asyncpg():
+    assert (
+        Settings(database_url="postgres://u:p@host:5432/db", debug=True).database_url
+        == "postgresql+asyncpg://u:p@host:5432/db"
+    )
+    assert (
+        Settings(database_url="postgresql://u:p@host/db", debug=True).database_url
+        == "postgresql+asyncpg://u:p@host/db"
+    )
+    already = "postgresql+asyncpg://u:p@host/db"
+    assert Settings(database_url=already, debug=True).database_url == already
+
+
 def test_production_configuration_fails_fast():
     with pytest.raises(ValueError):
         Settings(demo_mode=True, debug=False, jwt_secret="x" * 40)
