@@ -5,17 +5,20 @@ import app.models.entities  # noqa: F401
 
 _settings = get_settings()
 
-# Supabase's transaction pooler (port 6543) cannot persist prepared statements.
-_pooler_connect_args = (
-    {"statement_cache_size": 0, "prepared_statement_cache_size": 0}
-    if ":6543" in _settings.database_url
-    else {}
-)
+
+def connect_args_for_url(database_url: str) -> dict:
+    """Supabase's transaction pooler (6543) cannot persist prepared statements."""
+    return (
+        {"statement_cache_size": 0, "prepared_statement_cache_size": 0}
+        if ":6543" in database_url
+        else {}
+    )
+
 
 engine = create_async_engine(
     _settings.database_url,
     pool_pre_ping=True,
-    connect_args=_pooler_connect_args,
+    connect_args=connect_args_for_url(_settings.database_url),
 )
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 

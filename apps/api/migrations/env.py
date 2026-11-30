@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
+from app.core.database import connect_args_for_url
 from app.models.base import Base
 import app.models.entities  # noqa: F401  (registers tables on Base.metadata)
 
@@ -44,10 +45,13 @@ def do_run_migrations(connection) -> None:
 
 
 async def run_async_migrations() -> None:
+    url = config.get_main_option("sqlalchemy.url")
     connectable = async_engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        # Same pooler constraint the application engine handles.
+        connect_args=connect_args_for_url(url or ""),
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

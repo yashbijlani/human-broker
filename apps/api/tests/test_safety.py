@@ -117,8 +117,7 @@ def test_demo_endpoints_require_explicit_dev_configuration():
     )
 
 
-def test_database_url_is_normalised_to_asyncpg():
-    assert (
+def test_database_url_is_normalised_to_asyncpg():    assert (
         Settings(database_url="postgres://u:p@host:5432/db", debug=True).database_url
         == "postgresql+asyncpg://u:p@host:5432/db"
     )
@@ -128,6 +127,16 @@ def test_database_url_is_normalised_to_asyncpg():
     )
     already = "postgresql+asyncpg://u:p@host/db"
     assert Settings(database_url=already, debug=True).database_url == already
+
+
+def test_pooler_connect_args_only_for_transaction_pooler():
+    from app.core.database import connect_args_for_url
+
+    assert connect_args_for_url("postgresql+asyncpg://u:p@host:6543/db") == {
+        "statement_cache_size": 0,
+        "prepared_statement_cache_size": 0,
+    }
+    assert connect_args_for_url("postgresql+asyncpg://u:p@host:5432/db") == {}
 
 
 def test_production_configuration_fails_fast():
