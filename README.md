@@ -16,7 +16,7 @@ Stack: React 19 + TypeScript + Vite + Tailwind/shadcn (`apps/web`), FastAPI + SQ
 | Piece | Where |
 |---|---|
 | Frontend | https://human-broker.vercel.app (Vercel, project `human-broker`, auto-deploys on push) |
-| API | https://human-broker-api.onrender.com (Render, Docker, Virginia, migrations on boot) |
+| API | https://human-broker-api.onrender.com (Render, Docker, Virginia, migrations on boot; deployed by CI via a scoped Render deploy hook after tests pass) |
 | Database | Supabase Postgres, project `xcytgbkvdtkkrtzhklry`, `us-east-1`, pooler :6543 |
 | Auth | local JWT (Supabase Auth is wired in code but not enabled yet) |
 
