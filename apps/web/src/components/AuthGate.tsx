@@ -144,12 +144,19 @@ export function AuthGate({ demoUsers, onAuthenticated }: AuthGateProps) {
                   if (!supabase) return;
                   setError(null);
                   setLoading(true);
-                  const { error: oauthError } = await supabase.auth.signInWithOAuth({
-                    provider: "google",
-                    options: { redirectTo: window.location.origin },
-                  });
-                  if (oauthError) {
-                    setError(oauthError.message);
+                  try {
+                    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+                      provider: "google",
+                      options: { redirectTo: window.location.origin },
+                    });
+                    if (oauthError) {
+                      setError(oauthError.message);
+                      setLoading(false);
+                    }
+                  } catch (err) {
+                    setError(
+                      err instanceof Error ? err.message : "Could not start Google sign-in."
+                    );
                     setLoading(false);
                   }
                 }}
