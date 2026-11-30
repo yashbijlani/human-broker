@@ -17,8 +17,7 @@ import {
   type ProfileData,
   type UserSummary,
 } from "@/lib/api";
-import { isSupabaseAuthConfigured, supabase } from "@/lib/supabase";
-import { AgentChatSection } from "@/components/AgentChatSection";
+import { consumeAuthCallback, getSupabaseAccessToken, isSupabaseAuthConfigured } from "@/lib/supabaseAuth";import { AgentChatSection } from "@/components/AgentChatSection";
 import { AccountModal } from "@/components/AccountModal";
 import { AuthGate } from "@/components/AuthGate";
 import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
@@ -33,6 +32,7 @@ export function App() {
   const [user, setUser] = useState<UserSummary | null>(null);
   const [demoUsers, setDemoUsers] = useState<DemoUserOption[]>([]);
   const [initializing, setInitializing] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SectionTab>("chat");
 
   // Agent Chat & Profile state
@@ -101,12 +101,15 @@ export function App() {
           setDemoUsers(demoRes.demo_users);
         }
         const token = getStoredToken();
-        let hasSupabaseSession = false;
-        if (isSupabaseAuthConfigured && supabase) {
-          const { data } = await supabase.auth.getSession();
-          hasSupabaseSession = Boolean(data.session);
+        try {
+          await consumeAuthCallback();
+          setAuthError(null);
+        } catch (err) {
+          setAuthError(err instanceof Error ? err.message : "Google sign-in failed.");
         }
-        if (token || hasSupabaseSession) {
+        const supabaseToken =
+          !token && isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null;
+        if (token || supabaseToken) {
           const meRes = await api.me();
           if (mounted) {
             setUser(meRes.user);
@@ -281,7 +284,9 @@ export function App() {
     return (
       <AuthGate
         demoUsers={demoUsers}
+        initialError={authError}
         onAuthenticated={(u) => {
+          setAuthError(null);
           setUser(u);
           setActiveTab("chat");
         }}

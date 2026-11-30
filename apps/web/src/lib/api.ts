@@ -1,4 +1,9 @@
-import { isSupabaseAuthConfigured, supabase } from "./supabase";
+import {
+  getSupabaseAccessToken,
+  isSupabaseAuthConfigured,
+  refreshAccessToken,
+  signOutSupabase,
+} from "./supabaseAuth";
 
 const TOKEN_STORAGE_KEY = "human_broker_auth_token";
 
@@ -141,12 +146,10 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let token = getStoredToken();
-  if (!token && isSupabaseAuthConfigured && supabase) {
-    const { data } = await supabase.auth.getSession();
-    token = data.session?.access_token ?? null;
-  }
+async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+  const localToken = getStoredToken();
+  const token =
+    localToken ?? (isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null);
 
   const headers = new Headers(init.headers || {});
   if (!headers.has("Content-Type") && init.body) {
@@ -160,6 +163,11 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers,
   });
+
+  if (res.status === 401 && !localToken && !retried && isSupabaseAuthConfigured) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) return apiFetch<T>(path, init, true);
+  }
 
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -190,14 +198,6 @@ export const api = {
     }),
 
   login: async (email: string, password: string) => {
-    if (isSupabaseAuthConfigured && supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (!error && data.session?.access_token) {
-        setStoredToken(data.session.access_token);
-        const me = await apiFetch<{ user: UserSummary }>("/auth/me");
-        return { token: data.session.access_token, user: me.user };
-      }
-    }
     const res = await apiFetch<{ token: string; user: UserSummary }>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
@@ -207,18 +207,6 @@ export const api = {
   },
 
   signup: async (email: string, password: string, displayName: string) => {
-    if (isSupabaseAuthConfigured && supabase) {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { display_name: displayName } },
-      });
-      if (!error && data.session?.access_token) {
-        setStoredToken(data.session.access_token);
-        const me = await apiFetch<{ user: UserSummary }>("/auth/me");
-        return { token: data.session.access_token, user: me.user };
-      }
-    }
     const res = await apiFetch<{ token: string; user: UserSummary }>("/auth/signup", {
       method: "POST",
       body: JSON.stringify({ email, password, display_name: displayName }),
@@ -228,9 +216,7 @@ export const api = {
   },
 
   logout: async () => {
-    if (isSupabaseAuthConfigured && supabase) {
-      await supabase.auth.signOut().catch(() => {});
-    }
+    await signOutSupabase();
     setStoredToken(null);
   },
 

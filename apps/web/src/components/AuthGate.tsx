@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ArrowRight, Sparkles, Terminal } from "lucide-react";
 import { api, type DemoUserOption, type UserSummary } from "@/lib/api";
-import { isSupabaseAuthConfigured, supabase } from "@/lib/supabase";
+import { beginGoogleSignIn, isSupabaseAuthConfigured } from "@/lib/supabaseAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,15 +9,20 @@ import { Input } from "@/components/ui/input";
 interface AuthGateProps {
   demoUsers: DemoUserOption[];
   onAuthenticated: (user: UserSummary) => void;
+  initialError?: string | null;
 }
 
-export function AuthGate({ demoUsers, onAuthenticated }: AuthGateProps) {
+export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateProps) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (initialError) setError(initialError);
+  }, [initialError]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,7 +138,7 @@ export function AuthGate({ demoUsers, onAuthenticated }: AuthGateProps) {
             </div>
           )}
 
-          {isSupabaseAuthConfigured && supabase && (
+          {isSupabaseAuthConfigured && (
             <>
               <Button
                 type="button"
@@ -141,18 +146,10 @@ export function AuthGate({ demoUsers, onAuthenticated }: AuthGateProps) {
                 className="w-full h-9"
                 disabled={loading}
                 onClick={async () => {
-                  if (!supabase) return;
                   setError(null);
                   setLoading(true);
                   try {
-                    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-                      provider: "google",
-                      options: { redirectTo: window.location.origin },
-                    });
-                    if (oauthError) {
-                      setError(oauthError.message);
-                      setLoading(false);
-                    }
+                    await beginGoogleSignIn();
                   } catch (err) {
                     setError(
                       err instanceof Error ? err.message : "Could not start Google sign-in."
