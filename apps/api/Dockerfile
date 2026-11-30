@@ -18,11 +18,15 @@ RUN pip install -r /tmp/requirements.txt
 COPY apps/api/app ./app
 COPY apps/api/alembic.ini ./alembic.ini
 COPY apps/api/migrations ./migrations
+COPY apps/api/docker-entrypoint.sh ./docker-entrypoint.sh
+RUN chmod +x ./docker-entrypoint.sh
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=15s --timeout=4s --start-period=20s --retries=5 \
-  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + __import__('os').environ.get('PORT','8000') + '/health', timeout=3).status == 200 else 1)"
 
-# One worker: the workload is LLM-bound and the rate limiter is per-process.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers"]
+# No default args: the entrypoint serves (and optionally migrates) on $PORT.
+# The compose `migrate` service overrides the command, which the entrypoint execs directly.
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
+CMD []
