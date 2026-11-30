@@ -11,6 +11,24 @@ Stack: React 19 + TypeScript + Vite + Tailwind/shadcn (`apps/web`), FastAPI + SQ
 
 ---
 
+## Live deployment
+
+| Piece | Where |
+|---|---|
+| Frontend | https://human-broker.vercel.app (Vercel, project `human-broker`, auto-deploys on push) |
+| API | https://human-broker-api.onrender.com (Render, Docker, Virginia, migrations on boot) |
+| Database | Supabase Postgres, project `xcytgbkvdtkkrtzhklry`, `us-east-1`, pooler :6543 |
+| Auth | local JWT (Supabase Auth is wired in code but not enabled yet) |
+
+Notes: the Render web service runs on the free plan (sleeps when idle), and the Supabase
+project is on the free plan (pauses after ~7 days without activity). Production runs with
+`DEBUG=false`/`DEMO_MODE=false`, so docs and demo endpoints are disabled.
+
+Schema history is recorded both in Supabase (`supabase/migrations/*.sql`) and Alembic
+(`alembic_version` = `0004_read_state_and_constraints`).
+
+---
+
 ## Local development
 
 ```bash

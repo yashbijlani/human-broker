@@ -117,7 +117,8 @@ def test_demo_endpoints_require_explicit_dev_configuration():
     )
 
 
-def test_database_url_is_normalised_to_asyncpg():    assert (
+def test_database_url_is_normalised_to_asyncpg():
+    assert (
         Settings(database_url="postgres://u:p@host:5432/db", debug=True).database_url
         == "postgresql+asyncpg://u:p@host:5432/db"
     )
