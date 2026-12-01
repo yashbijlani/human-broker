@@ -16,6 +16,9 @@ export function ProfileSummaryView({
       {summary.headline && (
         <p className="text-[13px] italic text-stone-600">{summary.headline}</p>
       )}
+      {summary.summary && (
+        <p className="text-[13px] leading-relaxed text-stone-800">{summary.summary}</p>
+      )}
       {sections.map((section) => (
         <div key={section.title}>
           <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">

@@ -14,6 +14,15 @@ class ProfileSection:
     items: list[str]
 
 
+def _clip(text: str, limit: int) -> str:
+    """Trim on a word boundary so previews never end mid-word."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,.;:-")
+    return f"{cut}…" if cut else text[:limit]
+
+
 def build_profile_summary(
     markdown: str,
     hidden_sections: list[str] | None,
@@ -23,10 +32,12 @@ def build_profile_summary(
     max_sections: int = 8,
     max_items: int = 8,
     max_item_len: int = 240,
+    max_summary_len: int = 400,
 ) -> dict:
     hidden = {heading.strip().lower() for heading in (hidden_sections or []) if heading.strip()}
     sections: list[ProfileSection] = []
     current: ProfileSection | None = None
+    summary_parts: list[str] = []
 
     for raw_line in (markdown or "").splitlines():
         line = raw_line.strip()
@@ -37,23 +48,25 @@ def build_profile_summary(
                 continue
             current = ProfileSection(title=title, items=[])
             sections.append(current)
-        elif line.startswith("# ") or line.startswith("> "):
+        elif not line or line.startswith(("# ", "> ")) or set(line) <= {"-", "=", "_", " "}:
             continue
-        elif current is not None and line.startswith(("- ", "* ")):
+        elif current is None:
+            continue
+        elif line.startswith(("- ", "* ")):
             item = line[2:].strip()
             if not item or item.startswith("_") or len(current.items) >= max_items:
                 continue
-            current.items.append(item[:max_item_len])
+            current.items.append(_clip(item, max_item_len))
+        elif current.title.lower() == "summary" and not line.startswith("_"):
+            # The Summary section of the wiki is prose, not bullets.
+            summary_parts.append(line)
 
     sections = [section for section in sections if section.items][:max_sections]
-    summary_section = next((s for s in sections if s.title.lower() == "summary"), None)
-    summary = ""
-    if summary_section:
-        summary = " ".join(summary_section.items)[:400]
+    summary = _clip(" ".join(summary_parts), max_summary_len)
 
     return {
         "display_name": display_name,
-        "headline": headline or "",
+        "headline": _clip(headline or "", 240),
         "summary": summary,
         "sections": [{"title": s.title, "items": s.items} for s in sections],
     }
