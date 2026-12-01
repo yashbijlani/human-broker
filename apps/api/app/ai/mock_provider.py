@@ -192,12 +192,32 @@ class MockLLMProvider(AIProvider):
         raise ValueError(f"Unsupported schema in MockLLMProvider: {schema_name}")
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
-        vectors = []
+        """Deterministic hashed embedding, dimension-aware so tests match the configured column.
+
+        Raw tokens, canonical stems/synonyms, and domain tags are hashed into separate spaces
+        with increasing weight, so the mock behaves like a (weak) semantic model rather than
+        pure bag-of-words. It remains fully deterministic for CI.
+        """
+        from app.agent.text import extract_domains, extract_normalized_terms
+        from app.core.config import get_settings
+
+        dim = max(8, get_settings().embedding_dim)
+        vectors: list[list[float]] = []
         for text in texts:
-            vector = [0.0] * 64
+            vector = [0.0] * dim
             for token in re.findall(r"[a-z0-9]+", text.lower()):
-                digest = hashlib.sha256(token.encode()).digest()
-                vector[int.from_bytes(digest[:2], "big") % 64] += 1
+                bucket = int.from_bytes(hashlib.sha256(token.encode()).digest()[:4], "big") % dim
+                vector[bucket] += 1.0
+            for term in extract_normalized_terms(text):
+                bucket = int.from_bytes(
+                    hashlib.sha256(f"c:{term}".encode()).digest()[:4], "big"
+                ) % dim
+                vector[bucket] += 1.5
+            for domain in extract_domains(text):
+                bucket = int.from_bytes(
+                    hashlib.sha256(f"d:{domain}".encode()).digest()[:4], "big"
+                ) % dim
+                vector[bucket] += 2.0
             norm = math.sqrt(sum(value * value for value in vector)) or 1
             vectors.append([value / norm for value in vector])
         return vectors

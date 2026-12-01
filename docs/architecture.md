@@ -32,7 +32,29 @@ FastAPI. It can be lifted behind a separate service without touching the UI.
 | State | Location | Authoritative |
 |---|---|---|
 | users, profiles, messages, requests, blocks, reports, telemetry | Postgres / Supabase | yes |
+| profile embeddings (`profile_embeddings`, pgvector) | Postgres / Supabase | no — derived index |
 | `profile.md`, `log.md`, `raw/*.jsonl` | `data/wiki/<user_id>/` (or disabled) | no — derived mirror |
+
+## Memory model
+
+`profile.md` is a **rendered view**, not the source of truth. Three layers back it:
+
+1. **Raw turns** (`agent_messages` + `raw/conversations.jsonl`) — immutable.
+2. **Fact ledger** (`profiles.structured_data.facts`) — append-only facts with `id`,
+   `category`, `source_message_ids` (provenance), `confidence`, and `status`
+   (`active` / `superseded` + `superseded_by`). Corrections supersede facts; history is kept.
+3. **`profile.md`** — rendered from the active facts, capped at ~5.5k chars and 8 bullets per
+   section, and the artifact the user approves and other agents receive.
+
+`structured_data` also carries the typed matching index derived from the rendered document:
+`location` (canonical metro) and `domains` (systems, ml_ai, design_frontend, investing_gtm,
+biotech, climate_energy, security_crypto, hardware_robotics). Manual edits re-derive both, so
+ranking never runs on stale fields.
+
+Ingest is **non-lossy**: it parses the existing Markdown (custom headline, hand-written summary,
+and non-canonical sections such as `## Availability` survive), merges new facts, and never
+rebuilds from structured data alone. If the LLM path fails, the deterministic fallback follows
+the same contract.
 
 ## Chat pipeline
 
@@ -40,14 +62,34 @@ FastAPI. It can be lifted behind a separate service without touching the UI.
 
 1. Load `profile.md` and recent history; persist the raw turn (DB + `raw/conversations.jsonl`).
 2. Classify intent: `ask_memory`, `discover_people`, `manage_incoming`, `chat_and_learn`.
-3. `chat_and_learn` / new personal facts → `ingest_turn_into_wiki` rewrites the wiki
-   (dedupe, contradiction replacement) and appends to `log.md`.
+3. `chat_and_learn` / new personal facts → `ingest_turn_into_wiki` reconciles the fact ledger,
+   re-renders the wiki (dedupe, contradiction supersession) and appends to `log.md`.
 4. Branch:
    - memory question → return the rendered wiki;
-   - discovery → `SearchCriteria` → Postgres full-text prefilter (GIN, `simple` config, cap 50)
-     → lexical scoring → LLM shortlist with reasons → approval gate (first request) or dispatch;
+   - discovery → `SearchCriteria` → hybrid recall (Postgres full-text prefilter with canonical
+     stems/synonyms, fused via Reciprocal Rank Fusion with pgvector semantic recall) →
+     deterministic hybrid scoring (normalized lexical overlap + structured sections + domain
+     taxonomy + reciprocal `looking_for` + location) → LLM shortlist with reasons → approval
+     gate (first request) or dispatch;
    - incoming instruction → rerank all requests, never dropping any;
    - otherwise → the reply produced during ingestion.
+
+## Semantic recall
+
+Discovery fuses two recall channels with Reciprocal Rank Fusion:
+
+- **Lexical**: Postgres full-text search over `headline || profile_markdown`, with query terms
+  expanded by the canonical stem/synonym vocabulary.
+- **Semantic**: pgvector cosine search over `profile_embeddings`, one row per user, refreshed
+  when a profile changes and backfilled on demand (`EMBEDDING_BACKFILL_ON_SEARCH`, or
+  `npm run embeddings:backfill`).
+
+Embeddings are optional. With no `AI_EMBEDDING_MODEL` configured, or if pgvector/the table is
+unavailable, the semantic channel returns nothing and discovery runs lexically — there is no
+mock-vector fallback into a real index. Final ranking always runs through the deterministic
+scorer, so an embedding can widen recall but never invent a match. `npm run eval:semantic`
+measures lexical vs semantic vs hybrid top-1 against the configured model on lexically
+disjoint queries.
 
 ## Agent-to-agent protocol
 

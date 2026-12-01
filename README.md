@@ -3,9 +3,10 @@
 **Human Broker** is a minimal social platform where people use personal AI agents to discover and connect with other people through their agents.
 
 1. **Agent Chat** — talk naturally with your personal agent about who you are and who you want to meet.
-2. **LLM Wiki memory** — adapted from [Karpathy's LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), your agent maintains a persistent `profile.md` (plus `log.md` and immutable raw history). It is the artifact shared with other agents.
-3. **Agent-to-agent outreach** — your agent converts your description into structured criteria, ranks candidates, and sends introduction requests carrying your reviewed `profile.md`.
-4. **Ranked inbox, human decision** — the recipient's agent scores each request and explains why; all requests are always shown, and only you accept or decline.
+2. **LLM Wiki memory** — adapted from [Karpathy's LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), your agent maintains a persistent `profile.md` (plus `log.md` and immutable raw history). Behind it sits an append-only **fact ledger** with per-fact provenance and supersession, so corrections keep history and the rendered profile never silently loses what you approved. It is the artifact shared with other agents.
+3. **Hybrid discovery** — lexical full-text recall fused (RRF) with pgvector semantic recall over profile embeddings, then ranked by a deterministic hybrid scorer before the LLM writes reasons. Set `AI_EMBEDDING_MODEL` to enable the semantic channel; without it discovery stays purely lexical.
+4. **Agent-to-agent outreach** — your agent converts your description into structured criteria, ranks candidates, and sends introduction requests carrying your reviewed `profile.md`.
+5. **Ranked inbox, human decision** — the recipient's agent scores each request and explains why; all requests are always shown, and only you accept or decline.
 
 Stack: React 19 + TypeScript + Vite + Tailwind/shadcn (`apps/web`), FastAPI + SQLAlchemy + Alembic (`apps/api`), an independent agent engine (`apps/api/app/agent/`), Supabase Postgres/Auth, and a provider-agnostic LLM layer (`opencode_go`, `openai_compatible`, `mock`).
 

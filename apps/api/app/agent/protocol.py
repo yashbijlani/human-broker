@@ -2,6 +2,25 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class ProfileFact(BaseModel):
+    # Defaults keep model output lenient: the authoritative ledger is always re-derived from
+    # the rendered Markdown, so malformed model-supplied facts can never fail validation.
+    id: str = ""
+    category: Literal[
+        "skills",
+        "interests",
+        "goals",
+        "personality",
+        "preferences",
+        "looking_for",
+    ] = "skills"
+    text: str = ""
+    source_message_ids: list[str] = Field(default_factory=list)
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    status: Literal["active", "superseded"] = "active"
+    superseded_by: str | None = None
+
+
 class ProfileStructuredData(BaseModel):
     interests: list[str] = Field(default_factory=list)
     skills: list[str] = Field(default_factory=list)
@@ -9,6 +28,9 @@ class ProfileStructuredData(BaseModel):
     personality: list[str] = Field(default_factory=list)
     preferences: list[str] = Field(default_factory=list)
     looking_for: list[str] = Field(default_factory=list)
+    location: str = ""
+    domains: list[str] = Field(default_factory=list)
+    facts: list[ProfileFact] = Field(default_factory=list)
 
 
 class AgentIntentClassification(BaseModel):

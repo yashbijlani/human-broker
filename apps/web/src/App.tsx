@@ -96,10 +96,14 @@ export function App() {
     let mounted = true;
     async function boot() {
       try {
-        const demoRes = await api.getDemoUsers().catch(() => ({ demo_users: [] }));
-        if (mounted) {
-          setDemoUsers(demoRes.demo_users);
-        }
+        // Never block the sign-in screen on a cold API or the demo list.
+        api
+          .getDemoUsers()
+          .then((res) => {
+            if (mounted) setDemoUsers(res.demo_users);
+          })
+          .catch(() => undefined);
+
         const token = getStoredToken();
         try {
           await consumeAuthCallback();

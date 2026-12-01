@@ -6,7 +6,9 @@ from app.agent.protocol import ProfileStructuredData
 from app.agent.wiki import (
     PersistentWikiStore,
     build_initial_profile_markdown,
+    derive_typed_fields,
     format_log_entry,
+    sync_fact_ledger,
 )
 from app.core.database import SessionLocal, create_schema
 from app.core.security import hash_password
@@ -234,6 +236,13 @@ async def seed_demo_data(db: AsyncSession) -> None:
             summary=spec["summary"],
             structured=spec["structured"],
         )
+        # Seed the fact ledger and derive the typed matching index (location, domains) so
+        # freshly seeded profiles rank correctly before the user's first chat.
+        seeded_structured = spec["structured"].model_copy(deep=True)
+        sync_fact_ledger(seeded_structured)
+        derive_typed_fields(
+            seeded_structured, md, spec["headline"], spec["summary"]
+        )
         log = format_log_entry("init", f"Initialized profile.md for {spec['display_name']}")
         log += format_log_entry("ingest", "Synthesized background, skills, interests, goals, and preferences")
         if spec["profile_approved"]:
@@ -245,7 +254,7 @@ async def seed_demo_data(db: AsyncSession) -> None:
             headline=spec["headline"],
             profile_markdown=md,
             wiki_log=log,
-            structured_data=spec["structured"].model_dump(),
+            structured_data=seeded_structured.model_dump(),
             profile_approved=spec["profile_approved"],
             profile_approved_at=datetime.now(timezone.utc) if spec["profile_approved"] else None,
             version=2,

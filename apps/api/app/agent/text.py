@@ -1,4 +1,7 @@
-"""Deterministic text helpers shared by the agent engine and the mock provider."""
+"""Deterministic text, normalization, and typed candidate-scoring helpers."""
+
+import math
+import re
 
 STOPWORDS = {
     "the", "and", "for", "with", "who", "that", "this", "from", "have", "has",
@@ -8,18 +11,358 @@ STOPWORDS = {
     "agent", "human", "broker", "profile", "shared", "summary", "background",
     "skills", "interests", "curiosity", "current", "goals", "personality",
     "working", "style", "preferences", "member", "represented", "conversations",
+    "also", "very", "really", "just", "more", "some", "other", "both", "each",
+    "over", "under", "after", "before", "while", "where", "when", "been", "being",
+    "work", "works", "build", "building", "builds", "care", "cares",
+    "deeply", "strong", "high", "focused", "exploring", "based", "years", "year",
+}
+
+# Canonical morphological/domain equivalences so "designer" <-> "designing" <-> "design", etc.
+SYNONYM_CANONICAL: dict[str, str] = {
+    "design": "design",
+    "designer": "design",
+    "designers": "design",
+    "designing": "design",
+    "designed": "design",
+    "ui": "interface",
+    "ux": "interface",
+    "interface": "interface",
+    "interfaces": "interface",
+    "frontend": "frontend",
+    "front-end": "frontend",
+    "backend": "backend",
+    "back-end": "backend",
+    "architect": "architecture",
+    "architects": "architecture",
+    "architecture": "architecture",
+    "architectural": "architecture",
+    "engineer": "engineering",
+    "engineers": "engineering",
+    "engineering": "engineering",
+    "research": "research",
+    "researcher": "research",
+    "researchers": "research",
+    "researching": "research",
+    "founder": "founder",
+    "founders": "founder",
+    "cofounder": "founder",
+    "co-founder": "founder",
+    "cofounding": "founder",
+    "co-founding": "founder",
+    "investor": "investor",
+    "investors": "investor",
+    "investing": "investor",
+    "investment": "investor",
+    "vc": "investor",
+    "angel": "investor",
+    "seed": "seed",
+    "seed-stage": "seed",
+    "quantization": "quantization",
+    "quantized": "quantization",
+    "quantize": "quantization",
+    "quantizing": "quantization",
+    "inference": "inference",
+    "inferencing": "inference",
+    "compiler": "compiler",
+    "compilers": "compiler",
+    "compilation": "compiler",
+    "distributed": "distributed",
+    "distribution": "distributed",
+    "database": "database",
+    "databases": "database",
+    "db": "database",
+    "postgres": "postgres",
+    "postgresql": "postgres",
+    "k8s": "kubernetes",
+    "kubernetes": "kubernetes",
+    "gtm": "go-to-market",
+    "go-to-market": "go-to-market",
+    "devtools": "dev-tools",
+    "dev-tools": "dev-tools",
+    "biotech": "biotech",
+    "biotechnology": "biotech",
+    "bioinformatics": "biotech",
+    "biology": "biology",
+    "biological": "biology",
+    "biologist": "biology",
+    "biologists": "biology",
+    "protein": "protein",
+    "proteins": "protein",
+    "robotics": "robotics",
+    "robot": "robotics",
+    "robots": "robotics",
+    "roboticist": "robotics",
+    "climate": "climate",
+    "climatetech": "climate",
+    "decarbonization": "climate",
+    "decarbonizing": "climate",
+    "energy": "energy",
+    "grid": "grid",
+    "security": "security",
+    "cybersecurity": "security",
+    "infosec": "security",
+    "cryptography": "cryptography",
+    "crypto": "cryptography",
+    "zero-knowledge": "zk",
+    "zk": "zk",
+    "zkp": "zk",
+    "typography": "typography",
+    "typographic": "typography",
+    "typeface": "typography",
+    "typefaces": "typography",
+    "minimal": "minimalist",
+    "minimalist": "minimalist",
+    "minimalism": "minimalist",
+    "observability": "observability",
+    "telemetry": "observability",
+    "tracing": "observability",
+    "audio": "audio",
+    "synth": "synthesizer",
+    "synths": "synthesizer",
+    "synthesizer": "synthesizer",
+    "synthesizers": "synthesizer",
+}
+
+LOCATION_ALIASES: dict[str, tuple[str, ...]] = {
+    "San Francisco": ("san francisco", "sf", "bay area", "marin", "oakland", "berkeley", "palo alto"),
+    "New York": ("new york", "nyc", "brooklyn", "manhattan"),
+    "Seattle": ("seattle", "bellevue", "pacific northwest"),
+    "Austin": ("austin", "atx"),
+    "Boston": ("boston", "cambridge ma", "somerville"),
+    "Los Angeles": ("los angeles", "santa monica", "venice beach"),
+    "Chicago": ("chicago",),
+    "Denver": ("denver", "boulder"),
+    "London": ("london",),
+    "Berlin": ("berlin",),
+    "Paris": ("paris",),
+    "Toronto": ("toronto",),
+    "Vancouver": ("vancouver",),
+    "Tokyo": ("tokyo",),
+    "Singapore": ("singapore",),
+    "Zurich": ("zurich", "zürich"),
+}
+
+# Each domain separates *strong* triggers (specific enough to stand alone) from *weak*
+# triggers (common vocabulary that needs corroboration). This keeps "AI interfaces" from
+# tagging a designer as an ML researcher while still working on sparse cold-start profiles.
+DOMAIN_TAXONOMY: dict[str, dict[str, tuple[str, ...]]] = {
+    "systems": {
+        "strong": ("rust", "distributed", "compiler", "kernel", "database", "local-first", "sync"),
+        "weak": ("systems", "postgres", "sqlite", "infrastructure", "backend"),
+    },
+    "ml_ai": {
+        "strong": ("quantization", "inference", "pytorch", "benchmark", "probabilistic"),
+        "weak": ("ml", "ai", "llm", "model", "models", "reasoning", "agents"),
+    },
+    "design_frontend": {
+        "strong": ("typography", "design", "interface", "frontend", "design systems"),
+        "weak": ("react", "typescript", "tailwind", "calm", "minimalist"),
+    },
+    "investing_gtm": {
+        "strong": ("investor", "go-to-market", "seed", "vc", "angel"),
+        "weak": ("founder", "observability", "startup"),
+    },
+    "biotech": {
+        "strong": ("protein", "genomics", "therapeutics", "biotech", "computational biology"),
+        "weak": ("biology", "folding", "biology pipelines"),
+    },
+    "climate_energy": {
+        "strong": ("climate", "decarbonization", "carbon", "grid", "battery"),
+        "weak": ("energy", "solar", "sustainability"),
+    },
+    "security_crypto": {
+        "strong": ("cryptography", "zk", "privacy", "enclave"),
+        "weak": ("security", "audit", "sandboxing"),
+    },
+    "hardware_robotics": {
+        "strong": ("robotics", "perception", "embedded", "firmware", "fpga"),
+        "weak": ("hardware", "sensors", "robot"),
+    },
 }
 
 
-def extract_keywords(text: str) -> list[str]:
-    import re
+def normalize_term(token: str) -> str:
+    """Normalizes a token to its canonical root or domain synonym."""
+    tok = token.lower().strip(" .!?;:,()[]\"'`")
+    if not tok:
+        return ""
+    if tok in SYNONYM_CANONICAL:
+        return SYNONYM_CANONICAL[tok]
+    if len(tok) > 5:
+        if tok.endswith("ies"):
+            cand = tok[:-3] + "y"
+            return SYNONYM_CANONICAL.get(cand, cand)
+        if tok.endswith("ing") and len(tok) > 6:
+            base = tok[:-3]
+            if base in SYNONYM_CANONICAL:
+                return SYNONYM_CANONICAL[base]
+            if base + "e" in SYNONYM_CANONICAL:
+                return SYNONYM_CANONICAL[base + "e"]
+            return base
+        if tok.endswith("ers") and len(tok) > 6:
+            base = tok[:-3]
+            return SYNONYM_CANONICAL.get(base, SYNONYM_CANONICAL.get(tok[:-1], base))
+        if tok.endswith("er") and len(tok) > 6 and not tok.endswith(("put", "ust", "ter", "ver", "per")):
+            base = tok[:-2]
+            if base in SYNONYM_CANONICAL:
+                return SYNONYM_CANONICAL[base]
+    if len(tok) > 4 and tok.endswith("s") and not tok.endswith(("ss", "us", "is", "os")):
+        singular = tok[:-1]
+        return SYNONYM_CANONICAL.get(singular, singular)
+    return tok
 
-    tokens = re.findall(r"[a-zA-Z0-9+#-]{3,}", text.lower())
+
+def extract_keywords(text: str) -> list[str]:
+    tokens = re.findall(r"[a-zA-Z0-9+#-]{2,}", (text or "").lower())
     seen: list[str] = []
     for tok in tokens:
+        if len(tok) < 3 and tok not in {"ai", "ml", "ui", "ux", "sf", "db", "zk", "vc", "go"}:
+            continue
         if tok not in STOPWORDS and tok not in seen:
             seen.append(tok)
     return seen
+
+
+def extract_normalized_terms(text: str) -> set[str]:
+    """Returns both raw keywords and normalized stems/synonyms for robust recall."""
+    raw = extract_keywords(text)
+    terms: set[str] = set()
+    for tok in raw:
+        terms.add(tok)
+        norm = normalize_term(tok)
+        if norm and norm not in STOPWORDS:
+            terms.add(norm)
+    # Multi-word phrase expansions
+    lower = (text or "").lower()
+    if "machine learning" in lower:
+        terms.update({"ml", "machine-learning"})
+    if "go to market" in lower or "go-to-market" in lower:
+        terms.update({"go-to-market", "gtm"})
+    if "developer tool" in lower or "dev tool" in lower or "devtools" in lower:
+        terms.update({"dev-tools", "developer", "tools"})
+    if "open source" in lower or "open-source" in lower:
+        terms.update({"open-source", "oss"})
+    if "local first" in lower or "local-first" in lower:
+        terms.update({"local-first", "sync"})
+    return terms
+
+
+def extract_location(text: str) -> str:
+    """Detects a canonical city/metro from freeform text if present."""
+    lower = f" {(text or '').lower()} "
+    for canonical, aliases in LOCATION_ALIASES.items():
+        for alias in aliases:
+            pattern = rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])"
+            if re.search(pattern, lower):
+                return canonical
+    return ""
+
+
+def extract_domains(text: str) -> list[str]:
+    """Extracts high-level domain tags from profile or query text."""
+    terms = extract_normalized_terms(text)
+    matched: list[str] = []
+    for domain, spec in DOMAIN_TAXONOMY.items():
+        strong = sum(1 for t in spec["strong"] if t in terms or normalize_term(t) in terms)
+        weak = sum(1 for t in spec["weak"] if t in terms or normalize_term(t) in terms)
+        if strong >= 1 or weak >= 3:
+            matched.append(domain)
+    return matched
+
+
+def score_candidate_profile(
+    query: str,
+    candidate_text: str,
+    *,
+    sender_text: str = "",
+    candidate_structured: dict | None = None,
+    sender_structured: dict | None = None,
+) -> dict:
+    """Deterministic hybrid scorer combining normalized lexical overlap, structured sections,
+    domain taxonomy alignment, reciprocal `looking_for` fit, and location matching.
+    """
+    query_raw = set(extract_keywords(query))
+    cand_raw = set(extract_keywords(candidate_text))
+    exact_overlap = sorted(query_raw & cand_raw)
+
+    query_norm = extract_normalized_terms(query)
+    cand_norm = extract_normalized_terms(candidate_text)
+    norm_overlap = sorted(query_norm & cand_norm)
+
+    sender_norm = extract_normalized_terms(sender_text) if sender_text else set()
+    if sender_structured:
+        sender_norm |= extract_normalized_terms(
+            " ".join(
+                [
+                    *(sender_structured.get("skills") or []),
+                    *(sender_structured.get("interests") or []),
+                    *(sender_structured.get("goals") or []),
+                ]
+            )
+        )
+    profile_overlap = sorted((sender_norm & cand_norm) - {"human", "broker", "profile"})
+
+    # 1. Base lexical + normalized stem score
+    exact_pts = len(exact_overlap) * 6
+    stem_only_hits = [t for t in norm_overlap if t not in exact_overlap]
+    stem_pts = len(stem_only_hits) * 5
+    profile_pts = min(14, len(profile_overlap) * 2)
+
+    # 2. Structured section & reciprocal looking_for alignment
+    section_pts = 0
+    if candidate_structured:
+        skills_text = " ".join(candidate_structured.get("skills") or [])
+        interests_text = " ".join(candidate_structured.get("interests") or [])
+        goals_text = " ".join(candidate_structured.get("goals") or [])
+        looking_text = " ".join(candidate_structured.get("looking_for") or [])
+
+        skill_hits = len(query_norm & extract_normalized_terms(skills_text))
+        interest_hits = len(query_norm & extract_normalized_terms(interests_text))
+        goal_hits = len(query_norm & extract_normalized_terms(goals_text))
+        section_pts += min(18, skill_hits * 4 + interest_hits * 3 + goal_hits * 3)
+
+        # Reciprocal match: does candidate's `looking_for` match sender's skills/profile?
+        if sender_norm and looking_text:
+            recip_hits = len(sender_norm & extract_normalized_terms(looking_text))
+            section_pts += min(10, recip_hits * 3)
+
+    # 3. Domain taxonomy alignment
+    query_domains = set(extract_domains(query))
+    cand_domains = set(
+        (candidate_structured or {}).get("domains") or extract_domains(candidate_text)
+    )
+    shared_domains = query_domains & cand_domains
+    domain_pts = len(shared_domains) * 4
+
+    # 4. Location alignment when query specifies a location
+    query_loc = extract_location(query)
+    cand_loc = (candidate_structured or {}).get("location") or extract_location(candidate_text)
+    location_pts = 0
+    if query_loc:
+        if cand_loc == query_loc:
+            location_pts = 10
+        elif cand_loc and cand_loc != query_loc:
+            location_pts = -6
+
+    raw_score = exact_pts + stem_pts + profile_pts + section_pts + domain_pts + location_pts
+    # Smooth saturation instead of a hard cap: strong matches stay distinguishable from each
+    # other, and the score never pins at 98 the moment two profiles share a few terms.
+    heuristic_score = round(55 + 43 * (1 - math.exp(-max(0, raw_score) / 35)))
+    heuristic_score = max(55, min(98, heuristic_score))
+
+    matched_terms = exact_overlap[:6]
+    for h in stem_only_hits:
+        if len(matched_terms) < 6 and h not in matched_terms:
+            matched_terms.append(h)
+    if not matched_terms:
+        matched_terms = profile_overlap[:4]
+
+    return {
+        "raw_score": raw_score,
+        "heuristic_score": heuristic_score,
+        "matched_terms": matched_terms,
+        "location_match": bool(query_loc and cand_loc == query_loc),
+    }
 
 
 def classify_user_message(user_text: str):

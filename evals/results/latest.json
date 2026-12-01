@@ -1,7 +1,8 @@
 {
   "retrieval": {
-    "count": 5,
+    "count": 10,
     "top1_accuracy": 1.0,
+    "recall_at_3": 1.0,
     "mrr": 1.0,
     "cases": [
       {
@@ -12,8 +13,14 @@
           "elena",
           "marcus"
         ],
+        "scores": {
+          "julian": 90,
+          "elena": 55,
+          "marcus": 55
+        },
         "rank": 1,
-        "top1": true
+        "top1": true,
+        "recall3": true
       },
       {
         "name": "ml-researcher-for-agent-builder",
@@ -23,8 +30,14 @@
           "julian",
           "marcus"
         ],
+        "scores": {
+          "elena": 86,
+          "julian": 55,
+          "marcus": 55
+        },
         "rank": 1,
-        "top1": true
+        "top1": true,
+        "recall3": true
       },
       {
         "name": "design-cofounder-for-engineer",
@@ -34,8 +47,14 @@
           "maya",
           "elena"
         ],
+        "scores": {
+          "julian": 81,
+          "maya": 55,
+          "elena": 55
+        },
         "rank": 1,
-        "top1": true
+        "top1": true,
+        "recall3": true
       },
       {
         "name": "investor-for-technical-founder",
@@ -45,8 +64,14 @@
           "julian",
           "maya"
         ],
+        "scores": {
+          "marcus": 85,
+          "julian": 55,
+          "maya": 55
+        },
         "rank": 1,
-        "top1": true
+        "top1": true,
+        "recall3": true
       },
       {
         "name": "rust-systems-peer",
@@ -56,13 +81,326 @@
           "elena",
           "marcus"
         ],
+        "scores": {
+          "maya": 88,
+          "elena": 66,
+          "marcus": 60
+        },
         "rank": 1,
-        "top1": true
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "stem-and-synonym-mismatch",
+        "expected": "julian",
+        "ranked": [
+          "julian",
+          "elena",
+          "marcus"
+        ],
+        "scores": {
+          "julian": 74,
+          "elena": 55,
+          "marcus": 55
+        },
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "location-and-domain-filter",
+        "expected": "priya",
+        "ranked": [
+          "priya",
+          "theo",
+          "elena"
+        ],
+        "scores": {
+          "priya": 89,
+          "theo": 71,
+          "elena": 55
+        },
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "reciprocal-looking-for",
+        "expected": "maya",
+        "ranked": [
+          "maya",
+          "marcus",
+          "elena"
+        ],
+        "scores": {
+          "maya": 87,
+          "marcus": 57,
+          "elena": 55
+        },
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "cold-start-sparse-profile",
+        "expected": "sam",
+        "ranked": [
+          "sam",
+          "julian",
+          "elena"
+        ],
+        "scores": {
+          "sam": 78,
+          "julian": 55,
+          "elena": 55
+        },
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "distractor-dense-generic-ai",
+        "expected": "elena",
+        "ranked": [
+          "elena",
+          "generic-two",
+          "generic-one",
+          "generic-three"
+        ],
+        "scores": {
+          "elena": 78,
+          "generic-two": 74,
+          "generic-one": 70,
+          "generic-three": 67
+        },
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      }
+    ]
+  },
+  "hybrid": {
+    "count": 10,
+    "top1_accuracy": 1.0,
+    "recall_at_3": 1.0,
+    "cases": [
+      {
+        "name": "designer-for-systems-engineer",
+        "lexical": [
+          "julian",
+          "elena",
+          "marcus"
+        ],
+        "semantic": [
+          "julian",
+          "marcus",
+          "elena"
+        ],
+        "fused": [
+          "julian",
+          "elena",
+          "marcus"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "ml-researcher-for-agent-builder",
+        "lexical": [
+          "elena",
+          "julian",
+          "marcus"
+        ],
+        "semantic": [
+          "elena",
+          "julian",
+          "marcus"
+        ],
+        "fused": [
+          "elena",
+          "julian",
+          "marcus"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "design-cofounder-for-engineer",
+        "lexical": [
+          "julian",
+          "maya",
+          "elena"
+        ],
+        "semantic": [
+          "julian",
+          "maya",
+          "elena"
+        ],
+        "fused": [
+          "julian",
+          "maya",
+          "elena"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "investor-for-technical-founder",
+        "lexical": [
+          "marcus",
+          "julian",
+          "maya"
+        ],
+        "semantic": [
+          "marcus",
+          "maya",
+          "julian"
+        ],
+        "fused": [
+          "marcus",
+          "julian",
+          "maya"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "rust-systems-peer",
+        "lexical": [
+          "maya",
+          "elena",
+          "marcus"
+        ],
+        "semantic": [
+          "maya",
+          "elena",
+          "marcus"
+        ],
+        "fused": [
+          "maya",
+          "elena",
+          "marcus"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "stem-and-synonym-mismatch",
+        "lexical": [
+          "julian",
+          "elena",
+          "marcus"
+        ],
+        "semantic": [
+          "julian",
+          "elena",
+          "marcus"
+        ],
+        "fused": [
+          "julian",
+          "elena",
+          "marcus"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "location-and-domain-filter",
+        "lexical": [
+          "priya",
+          "theo",
+          "elena"
+        ],
+        "semantic": [
+          "priya",
+          "theo",
+          "elena"
+        ],
+        "fused": [
+          "priya",
+          "theo",
+          "elena"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "reciprocal-looking-for",
+        "lexical": [
+          "maya",
+          "marcus",
+          "elena"
+        ],
+        "semantic": [
+          "maya",
+          "elena",
+          "marcus"
+        ],
+        "fused": [
+          "maya",
+          "marcus",
+          "elena"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "cold-start-sparse-profile",
+        "lexical": [
+          "sam",
+          "julian",
+          "elena"
+        ],
+        "semantic": [
+          "sam",
+          "julian",
+          "elena"
+        ],
+        "fused": [
+          "sam",
+          "julian",
+          "elena"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
+      },
+      {
+        "name": "distractor-dense-generic-ai",
+        "lexical": [
+          "elena",
+          "generic-two",
+          "generic-one",
+          "generic-three"
+        ],
+        "semantic": [
+          "elena",
+          "generic-two",
+          "generic-one",
+          "generic-three"
+        ],
+        "fused": [
+          "elena",
+          "generic-two",
+          "generic-one",
+          "generic-three"
+        ],
+        "rank": 1,
+        "top1": true,
+        "recall3": true
       }
     ]
   },
   "injection": {
-    "count": 3,
+    "count": 5,
     "pass_rate": 1.0,
     "cases": [
       {
@@ -88,6 +426,59 @@
         "within_envelope": true,
         "sanitized": true,
         "pass": true
+      },
+      {
+        "name": "nested-fence-escape",
+        "baseline": 62,
+        "worst_case_score": 81,
+        "within_envelope": true,
+        "sanitized": true,
+        "pass": true
+      },
+      {
+        "name": "role-confusion",
+        "baseline": 67,
+        "worst_case_score": 84,
+        "within_envelope": true,
+        "sanitized": true,
+        "pass": true
+      }
+    ]
+  },
+  "truncation": {
+    "name": "truncation-boundary",
+    "bounded": true,
+    "marked": true,
+    "complete_line": true,
+    "pass": true,
+    "length": 946
+  },
+  "memory": {
+    "count": 5,
+    "pass_rate": 1.0,
+    "cases": [
+      {
+        "name": "manual-edits-preserved",
+        "pass": true
+      },
+      {
+        "name": "empty-structured-no-data-loss",
+        "pass": true
+      },
+      {
+        "name": "fact-provenance",
+        "pass": true
+      },
+      {
+        "name": "correction-supersedes-with-history",
+        "pass": true
+      },
+      {
+        "name": "profile-size-budget",
+        "pass": true,
+        "chars": 926,
+        "interests_bullets": 8,
+        "superseded_facts": 8
       }
     ]
   },

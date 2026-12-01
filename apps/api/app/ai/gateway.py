@@ -154,6 +154,48 @@ class AIGateway:
                 self._public_error(exc, "AI provider unavailable or returned invalid structured output."),
             ) from exc
 
+    async def embed(
+        self,
+        texts: list[str],
+        *,
+        model: str | None = None,
+        allow_fallback: bool = True,
+    ) -> list[list[float]]:
+        """Returns one vector per input text. Raises on failure so callers can degrade.
+
+        `allow_fallback=False` is used by the semantic index: a mock vector would be noise in
+        a real embedding column, so a failure must mean "no embedding", not "fake embedding".
+        """
+        selected = model or self.settings.ai_embedding_model
+        started = time.perf_counter()
+        try:
+            vectors = await self.provider.embed(texts)
+            await self._record(
+                provider_name=self.provider.name,
+                model=selected or "default",
+                started=started,
+                success=True,
+                metadata={"count": len(texts), "dim": len(vectors[0]) if vectors else 0},
+            )
+            return vectors
+        except (AIProviderError, httpx.HTTPError, ValueError, KeyError, RuntimeError) as exc:
+            await self._record(
+                provider_name=self.provider.name,
+                model=selected or "default",
+                started=started,
+                success=False,
+                error_code=type(exc).__name__,
+            )
+            if allow_fallback and self.settings.llm_fallback_to_mock and not isinstance(
+                self.provider, MockLLMProvider
+            ):
+                return await self.fallback_provider.embed(texts)
+            raise AppError(
+                502,
+                "ai_embeddings_unavailable",
+                self._public_error(exc, "AI embedding provider unavailable."),
+            ) from exc
+
     @staticmethod
     def _public_error(exc: Exception, fallback: str) -> str:
         if isinstance(exc, AIProviderError):

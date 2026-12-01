@@ -1,3 +1,4 @@
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from app.core.config import get_settings
 from app.models.base import Base
@@ -35,4 +36,22 @@ async def create_schema() -> None:
     `create_all` only fills in tables that do not exist yet.
     """
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        try:
+            await conn.execute(text('CREATE EXTENSION IF NOT EXISTS vector'))
+        except Exception:  # noqa: BLE001 - optional feature; lexical recall still works
+            pass
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    except Exception:  # noqa: BLE001 - e.g. pgvector unavailable in a vanilla Postgres
+        async with engine.begin() as conn:
+            await conn.run_sync(
+                lambda sync_conn: Base.metadata.create_all(
+                    sync_conn,
+                    tables=[
+                        table
+                        for table in Base.metadata.sorted_tables
+                        if table.name != "profile_embeddings"
+                    ],
+                )
+            )

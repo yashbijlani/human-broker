@@ -39,6 +39,37 @@ export interface DemoUserOption {
   profile_approved: boolean;
 }
 
+export interface ProfileFact {
+  id: string;
+  category:
+    | "skills"
+    | "interests"
+    | "goals"
+    | "personality"
+    | "preferences"
+    | "looking_for";
+  text: string;
+  source_message_ids: string[];
+  confidence: number;
+  status: "active" | "superseded";
+  superseded_by?: string | null;
+}
+
+export interface ProfileStructuredData {
+  interests?: string[];
+  skills?: string[];
+  goals?: string[];
+  personality?: string[];
+  preferences?: string[];
+  looking_for?: string[];
+  /** Canonical city/metro derived from the approved Markdown, used for matching. */
+  location?: string;
+  /** High-level domain tags (e.g. "systems", "ml_ai", "biotech") derived for matching. */
+  domains?: string[];
+  /** Append-only fact ledger with provenance and supersession history. */
+  facts?: ProfileFact[];
+}
+
 export interface ProfileData {
   user_id?: string;
   display_name: string;
@@ -46,7 +77,7 @@ export interface ProfileData {
   headline: string;
   profile_markdown: string;
   wiki_log: string;
-  structured_data?: Record<string, string[]>;
+  structured_data?: ProfileStructuredData;
   profile_approved: boolean;
   profile_approved_at?: string | null;
   hidden_sections?: string[];
@@ -162,6 +193,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false
   const res = await fetch(`${API_BASE}/api${path}`, {
     ...init,
     headers,
+    signal: init.signal ?? AbortSignal.timeout(90_000),
   });
 
   if (res.status === 401 && !localToken && !retried && isSupabaseAuthConfigured) {

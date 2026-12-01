@@ -1,9 +1,14 @@
 import uuid
 from datetime import datetime
+
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from app.core.config import get_settings
 from app.models.base import Base, TimestampMixin, UUIDMixin
+
+EMBEDDING_DIM = get_settings().embedding_dim
 
 
 class User(UUIDMixin, TimestampMixin, Base):
@@ -133,6 +138,23 @@ class IdempotencyKey(UUIDMixin, Base):
     )
     __table_args__ = (
         UniqueConstraint("user_id", "endpoint", "key", name="uq_idempotency_user_endpoint_key"),
+    )
+
+
+class ProfileEmbedding(Base):
+    __tablename__ = "profile_embeddings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(120), default="")
+    dim: Mapped[int] = mapped_column(Integer, default=EMBEDDING_DIM)
+    content_hash: Mapped[str] = mapped_column(String(64), default="")
+    # Fixed dimension keeps the HNSW index usable; a provider returning another dimension is
+    # skipped rather than corrupting the column.
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
 

@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     ai_evaluator_model: str = "glm-5.3-flash"
     llm_fallback_to_mock: bool = True
 
+    # Semantic recall (pgvector). Embeddings are optional: when the provider has no embedding
+    # model or the table is unavailable, discovery falls back to lexical retrieval alone.
+    embedding_recall_enabled: bool = True
+    embedding_dim: int = 1536
+    embedding_recall_limit: int = 30
+    embedding_min_similarity: float = 0.05
+    embedding_backfill_on_search: int = 20
+    embedding_batch_size: int = 32
+
     # LLM Wiki mirror (Postgres remains the source of truth)
     wiki_storage_dir: str = str(ROOT_DIR / "data" / "wiki")
     wiki_storage_backend: str = "disk"  # disk | none

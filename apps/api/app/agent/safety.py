@@ -39,7 +39,15 @@ def sanitize_untrusted(text: str, max_chars: int = 6000) -> str:
     cleaned = "\n".join(kept)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
     if len(cleaned) > max_chars:
-        cleaned = cleaned[:max_chars].rstrip() + "\n…[truncated]"
+        slice_window = cleaned[:max_chars]
+        floor_idx = int(max_chars * 0.75)
+        cut_idx = max(
+            slice_window.rfind("\n", floor_idx),
+            slice_window.rfind(". ", floor_idx),
+        )
+        if cut_idx > floor_idx:
+            slice_window = slice_window[: cut_idx + (1 if slice_window[cut_idx] == "." else 0)]
+        cleaned = slice_window.rstrip() + "\n…[truncated]"
     return cleaned
 
 

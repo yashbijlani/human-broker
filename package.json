@@ -8,6 +8,8 @@
     "test:e2e": "npm --workspace apps/web exec playwright test",
     "test:api": "cd apps/api && ../../.venv/bin/pytest",
     "eval": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../evals/run.py",
+    "eval:semantic": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../evals/semantic.py",
+    "embeddings:backfill": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/backfill_embeddings.py",
     "costs": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/cost_report.py --days 7",
     "migrate": "cd apps/api && ../../.venv/bin/alembic upgrade head",
     "seed": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../db/seed/seed.py",

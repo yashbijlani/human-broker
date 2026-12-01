@@ -6,7 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
 from app.agent.safety import profile_headings
-from app.agent.wiki import WIKI_SCHEMA_DOCUMENT, format_log_entry
+from app.agent.wiki import (
+    WIKI_SCHEMA_DOCUMENT,
+    format_log_entry,
+    hydrate_structured_from_markdown,
+)
 from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
 from app.core.database import get_db
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
@@ -65,6 +69,11 @@ async def update_profile(
     profile.profile_markdown = payload.profile_markdown.strip()
     if payload.headline is not None:
         profile.headline = payload.headline.strip()
+    # Keep the typed matching index and fact ledger consistent with the edited Markdown.
+    _, _, rehydrated, _ = hydrate_structured_from_markdown(
+        profile.profile_markdown, profile.structured_data
+    )
+    profile.structured_data = rehydrated.model_dump()
     if payload.hidden_sections is not None:
         available = {heading.lower() for heading in profile_headings(profile.profile_markdown)}
         profile.hidden_sections = [
@@ -80,6 +89,7 @@ async def update_profile(
         profile.wiki_log += format_log_entry("approve", "User approved profile.md for agent outreach sharing")
 
     engine.wiki_store.sync_to_disk(current_user.id, profile.profile_markdown, profile.wiki_log)
+    await engine.refresh_embedding(current_user.id, profile)
     await db.commit()
     return {
         "display_name": profile.display_name,

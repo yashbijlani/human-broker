@@ -16,10 +16,18 @@ from app.agent.protocol import (
     SearchCriteria,
     SenderEvaluationBatch,
 )
+from app.agent.embeddings import (
+    backfill_missing_embeddings,
+    embeddings_available,
+    reciprocal_rank_fusion,
+    refresh_profile_embedding,
+    semantic_recall_ids,
+)
 from app.agent.wiki import (
     PersistentWikiStore,
     build_initial_profile_markdown,
     format_log_entry,
+    hydrate_structured_from_markdown,
     ingest_turn_into_wiki,
 )
 from app.ai.gateway import AIGateway, AIOperationContext
@@ -31,7 +39,12 @@ from app.agent.safety import (
     sanitize_untrusted,
     wrap_untrusted,
 )
-from app.agent.text import classify_user_message, extract_keywords
+from app.agent.text import (
+    classify_user_message,
+    extract_keywords,
+    extract_normalized_terms,
+    score_candidate_profile,
+)
 from app.ai.provider import AIProvider, ChatMessage
 from app.core.abuse import (
     blocked_recipient_ids,
@@ -98,6 +111,17 @@ class PersonalAgentEngine:
             await self.db.flush()
             self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
         return profile
+
+    async def refresh_embedding(self, user_id: UUID, profile: Profile) -> bool:
+        """Best-effort semantic index refresh; never fails the calling request."""
+        return await refresh_profile_embedding(
+            self.db,
+            self._gateway(user_id, "embedding_refresh"),
+            user_id,
+            profile.headline,
+            profile.profile_markdown,
+            profile.structured_data,
+        )
 
     async def get_conversation_history(self, user_id: UUID, limit: int = 50) -> list[AgentMessage]:
         rows = (
@@ -195,14 +219,24 @@ class PersonalAgentEngine:
             ]
         ).strip()
 
-        rows: list[tuple[User, Profile]] = []
-        terms = re.findall(r"[a-zA-Z0-9+#-]{3,}", query_text.lower())[:12]
-        if terms:
+        blocked_ids = await blocked_recipient_ids(self.db, sender)
+        blocked_ids |= await blocked_user_ids(self.db, sender.id)
+
+        # --- Lexical recall (Postgres FTS) ---
+        # Expand the prefilter with canonical stems and synonyms so a query for "designer"
+        # also recalls profiles written as "design"/"designing", and vice versa.
+        lexical_rows: list[tuple[User, Profile]] = []
+        fts_terms: list[str] = []
+        for term in extract_normalized_terms(query_text):
+            if term not in fts_terms and re.fullmatch(r"[a-z0-9+#-]{3,}", term):
+                fts_terms.append(term)
+        fts_terms = fts_terms[:14]
+        if fts_terms:
             # OR semantics: a candidate need not match every word in the sentence.
             # Indexed expression: to_tsvector('simple', headline || ' ' || profile_markdown)
             document = Profile.headline + " " + Profile.profile_markdown
-            tsquery = func.websearch_to_tsquery("simple", " or ".join(terms))
-            rows = list(
+            tsquery = func.websearch_to_tsquery("simple", " or ".join(fts_terms))
+            lexical_rows = list(
                 (
                     await self.db.execute(
                         select(User, Profile)
@@ -216,6 +250,46 @@ class PersonalAgentEngine:
                     )
                 ).all()
             )
+
+        # --- Semantic recall (pgvector), fused with lexical via Reciprocal Rank Fusion ---
+        semantic_ids: list[UUID] = []
+        settings = get_settings()
+        if embeddings_available(settings) and query_text:
+            gateway = self._gateway(sender.id, "embedding_recall")
+            if settings.embedding_backfill_on_search > 0:
+                await backfill_missing_embeddings(
+                    self.db, gateway, settings.embedding_backfill_on_search
+                )
+            semantic_ids = await semantic_recall_ids(
+                self.db,
+                gateway,
+                query_text,
+                exclude_user_ids=[sender.id, *blocked_ids],
+            )
+
+        lexical_ids = [user.id for user, _ in lexical_rows]
+        if semantic_ids:
+            fused_ids = reciprocal_rank_fusion([lexical_ids, semantic_ids])[:50]
+        else:
+            fused_ids = lexical_ids[:50]
+
+        rows_by_id = {user.id: (user, profile) for user, profile in lexical_rows}
+        missing_ids = [uid for uid in fused_ids if uid not in rows_by_id]
+        if missing_ids:
+            fetched = (
+                await self.db.execute(
+                    select(User, Profile)
+                    .join(Profile, Profile.user_id == User.id)
+                    .where(User.id.in_(missing_ids))
+                )
+            ).all()
+            for user, profile in fetched:
+                rows_by_id[user.id] = (user, profile)
+
+        rows: list[tuple[User, Profile]] = [
+            rows_by_id[uid] for uid in fused_ids if uid in rows_by_id
+        ]
+
         if len(rows) < 10:
             # Top up with recent profiles so sparse corpora and narrow queries stay usable.
             seen_ids = [user.id for user, _ in rows]
@@ -237,8 +311,6 @@ class PersonalAgentEngine:
 
         other_users = [user for user, _ in rows]
         other_profiles = {profile.user_id: profile for _, profile in rows}
-        blocked_ids = await blocked_recipient_ids(self.db, sender)
-        blocked_ids |= await blocked_user_ids(self.db, sender.id)
 
         # Existing pending/accepted requests from this sender so we can prioritize fresh connections
         existing_recipient_ids = set(
@@ -252,21 +324,7 @@ class PersonalAgentEngine:
             ).all()
         )
 
-        search_terms = set(
-            extract_keywords(
-                " ".join(
-                    [
-                        criteria.intent_summary,
-                        *criteria.keywords,
-                        *criteria.desired_skills,
-                        *criteria.desired_interests,
-                        *criteria.desired_goals,
-                        *criteria.preferences,
-                    ]
-                )
-            )
-        )
-        sender_terms = set(extract_keywords(sender_profile.profile_markdown))
+        sender_structured = sender_profile.structured_data or {}
 
         scored_candidates: list[dict] = []
         for candidate_user in other_users:
@@ -277,13 +335,12 @@ class PersonalAgentEngine:
                 continue
 
             cand_text = f"{candidate_user.display_name}\n{cand_profile.headline}\n{cand_profile.profile_markdown}"
-            cand_terms = set(extract_keywords(cand_text))
-            search_overlap = sorted(search_terms & cand_terms)
-            profile_overlap = sorted(sender_terms & cand_terms)
-
-            heuristic_score = min(
-                98,
-                62 + len(search_overlap) * 7 + len(profile_overlap) * 2,
+            score = score_candidate_profile(
+                query_text,
+                cand_text,
+                sender_text=sender_profile.profile_markdown,
+                candidate_structured=cand_profile.structured_data or {},
+                sender_structured=sender_structured,
             )
             scored_candidates.append(
                 {
@@ -292,15 +349,16 @@ class PersonalAgentEngine:
                     "agent_handle": candidate_user.agent_handle,
                     "headline": cand_profile.headline,
                     "profile_markdown": cand_profile.profile_markdown,
-                    "heuristic_score": heuristic_score,
-                    "matched_terms": search_overlap[:6] or profile_overlap[:4],
+                    "heuristic_score": score["heuristic_score"],
+                    "matched_terms": score["matched_terms"],
+                    "location_match": score["location_match"],
                     "already_requested": candidate_user.id in existing_recipient_ids,
                 }
             )
 
-        # Sort by fresh first, then heuristic_score descending
+        # Sort by fresh first, then heuristic_score descending (location match breaks ties)
         scored_candidates.sort(
-            key=lambda c: (not c["already_requested"], c["heuristic_score"]),
+            key=lambda c: (not c["already_requested"], c["heuristic_score"], c["location_match"]),
             reverse=True,
         )
 
@@ -775,6 +833,7 @@ class PersonalAgentEngine:
                 current_structured=profile.structured_data,
                 user_message=content,
                 recent_history=recent_dicts,
+                source_message_id=str(user_msg.id),
             )
             synthesized_reply = synthesis.agent_reply.strip()
             if synthesis.should_update and synthesis.updated_profile_markdown.strip():
@@ -788,6 +847,7 @@ class PersonalAgentEngine:
                 profile.wiki_log += format_log_entry("ingest", synthesis.change_summary)
                 self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
                 await self.db.flush()
+                await self.refresh_embedding(user.id, profile)
 
         # 4. Execute intent-specific agent behavior
         reply_text = ""
@@ -968,6 +1028,12 @@ class PersonalAgentEngine:
         profile = await self.ensure_profile(user)
         if updated_markdown and updated_markdown.strip():
             profile.profile_markdown = updated_markdown.strip()
+            # A human edit is authoritative: re-derive the structured index and fact ledger
+            # from the edited Markdown so ranking never runs on stale typed fields.
+            _, _, rehydrated, _ = hydrate_structured_from_markdown(
+                profile.profile_markdown, profile.structured_data
+            )
+            profile.structured_data = rehydrated.model_dump()
             profile.version += 1
             profile.wiki_log += format_log_entry("edit", "User reviewed and edited profile.md")
 
@@ -978,6 +1044,7 @@ class PersonalAgentEngine:
             "User approved profile.md for sharing with other agents on outreach",
         )
         self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+        await self.refresh_embedding(user.id, profile)
 
         query = select(PendingOutreach).where(
             PendingOutreach.user_id == user.id,
