@@ -1,28 +1,26 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, FileText, ShieldAlert } from "lucide-react";
-import { type PendingOutreach, type ProfileData } from "@/lib/api";
+import { CheckCircle2, Eye, ShieldAlert } from "lucide-react";
+import { type PendingOutreach, type SharedProfileSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { MarkdownView } from "@/components/ui/markdown-view";
+import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
 interface ApprovalCardProps {
   candidates: PendingOutreach["selected_candidates"];
   pendingId: string;
-  profile?: ProfileData | null;
-  showProfilePreview?: boolean;
+  summary?: SharedProfileSummary | null;
   busy?: boolean;
   onApprove: (selectedRecipientIds: string[]) => void;
-  onReviewProfile: () => void;
+  onReviewSummary: () => void;
 }
 
 export function ApprovalCard({
   candidates,
   pendingId,
-  profile,
-  showProfilePreview = true,
+  summary,
   busy = false,
   onApprove,
-  onReviewProfile,
+  onReviewSummary,
 }: ApprovalCardProps) {
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -39,19 +37,17 @@ export function ApprovalCard({
       <div className="space-y-0.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
           <ShieldAlert className="h-3.5 w-3.5 text-amber-700" />
-          Review your shared profile.md before sending
+          Review what gets shared before sending
         </div>
         <p className="text-xs text-amber-900/80 leading-relaxed">
-          Your approved <code className="font-mono">profile.md</code> is shared with each selected
-          person&apos;s agent. Uncheck anyone you don&apos;t want to contact.
+          The other person&apos;s agent sees this summary of you. Uncheck anyone you
+          don&apos;t want to contact.
         </p>
       </div>
 
-      {showProfilePreview && profile && (
-        <div className="max-h-44 overflow-y-auto rounded border border-amber-200/80 bg-white p-3">
-          <MarkdownView content={profile.profile_markdown} />
-        </div>
-      )}
+      <div className="max-h-52 overflow-y-auto rounded border border-amber-200/80 bg-white p-3">
+        <ProfileSummaryView summary={summary} compact />
+      </div>
 
       <div className="space-y-1.5">
         {candidates.map((candidate) => {
@@ -94,12 +90,12 @@ export function ApprovalCard({
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           {busy
-            ? "Approving & Dispatching..."
-            : `Approve profile.md & Send ${selected.length} Request${selected.length === 1 ? "" : "s"}`}
+            ? "Sending..."
+            : `Approve & send ${selected.length} request${selected.length === 1 ? "" : "s"}`}
         </Button>
-        <Button variant="outline" size="sm" onClick={onReviewProfile}>
-          <FileText className="h-3 w-3" />
-          Edit profile.md first
+        <Button variant="outline" size="sm" onClick={onReviewSummary}>
+          <Eye className="h-3 w-3" />
+          See full summary
         </Button>
       </div>
     </Card>

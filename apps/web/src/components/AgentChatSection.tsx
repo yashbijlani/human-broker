@@ -11,7 +11,7 @@ import {
 import {
   type ChatMessageItem,
   type PendingOutreach,
-  type ProfileData,
+  type ProfileSummary,
 } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,12 +22,13 @@ import { ApprovalCard } from "@/components/ApprovalCard";
 interface AgentChatSectionProps {
   agentName: string;
   agentHandle: string;
-  profile: ProfileData | null;
+  profileSummary: ProfileSummary | null;
+  profileApproved: boolean;
   messages: ChatMessageItem[];
   pendingOutreaches: PendingOutreach[];
   sending: boolean;
   onSendMessage: (content: string) => Promise<void>;
-  onOpenProfileModal: (pendingOutreachId?: string) => void;
+  onOpenAboutYou: () => void;
   onQuickApproveAndSend: (
     pendingOutreachId?: string,
     selectedRecipientIds?: string[]
@@ -45,12 +46,13 @@ const SUGGESTED_PROMPTS = [
 export function AgentChatSection({
   agentName,
   agentHandle,
-  profile,
+  profileSummary,
+  profileApproved,
   messages,
   pendingOutreaches,
   sending,
   onSendMessage,
-  onOpenProfileModal,
+  onOpenAboutYou,
   onQuickApproveAndSend,
   onNavigateTab,
 }: AgentChatSectionProps) {
@@ -100,29 +102,25 @@ export function AgentChatSection({
           <span className="text-stone-300">·</span>
           <span className="inline-flex items-center gap-1 text-stone-500">
             <BookOpen className="h-3.5 w-3.5" />
-            LLM Wiki <code className="font-mono text-[11px]">profile.md</code> v{profile?.version ?? 1}
+            What your agent knows
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          {profile?.profile_approved ? (
+          {profileApproved ? (
             <Badge variant="accepted">
               <CheckCircle2 className="h-3 w-3" />
-              Shared on outreach
+              Shared when you reach out
             </Badge>
           ) : (
             <Badge variant="pending">
               <ShieldAlert className="h-3 w-3" />
-              Unapproved — review before first request
+              Review before your first request
             </Badge>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenProfileModal(pendingOutreaches[0]?.id)}
-          >
+          <Button variant="outline" size="sm" onClick={onOpenAboutYou}>
             <FileText className="h-3 w-3" />
-            Inspect profile.md
+            See what your agent knows
           </Button>
         </div>
       </div>
@@ -145,7 +143,7 @@ export function AgentChatSection({
                 {meta.wiki_updated && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-stone-200/70 px-2 py-0.5 text-[10px] font-medium text-stone-700">
                     <Sparkles className="h-2.5 w-2.5" />
-                    Updated profile.md
+                    Updated what your agent knows
                     {meta.wiki_change_summary ? ` · ${meta.wiki_change_summary}` : ""}
                   </span>
                 )}
@@ -166,15 +164,15 @@ export function AgentChatSection({
                   <MarkdownView content={msg.content} />
                 )}
 
-                {/* First Outgoing Request — Review, de-select, and approve profile.md inline */}
-                {!isUser && meta.requires_profile_approval && !profile?.profile_approved && (
+                {/* First outgoing request: review what is shared, deselect, approve */}
+                {!isUser && meta.requires_profile_approval && !profileApproved && (
                   <ApprovalCard
                     candidates={meta.matched_candidates ?? []}
                     pendingId={meta.pending_outreach_id ?? ""}
-                    profile={profile}
+                    summary={profileSummary}
                     busy={approving}
                     onApprove={(ids) => handleApproveClick(meta.pending_outreach_id, ids)}
-                    onReviewProfile={() => onOpenProfileModal(meta.pending_outreach_id)}
+                    onReviewSummary={onOpenAboutYou}
                   />
                 )}
 
@@ -221,7 +219,7 @@ export function AgentChatSection({
         {sending && (
           <div className="flex items-start">
             <div className="rounded-lg border border-stone-200 bg-white px-4 py-2.5 text-xs text-stone-500 font-mono animate-pulse">
-              {agentHandle} is reading profile.md &amp; thinking...
+              {agentHandle} is thinking...
             </div>
           </div>
         )}

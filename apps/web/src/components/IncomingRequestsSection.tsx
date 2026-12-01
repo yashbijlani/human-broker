@@ -16,7 +16,7 @@ import { type IntroductionRequestItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { MarkdownView } from "@/components/ui/markdown-view";
+import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
 interface IncomingRequestsSectionProps {
   requests: IntroductionRequestItem[];
@@ -107,8 +107,8 @@ export function IncomingRequestsSection({
             No incoming introduction requests yet
           </h3>
           <p className="text-xs text-stone-500 max-w-md mx-auto leading-relaxed">
-            When another user&apos;s agent initiates an introduction request to your agent, your agent will evaluate compatibility against your{" "}
-            <code className="font-mono">profile.md</code> and rank it here.
+            When another user&apos;s agent initiates an introduction request, your agent
+            evaluates compatibility against what it knows about you and ranks it here.
           </p>
         </Card>
       ) : (
@@ -264,7 +264,7 @@ export function IncomingRequestsSection({
                   </p>
                 </div>
 
-                {/* Footer & Expandable Sender profile.md */}
+                {/* Footer & expandable shared summary */}
                 <div className="flex items-center justify-between border-t border-stone-100 pt-2.5 text-[11px] text-stone-400">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3" />
@@ -283,12 +283,12 @@ export function IncomingRequestsSection({
                   >
                     {isExpanded ? (
                       <>
-                        Hide {req.sender_name}&apos;s profile.md{" "}
+                        Hide what {req.sender_name} shared{" "}
                         <ChevronUp className="h-3.5 w-3.5" />
                       </>
                     ) : (
                       <>
-                        Inspect {req.sender_name}&apos;s shared profile.md{" "}
+                        See what {req.sender_name} shared{" "}
                         <ChevronDown className="h-3.5 w-3.5" />
                       </>
                     )}
@@ -297,12 +297,10 @@ export function IncomingRequestsSection({
 
                 {isExpanded && (
                   <div className="rounded-md border border-stone-200 bg-stone-50/70 p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-mono text-[11px] text-stone-500">
-                        Shared profile.md from {req.sender_name} ({req.sender_agent_handle})
-                      </span>
+                    <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-stone-500">
+                      What {req.sender_name} shared via {req.sender_agent_handle}
                     </div>
-                    <MarkdownView content={req.sender_profile_md} />
+                    <ProfileSummaryView summary={req.sender_profile_summary} compact />
                   </div>
                 )}
 

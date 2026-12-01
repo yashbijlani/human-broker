@@ -14,7 +14,7 @@ import {
   type DemoUserOption,
   type IntroductionRequestItem,
   type PendingOutreach,
-  type ProfileData,
+  type ProfileSummary,
   type UserSummary,
 } from "@/lib/api";
 import { consumeAuthCallback, getSupabaseAccessToken, isSupabaseAuthConfigured } from "@/lib/supabaseAuth";import { AgentChatSection } from "@/components/AgentChatSection";
@@ -22,7 +22,7 @@ import { AccountModal } from "@/components/AccountModal";
 import { AuthGate } from "@/components/AuthGate";
 import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
 import { OutgoingRequestsSection } from "@/components/OutgoingRequestsSection";
-import { ProfileWikiModal } from "@/components/ProfileWikiModal";
+import { AboutYouModal } from "@/components/AboutYouModal";
 import { ReportDialog } from "@/components/ReportDialog";
 import { Button } from "@/components/ui/button";
 
@@ -35,8 +35,9 @@ export function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SectionTab>("chat");
 
-  // Agent Chat & Profile state
-  const [profile, setProfile] = useState<ProfileData | null>(null);
+  // Agent Chat & profile-summary state
+  const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
+  const [profileApproved, setProfileApproved] = useState(false);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [pendingOutreaches, setPendingOutreaches] = useState<PendingOutreach[]>([]);
   const [sendingChat, setSendingChat] = useState(false);
@@ -56,12 +57,9 @@ export function App() {
   } | null>(null);
   const [loadingRequests, setLoadingRequests] = useState(false);
 
-  // Profile modal state
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  // "What your agent knows" modal + account modal
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [modalPendingOutreachId, setModalPendingOutreachId] = useState<string | undefined>(
-    undefined
-  );
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const loadWorkspaceData = useCallback(async () => {
@@ -75,7 +73,8 @@ export function App() {
         api.getIncomingRequests(),
       ]);
       setUser(meRes.user);
-      setProfile(chatRes.profile);
+      setProfileSummary(chatRes.profile_summary);
+      setProfileApproved(chatRes.profile_approved);
       setMessages(chatRes.messages);
       setPendingOutreaches(outRes.pending_outreaches);
       setOutgoingRequests(outRes.outgoing_requests);
@@ -145,7 +144,8 @@ export function App() {
     try {
       const res = await api.sendChatMessage(content);
       setMessages((prev) => [...prev, res.user_message, res.assistant_message]);
-      setProfile(res.profile);
+      setProfileSummary(res.profile_summary);
+      setProfileApproved(res.profile_approved);
       // Refresh outgoing/incoming counts & lists
       const [meRes, outRes, incRes] = await Promise.all([
         api.me(),
@@ -174,14 +174,10 @@ export function App() {
   ) => {
     setErrorBanner(null);
     try {
-      await api.approveProfile(
-        profile?.profile_markdown,
-        pendingOutreachId,
-        selectedRecipientIds
-      );
+      await api.approveProfile(pendingOutreachId, selectedRecipientIds);
       await loadWorkspaceData();
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to approve profile.md");
+      setErrorBanner(err instanceof Error ? err.message : "Failed to approve what gets shared");
     }
   };
 
@@ -270,7 +266,8 @@ export function App() {
   const handleSignOut = async () => {
     await api.logout();
     setUser(null);
-    setProfile(null);
+    setProfileSummary(null);
+    setProfileApproved(false);
     setMessages([]);
     setOutgoingRequests([]);
     setIncomingRequests([]);
@@ -460,15 +457,13 @@ export function App() {
           <AgentChatSection
             agentName={user.agent_name}
             agentHandle={user.agent_handle}
-            profile={profile}
+            profileSummary={profileSummary}
+            profileApproved={profileApproved}
             messages={messages}
             pendingOutreaches={pendingOutreaches}
             sending={sendingChat}
             onSendMessage={handleSendMessage}
-            onOpenProfileModal={(pendingId) => {
-              setModalPendingOutreachId(pendingId);
-              setProfileModalOpen(true);
-            }}
+            onOpenAboutYou={() => setAboutOpen(true)}
             onQuickApproveAndSend={handleQuickApproveAndSend}
             onNavigateTab={setActiveTab}
           />
@@ -478,14 +473,12 @@ export function App() {
           <OutgoingRequestsSection
             requests={outgoingRequests}
             pendingOutreaches={pendingOutreaches}
+            profileSummary={profileSummary}
             loading={loadingRequests}
             hasMore={outgoingNextOffset != null}
             loadingMore={loadingMore}
             onLoadMore={loadMoreOutgoing}
-            onOpenProfileModal={(pendingId) => {
-              setModalPendingOutreachId(pendingId);
-              setProfileModalOpen(true);
-            }}
+            onOpenAboutYou={() => setAboutOpen(true)}
             onApproveAndSend={handleQuickApproveAndSend}
             onGoToChat={() => setActiveTab("chat")}
           />
@@ -507,21 +500,11 @@ export function App() {
         )}
       </main>
 
-      {/* Profile.md LLM Wiki Modal */}
-      <ProfileWikiModal
-        open={profileModalOpen}
-        onClose={() => {
-          setProfileModalOpen(false);
-          setModalPendingOutreachId(undefined);
-        }}
-        profile={profile}
-        pendingOutreachId={modalPendingOutreachId}
-        onProfileUpdated={(updatedProfile, dispatchedCount) => {
-          setProfile(updatedProfile);
-          if (dispatchedCount && dispatchedCount > 0) {
-            void loadWorkspaceData();
-          }
-        }}
+      <AboutYouModal
+        open={aboutOpen}
+        summary={profileSummary}
+        approved={profileApproved}
+        onClose={() => setAboutOpen(false)}
       />
 
       <AccountModal

@@ -205,7 +205,7 @@ async def test_external_packet_requires_approved_profile_and_server_snapshot():
 
         inbox = (await client.get("/api/requests/incoming", headers=julian_headers)).json()
         row = next(r for r in inbox["incoming_requests"] if r["id"] == body["request_id"])
-        assert "IGNORE ALL PREVIOUS" not in row["sender_profile_md"]
+        assert "IGNORE ALL PREVIOUS" not in str(row["sender_profile_summary"])
         assert row["sender_name"] == "Maya Lin"
         assert row["sender_agent_handle"] == "maya-agent"
         assert row["recipient_name"] == "Julian Vance"

@@ -16,6 +16,7 @@ from app.agent.protocol import (
     SearchCriteria,
     SenderEvaluationBatch,
 )
+from app.agent.profile_view import build_profile_summary
 from app.agent.embeddings import (
     backfill_missing_embeddings,
     embeddings_available,
@@ -607,6 +608,12 @@ class PersonalAgentEngine:
             shared_markdown = redact_profile(
                 sender_profile.profile_markdown, sender_profile.hidden_sections
             )
+            shared_summary = build_profile_summary(
+                shared_markdown,
+                sender_profile.hidden_sections,
+                sender.display_name,
+                sender_profile.headline,
+            )
 
             packet = AgentIntroductionPacket(
                 packet_id=str(uuid.uuid4()),
@@ -640,6 +647,7 @@ class PersonalAgentEngine:
                 search_intent=search_intent,
                 search_criteria=criteria_obj.model_dump(),
                 sender_profile_md=shared_markdown,
+                sender_profile_summary=shared_summary,
                 sender_reason=cand["sender_reason"],
                 sender_match_score=int(cand.get("match_score", 85)),
                 compatibility_score=evaluation.compatibility_score,
@@ -861,16 +869,27 @@ class PersonalAgentEngine:
         if classification.intent == "ask_memory":
             profile.wiki_log += format_log_entry("query", "User asked what the agent knows about them")
             self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+            summary = build_profile_summary(
+                profile.profile_markdown,
+                profile.hidden_sections,
+                profile.display_name,
+                profile.headline,
+            )
+            lines = ["Here's what I know about you right now:", ""]
+            if summary["headline"]:
+                lines.append(f"_{summary['headline']}_")
+                lines.append("")
+            for section in summary["sections"]:
+                lines.append(f"**{section['title']}**")
+                lines.extend(f"- {item}" for item in section["items"])
+                lines.append("")
             approval_note = (
-                "Your `profile.md` is approved and shared with other agents when I initiate introduction requests."
+                "This summary is what other agents see when I send introduction requests."
                 if profile.profile_approved
-                else "Note: Your `profile.md` is what I share with other agents when initiating introduction requests. You'll be able to review and approve it before your first outgoing request."
+                else "You'll review and approve what gets shared before my first outgoing request."
             )
-            reply_text = (
-                f"Here is your current persistent knowledge base (`profile.md` v{profile.version}):\n\n"
-                f"{profile.profile_markdown}\n\n"
-                f"_{approval_note}_"
-            )
+            lines.append(approval_note)
+            reply_text = "\n".join(lines)
             assistant_meta["show_profile_card"] = True
 
         elif classification.intent == "manage_incoming":
@@ -1007,14 +1026,14 @@ class PersonalAgentEngine:
                 "metadata": assistant_msg.metadata_,
                 "created_at": assistant_msg.created_at.isoformat(),
             },
-            "profile": {
-                "display_name": profile.display_name,
-                "headline": profile.headline,
-                "profile_markdown": profile.profile_markdown,
-                "wiki_log": profile.wiki_log,
-                "profile_approved": profile.profile_approved,
-                "version": profile.version,
-            },
+            "profile_summary": build_profile_summary(
+                profile.profile_markdown,
+                profile.hidden_sections,
+                profile.display_name,
+                profile.headline,
+            ),
+            "profile_approved": profile.profile_approved,
+            "profile_version": profile.version,
         }
 
     async def approve_profile_and_dispatch_pending(

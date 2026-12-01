@@ -70,20 +70,20 @@ export interface ProfileStructuredData {
   facts?: ProfileFact[];
 }
 
-export interface ProfileData {
-  user_id?: string;
+export interface ProfileSection {
+  title: string;
+  items: string[];
+}
+
+export interface SharedProfileSummary {
   display_name: string;
-  agent_handle?: string;
   headline: string;
-  profile_markdown: string;
-  wiki_log: string;
-  structured_data?: ProfileStructuredData;
-  profile_approved: boolean;
-  profile_approved_at?: string | null;
-  hidden_sections?: string[];
-  available_sections?: string[];
-  version: number;
-  schema_doc?: string;
+  summary: string;
+  sections: ProfileSection[];
+}
+
+export interface ProfileSummary extends SharedProfileSummary {
+  approved: boolean;
 }
 
 export interface PendingOutreach {
@@ -144,7 +144,7 @@ export interface IntroductionRequestItem {
   recipient_agent_handle: string;
   search_intent: string;
   search_criteria: Record<string, unknown>;
-  sender_profile_md: string;
+  sender_profile_summary: SharedProfileSummary;
   sender_reason: string;
   sender_match_score: number;
   compatibility_score: number;
@@ -257,7 +257,9 @@ export const api = {
   getChatState: () =>
     apiFetch<{
       agent: { name: string; handle: string };
-      profile: ProfileData;
+      profile_summary: ProfileSummary;
+      profile_approved: boolean;
+      profile_version: number;
       pending_outreaches: PendingOutreach[];
       messages: ChatMessageItem[];
     }>("/agent/chat"),
@@ -266,26 +268,17 @@ export const api = {
     apiFetch<{
       user_message: ChatMessageItem;
       assistant_message: ChatMessageItem;
-      profile: ProfileData;
+      profile_summary: ProfileSummary;
+      profile_approved: boolean;
+      profile_version: number;
     }>("/agent/chat", {
       method: "POST",
       body: JSON.stringify({ content, auto_approve_profile: autoApproveProfile }),
     }),
 
-  getProfile: () => apiFetch<ProfileData>("/profile"),
+  getProfile: () => apiFetch<ProfileSummary>("/profile"),
 
-  updateProfile: (profileMarkdown: string, headline?: string, approve?: boolean, hiddenSections?: string[]) =>
-    apiFetch<ProfileData>("/profile", {
-      method: "PUT",
-      body: JSON.stringify({
-        profile_markdown: profileMarkdown,
-        headline,
-        approve,
-        hidden_sections: hiddenSections,
-      }),
-    }),
-
-  approveProfile: (profileMarkdown?: string, pendingOutreachId?: string, selectedRecipientIds?: string[]) =>
+  approveProfile: (pendingOutreachId?: string, selectedRecipientIds?: string[]) =>
     apiFetch<{
       profile_approved: boolean;
       profile_version: number;
@@ -300,7 +293,6 @@ export const api = {
     }>("/profile/approve", {
       method: "POST",
       body: JSON.stringify({
-        profile_markdown: profileMarkdown,
         pending_outreach_id: pendingOutreachId,
         selected_recipient_ids: selectedRecipientIds,
       }),

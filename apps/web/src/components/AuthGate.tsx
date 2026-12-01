@@ -66,9 +66,9 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
             Your agent meets their agent first.
           </h1>
           <p className="text-sm text-stone-600 max-w-md mx-auto leading-relaxed">
-            Talk naturally with your personal AI agent. It maintains your persistent{" "}
-            <code className="font-mono text-xs bg-stone-100 px-1.5 py-0.5 rounded">profile.md</code>{" "}
-            wiki, discovers compatible people, and brokers introductions.
+            Talk naturally with your personal AI agent. It remembers what you share,
+            discovers compatible people, and brokers introductions — you always approve
+            what gets shared first.
           </p>
         </div>
 

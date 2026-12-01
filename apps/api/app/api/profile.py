@@ -1,17 +1,15 @@
 from datetime import datetime, timezone
 from uuid import UUID
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
-from app.agent.safety import profile_headings
-from app.agent.wiki import (
-    WIKI_SCHEMA_DOCUMENT,
-    format_log_entry,
-    hydrate_structured_from_markdown,
-)
+from app.agent.profile_view import build_profile_summary
+from app.agent.wiki import WIKI_SCHEMA_DOCUMENT, format_log_entry, hydrate_structured_from_markdown
 from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
 from app.models.entities import User
@@ -21,6 +19,8 @@ router = APIRouter(prefix="/profile", tags=["profile"])
 
 
 class UpdateProfileRequest(BaseModel):
+    """Server-side edit path (chat is the primary interface). Not surfaced in the UI."""
+
     profile_markdown: str = Field(min_length=10, max_length=20000)
     headline: str | None = Field(default=None, max_length=240)
     approve: bool | None = None
@@ -28,9 +28,30 @@ class UpdateProfileRequest(BaseModel):
 
 
 class ApproveProfileRequest(BaseModel):
-    profile_markdown: str | None = None
     pending_outreach_id: UUID | None = None
     selected_recipient_ids: list[UUID] | None = None
+
+
+def _profile_payload(profile, *, debug: bool = False) -> dict:
+    summary = build_profile_summary(
+        profile.profile_markdown,
+        profile.hidden_sections,
+        profile.display_name,
+        profile.headline,
+    )
+    payload = {
+        "display_name": summary["display_name"],
+        "headline": summary["headline"],
+        "summary": summary["summary"],
+        "sections": summary["sections"],
+        "approved": profile.profile_approved,
+    }
+    if debug:
+        # Operator/debug visibility only; never shipped in production responses.
+        payload["structured_data"] = profile.structured_data
+        payload["profile_markdown"] = profile.profile_markdown
+        payload["version"] = profile.version
+    return payload
 
 
 @router.get("")
@@ -38,24 +59,11 @@ async def get_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """Client-safe view of what the agent knows. Raw Markdown is debug-only."""
     engine = PersonalAgentEngine(db=db)
     profile = await engine.ensure_profile(current_user)
     await db.commit()
-    return {
-        "user_id": str(current_user.id),
-        "display_name": profile.display_name,
-        "agent_handle": current_user.agent_handle,
-        "headline": profile.headline,
-        "profile_markdown": profile.profile_markdown,
-        "wiki_log": profile.wiki_log,
-        "structured_data": profile.structured_data,
-        "profile_approved": profile.profile_approved,
-        "profile_approved_at": profile.profile_approved_at.isoformat() if profile.profile_approved_at else None,
-        "hidden_sections": profile.hidden_sections or [],
-        "available_sections": profile_headings(profile.profile_markdown),
-        "version": profile.version,
-        "schema_doc": WIKI_SCHEMA_DOCUMENT,
-    }
+    return _profile_payload(profile, debug=get_settings().debug)
 
 
 @router.put("")
@@ -64,44 +72,27 @@ async def update_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """Keep the typed index in sync when the raw profile is edited server-side."""
     engine = PersonalAgentEngine(db=db)
     profile = await engine.ensure_profile(current_user)
-    profile.profile_markdown = payload.profile_markdown.strip()
-    if payload.headline is not None:
-        profile.headline = payload.headline.strip()
-    # Keep the typed matching index and fact ledger consistent with the edited Markdown.
-    _, _, rehydrated, _ = hydrate_structured_from_markdown(
-        profile.profile_markdown, profile.structured_data
+
+    markdown, derived_headline, structured, _extra = hydrate_structured_from_markdown(
+        payload.profile_markdown.strip(), profile.structured_data
     )
-    profile.structured_data = rehydrated.model_dump()
+    profile.profile_markdown = markdown
+    profile.structured_data = structured.model_dump()
+    profile.headline = (payload.headline or derived_headline or profile.headline).strip()
     if payload.hidden_sections is not None:
-        available = {heading.lower() for heading in profile_headings(profile.profile_markdown)}
-        profile.hidden_sections = [
-            heading
-            for heading in payload.hidden_sections
-            if heading.strip().lower() in available
-        ]
-    profile.version += 1
-    profile.wiki_log += format_log_entry("manual_edit", "User reviewed and updated profile.md")
+        profile.hidden_sections = [h.strip() for h in payload.hidden_sections if h.strip()]
     if payload.approve is True and not profile.profile_approved:
         profile.profile_approved = True
         profile.profile_approved_at = datetime.now(timezone.utc)
-        profile.wiki_log += format_log_entry("approve", "User approved profile.md for agent outreach sharing")
-
+        profile.wiki_log += format_log_entry("approve", "User approved the shared summary")
+    profile.version += 1
+    profile.wiki_log += format_log_entry("edit", "Profile edited server-side")
     engine.wiki_store.sync_to_disk(current_user.id, profile.profile_markdown, profile.wiki_log)
-    await engine.refresh_embedding(current_user.id, profile)
     await db.commit()
-    return {
-        "display_name": profile.display_name,
-        "headline": profile.headline,
-        "profile_markdown": profile.profile_markdown,
-        "wiki_log": profile.wiki_log,
-        "profile_approved": profile.profile_approved,
-        "profile_approved_at": profile.profile_approved_at.isoformat() if profile.profile_approved_at else None,
-        "hidden_sections": profile.hidden_sections or [],
-        "available_sections": profile_headings(profile.profile_markdown),
-        "version": profile.version,
-    }
+    return _profile_payload(profile, debug=get_settings().debug)
 
 
 @router.post("/approve")
@@ -123,7 +114,7 @@ async def approve_profile(
     engine = PersonalAgentEngine(db=db, request_id=getattr(request.state, "request_id", None))
     result = await engine.approve_profile_and_dispatch_pending(
         user=current_user,
-        updated_markdown=payload.profile_markdown,
+        updated_markdown=None,
         pending_outreach_id=payload.pending_outreach_id,
         selected_recipient_ids=payload.selected_recipient_ids,
     )

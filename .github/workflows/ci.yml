@@ -46,9 +46,9 @@ jobs:
           cache: pip
       - run: pip install -e 'apps/api[dev]'
       - name: Apply migrations to a fresh database
-        run: cd apps/api && alembic upgrade head
+        run: cd apps/api && alembic upgrade heads
       - name: Re-run migrations (must be idempotent)
-        run: cd apps/api && alembic upgrade head
+        run: cd apps/api && alembic upgrade heads
       - name: API tests
         run: cd apps/api && pytest -q
       - name: Evaluation harness
@@ -111,7 +111,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -e 'apps/api[dev]'
-      - run: cd apps/api && alembic upgrade head
+      - run: cd apps/api && alembic upgrade heads
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

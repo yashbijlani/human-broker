@@ -9,7 +9,7 @@ if [ "$#" -gt 0 ]; then
 fi
 
 if [ "${RUN_MIGRATIONS:-0}" = "1" ]; then
-  alembic -c alembic.ini upgrade head
+  alembic -c alembic.ini upgrade heads
 fi
 
 exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers

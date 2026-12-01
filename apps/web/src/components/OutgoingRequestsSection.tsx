@@ -10,21 +10,22 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react";
-import { type IntroductionRequestItem, type PendingOutreach } from "@/lib/api";
+import { type IntroductionRequestItem, type PendingOutreach, type ProfileSummary } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { MarkdownView } from "@/components/ui/markdown-view";
+import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 import { ApprovalCard } from "@/components/ApprovalCard";
 
 interface OutgoingRequestsSectionProps {
   requests: IntroductionRequestItem[];
   pendingOutreaches: PendingOutreach[];
+  profileSummary: ProfileSummary | null;
   loading: boolean;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
-  onOpenProfileModal: (pendingOutreachId?: string) => void;
+  onOpenAboutYou: () => void;
   onApproveAndSend: (pendingOutreachId?: string, selectedRecipientIds?: string[]) => Promise<void>;
   onGoToChat: () => void;
 }
@@ -32,11 +33,12 @@ interface OutgoingRequestsSectionProps {
 export function OutgoingRequestsSection({
   requests,
   pendingOutreaches,
+  profileSummary,
   loading,
   hasMore,
   loadingMore,
   onLoadMore,
-  onOpenProfileModal,
+  onOpenAboutYou,
   onApproveAndSend,
   onGoToChat,
 }: OutgoingRequestsSectionProps) {
@@ -76,7 +78,7 @@ export function OutgoingRequestsSection({
         </span>
       </div>
 
-      {/* Pending first-time outreach awaiting profile.md review */}
+      {/* Pending first outreach awaiting your approval */}
       {pendingOutreaches.map((pending) => (
         <Card
           key={pending.id}
@@ -87,7 +89,7 @@ export function OutgoingRequestsSection({
               <div className="flex items-center gap-2">
                 <Badge variant="pending">
                   <ShieldAlert className="h-3 w-3" />
-                  Awaiting profile.md approval
+                  Waiting for your approval
                 </Badge>
                 <span className="text-xs font-medium text-stone-900">
                   {pending.selected_candidates.length} matched candidate(s) ready to contact
@@ -97,23 +99,19 @@ export function OutgoingRequestsSection({
                 Search intent: &ldquo;{pending.search_intent}&rdquo;
               </p>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onOpenProfileModal(pending.id)}
-            >
+            <Button variant="outline" size="sm" onClick={onOpenAboutYou}>
               <FileText className="h-3 w-3" />
-              Review profile.md
+              See what gets shared
             </Button>
           </div>
 
           <ApprovalCard
             candidates={pending.selected_candidates}
             pendingId={pending.id}
-            showProfilePreview={false}
+            summary={profileSummary}
             busy={approving}
             onApprove={(ids) => handleApprove(pending.id, ids)}
-            onReviewProfile={() => onOpenProfileModal(pending.id)}
+            onReviewSummary={onOpenAboutYou}
           />
         </Card>
       ))}
@@ -215,11 +213,11 @@ export function OutgoingRequestsSection({
                   >
                     {isExpanded ? (
                       <>
-                        Hide shared profile.md <ChevronUp className="h-3.5 w-3.5" />
+                        Hide what you shared <ChevronUp className="h-3.5 w-3.5" />
                       </>
                     ) : (
                       <>
-                        View shared profile.md <ChevronDown className="h-3.5 w-3.5" />
+                        See what you shared <ChevronDown className="h-3.5 w-3.5" />
                       </>
                     )}
                   </button>
@@ -228,9 +226,9 @@ export function OutgoingRequestsSection({
                 {isExpanded && (
                   <div className="rounded-md border border-stone-200 bg-stone-50/70 p-3.5">
                     <div className="text-[11px] font-mono text-stone-400 mb-2">
-                      Snapshot of your approved profile.md sent with this request:
+                      What you shared with their agent:
                     </div>
-                    <MarkdownView content={req.sender_profile_md} />
+                    <ProfileSummaryView summary={req.sender_profile_summary} compact />
                   </div>
                 )}
               </Card>

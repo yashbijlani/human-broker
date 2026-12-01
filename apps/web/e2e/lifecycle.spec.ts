@@ -18,7 +18,7 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
   await composer.press("Enter");
 
   const approve = page.getByRole("button", {
-    name: /Approve profile\.md & Send/i,
+    name: /Approve & send/i,
   });
   await expect(approve).toBeVisible({ timeout: 120_000 });
   await approve.click();

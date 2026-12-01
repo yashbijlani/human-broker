@@ -85,6 +85,8 @@ class IntroductionRequest(UUIDMixin, TimestampMixin, Base):
     search_intent: Mapped[str] = mapped_column(Text)
     search_criteria: Mapped[dict] = mapped_column(JSONB, default=dict)
     sender_profile_md: Mapped[str] = mapped_column(Text)
+    # Client-safe snapshot of what the recipient's human is allowed to see.
+    sender_profile_summary: Mapped[dict] = mapped_column(JSONB, default=dict)
     sender_reason: Mapped[str] = mapped_column(Text)
     sender_match_score: Mapped[int] = mapped_column(Integer, default=80)
     compatibility_score: Mapped[int] = mapped_column(Integer, default=80, index=True)

@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
+from app.agent.profile_view import build_profile_summary
 from app.agent.protocol import AgentIntroductionPacket
 from app.agent.safety import redact_profile
 from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
@@ -47,15 +48,14 @@ async def get_chat_state(
             "name": current_user.agent_name,
             "handle": current_user.agent_handle,
         },
-        "profile": {
-            "display_name": profile.display_name,
-            "headline": profile.headline,
-            "profile_markdown": profile.profile_markdown,
-            "wiki_log": profile.wiki_log,
-            "profile_approved": profile.profile_approved,
-            "profile_approved_at": profile.profile_approved_at.isoformat() if profile.profile_approved_at else None,
-            "version": profile.version,
-        },
+        "profile_summary": build_profile_summary(
+            profile.profile_markdown,
+            profile.hidden_sections,
+            profile.display_name,
+            profile.headline,
+        ),
+        "profile_approved": profile.profile_approved,
+        "profile_version": profile.version,
         "pending_outreaches": [
             {
                 "id": str(p.id),
@@ -124,7 +124,7 @@ async def receive_external_agent_packet(
 
     Trust boundary: the sender identity and the shared profile come from our own records.
     Anything the caller puts in `sender_profile_md` or `sender_name` is ignored, and the
-    request is refused until the owner has reviewed and approved `profile.md`.
+    request is refused until the owner has reviewed what will be shared.
     """
     from uuid import UUID
 
@@ -142,7 +142,7 @@ async def receive_external_agent_packet(
         raise AppError(
             403,
             "profile_not_approved",
-            "Review and approve profile.md before sending introduction requests.",
+            "Review what will be shared before sending introduction requests.",
         )
 
     recipient = await db.get(User, UUID(packet.recipient_user_id))
@@ -166,6 +166,12 @@ async def receive_external_agent_packet(
     # Rebuild the packet from server-owned data so the client cannot forge what is shared.
     shared_markdown = redact_profile(
         sender_profile.profile_markdown, sender_profile.hidden_sections
+    )
+    shared_summary = build_profile_summary(
+        shared_markdown,
+        sender_profile.hidden_sections,
+        current_user.display_name,
+        sender_profile.headline,
     )
     trusted_packet = packet.model_copy(
         update={
@@ -195,6 +201,7 @@ async def receive_external_agent_packet(
         search_intent=trusted_packet.search_intent,
         search_criteria=trusted_packet.search_criteria.model_dump(),
         sender_profile_md=shared_markdown,
+        sender_profile_summary=shared_summary,
         sender_reason=trusted_packet.sender_reason,
         sender_match_score=max(0, min(100, trusted_packet.sender_match_score)),
         compatibility_score=evaluation.compatibility_score,

@@ -113,7 +113,7 @@ async def provision_user_records(
         content=(
             f"Hello {user.display_name} — I'm `{user.agent_handle}`, your personal AI broker. "
             "Tell me about yourself, what you're working on, and the kinds of people you want to meet. "
-            "I'll maintain your persistent `profile.md` knowledge base, search other users' profiles, "
+            "I'll keep track of what you share, search other people's profiles, "
             "send introduction requests to their agents, and rank incoming requests for you."
         ),
         metadata_={"intent": "welcome"},

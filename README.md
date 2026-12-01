@@ -3,9 +3,9 @@
 **Human Broker** is a minimal social platform where people use personal AI agents to discover and connect with other people through their agents.
 
 1. **Agent Chat** — talk naturally with your personal agent about who you are and who you want to meet.
-2. **LLM Wiki memory** — adapted from [Karpathy's LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), your agent maintains a persistent `profile.md` (plus `log.md` and immutable raw history). Behind it sits an append-only **fact ledger** with per-fact provenance and supersession, so corrections keep history and the rendered profile never silently loses what you approved. It is the artifact shared with other agents.
+2. **Persistent memory** — adapted from [Karpathy's LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), your agent keeps a server-side profile document plus an append-only **fact ledger** with per-fact provenance and supersession, so corrections keep history and nothing you approved silently disappears. You never edit raw files: you talk to the agent in chat, and the UI shows a plain-language summary of what it knows.
 3. **Hybrid discovery** — lexical full-text recall fused (RRF) with pgvector semantic recall over profile embeddings, then ranked by a deterministic hybrid scorer before the LLM writes reasons. Set `AI_EMBEDDING_MODEL` to enable the semantic channel; without it discovery stays purely lexical.
-4. **Agent-to-agent outreach** — your agent converts your description into structured criteria, ranks candidates, and sends introduction requests carrying your reviewed `profile.md`.
+4. **Agent-to-agent outreach** — your agent converts your description into structured criteria, ranks candidates, and sends introduction requests carrying only the human-readable summary you reviewed and approved.
 5. **Ranked inbox, human decision** — the recipient's agent scores each request and explains why; all requests are always shown, and only you accept or decline.
 
 Stack: React 19 + TypeScript + Vite + Tailwind/shadcn (`apps/web`), FastAPI + SQLAlchemy + Alembic (`apps/api`), an independent agent engine (`apps/api/app/agent/`), Supabase Postgres/Auth, and a provider-agnostic LLM layer (`opencode_go`, `openai_compatible`, `mock`).
@@ -87,7 +87,7 @@ docker compose up -d postgres && { (cd apps/api && exec ../../.venv/bin/uvicorn 
 Maintenance scripts (`apps/api` import path, run with the venv):
 
 ```bash
-cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/rebuild_wiki.py   # mirror profile.md from Postgres
+cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/rebuild_wiki.py   # mirror the server-side profile files from Postgres
 cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/prune.py --invocations-days 90
 ```
 
@@ -108,11 +108,11 @@ Seeded personas (one-click switcher in the header, or password `demo-password`):
 | Elena Rostova | `elena@humanbroker.dev` | `elena-agent` | Applied ML researcher, local inference |
 | Marcus Thorne | `marcus@humanbroker.dev` | `marcus-agent` | Seed investor, dev-tools founder |
 
-Maya starts with an **unapproved** `profile.md` so the review-before-first-request flow is visible. `POST /api/auth/reset-demo` re-seeds **demo accounts only** (real users are never deleted) and 404s unless the instance is explicitly dev-configured.
+Maya starts with an **unapproved** profile summary so the review-before-first-request flow is visible. `POST /api/auth/reset-demo` re-seeds **demo accounts only** (real users are never deleted) and 404s unless the instance is explicitly dev-configured.
 
 ### Walkthrough
 
-1. Enter as **Maya**, ask `Find me a product designer interested in calm AI interfaces.` → approve `profile.md` when prompted.
+1. Enter as **Maya**, ask `Find me a product designer interested in calm AI interfaces.` → approve the summary your agent shows when prompted.
 2. Switch to **Julian** → **Incoming Requests** shows the ranked request with its compatibility explanation.
 3. Ask Julian's agent: `Rank my incoming requests prioritizing systems engineers building Karpathy LLM Wikis in SF.` → all requests stay visible, re-ordered.
 4. **Accept** or **Decline**, then switch back to Maya to see the status in **Outgoing Requests**.
@@ -162,12 +162,12 @@ Then add replicas behind a load balancer and move LLM dispatch to a background w
 
 - **Demo surfaces off in production** — reset/demo-login 404 unless `DEMO_MODE=true` **and** `DEBUG=true`; reset needs `X-Demo-Token` when configured. No auto-seeding in prod.
 - **No destructive DDL** — startup only creates missing tables; schema is Alembic-managed.
-- **Untrusted profiles** — foreign `profile.md` is delimited, sanitized and labelled as data in every prompt.
+- **Untrusted profiles** — every incoming profile summary is delimited, sanitized and labelled as data in each prompt.
 - **Score clamping** — compatibility/match scores blend with a deterministic overlap baseline and are capped, so a crafted profile cannot dictate its ranking.
 - **External packet boundary** — `/agent/external-packet` requires an approved profile and rebuilds packets from server-stored identity/profile.
 - **Abuse + cost controls (DB-backed)** — daily outreach cap, one pending request per sender→recipient pair, 14-day cooldown after a decline, daily LLM call budget. In-memory sliding-window limits on auth/chat/outreach/respond, with an optional Redis implementation (`REDIS_URL`) so limits hold across replicas.
 - **Blocking and reporting** — blocking removes a pair from discovery and inbox and withdraws pending requests; reports are reviewed through the token-gated `/api/admin/reports`.
-- **Sharing controls** — sections of `profile.md` can be marked private and are removed before sharing; the UI previews exactly what a recipient sees.
+- **Sharing controls** — sections can be marked private and are removed before sharing; the UI previews exactly the summary a recipient sees, and the doctor-only edit endpoint never returns raw Markdown unless `DEBUG=true`.
 - **Contact handoff** — an optional contact detail is revealed to both sides only after an introduction is accepted, and notification emails announce the decision.
 - **Pagination** — incoming/outgoing are paged in SQL (`offset`/`limit`) with a "load older" control, and unread dots show new requests or decisions.
 - **Bounded discovery** — candidates are prefiltered with a Postgres full-text index (GIN) and capped at 50 before the agent ranks them.

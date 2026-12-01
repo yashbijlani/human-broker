@@ -24,7 +24,7 @@ deploy time rather than a discovery at incident time.
 
 ## Untrusted content
 
-Other users' `profile.md` and reasons are attacker-controlled text. Defenses:
+Other users' shared summaries and reasons are attacker-controlled text. Defenses:
 
 1. Delimited in `<untrusted_*_data>` blocks with an explicit instruction contract.
 2. Sanitizer strips instruction-like lines, delimiter escapes, and code fences; bounds length.
@@ -34,7 +34,8 @@ Other users' `profile.md` and reasons are attacker-controlled text. Defenses:
 
 ## Sharing and privacy
 
-- `profile.md` is shared only after explicit approval, and only the sections not marked private.
+- A client-safe profile summary is shared only after explicit approval, and only the sections not
+  marked private. Raw Markdown, the fact ledger and the wiki log never leave the server.
 - Contact details are optional and revealed only after an introduction is accepted.
 - Agent-to-agent payloads carry no email addresses, tokens, or internal ids beyond display
   identity.

@@ -11,7 +11,7 @@
     "eval:semantic": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../evals/semantic.py",
     "embeddings:backfill": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/backfill_embeddings.py",
     "costs": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../scripts/cost_report.py --days 7",
-    "migrate": "cd apps/api && ../../.venv/bin/alembic upgrade head",
+    "migrate": "cd apps/api && ../../.venv/bin/alembic upgrade heads",
     "seed": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../db/seed/seed.py",
     "prod:build": "npm run build && docker compose -f deploy/docker-compose.prod.yml --env-file .env.prod build",
     "prod:up": "npm run build && docker compose -f deploy/docker-compose.prod.yml --env-file .env.prod up -d --build",
