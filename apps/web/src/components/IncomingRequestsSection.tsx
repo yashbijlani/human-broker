@@ -136,6 +136,9 @@ export function IncomingRequestsSection({
                       <Badge variant="score">
                         {req.compatibility_score}% Compatibility
                       </Badge>
+                      {req.compatibility_status === "provisional" && (
+                        <Badge variant="pending">assessing…</Badge>
+                      )}
                       {activeFilterInstruction && req.matches_active_filter && (
                         <Badge variant="accepted">
                           <Sparkles className="h-2.5 w-2.5" />
@@ -226,7 +229,9 @@ export function IncomingRequestsSection({
                       Why your agent recommends meeting {req.sender_name}
                     </span>
                     <span className="font-mono text-[11px] text-stone-400">
-                      evaluated by {req.recipient_agent_handle}
+                      {req.compatibility_status === "provisional"
+                        ? "assessing now…"
+                        : `evaluated by ${req.recipient_agent_handle}`}
                     </span>
                   </div>
                   <p className="text-[13px] text-stone-800 leading-relaxed">

@@ -19,6 +19,7 @@ from app.api import (
     profile,
     requests,
 )
+from app.agent.embeddings import embeddings_available
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError, app_error_handler, database_error_handler
@@ -38,11 +39,18 @@ async def lifespan(_: FastAPI):
         except Exception:
             # A cold database must not prevent the API from booting; /health reports it.
             pass
+    semantic_recall = embeddings_available(settings)
+    if not semantic_recall:
+        logger.warning(
+            "semantic_recall_disabled",
+            reason="no embedding model configured" if not settings.ai_embedding_model else "disabled",
+        )
     logger.info(
         "app_started",
         provider=settings.ai_provider,
         demo=settings.demo_endpoints_enabled,
         wiki_backend=settings.wiki_storage_backend,
+        semantic_recall=semantic_recall,
     )
     yield
 
@@ -114,6 +122,7 @@ async def health():
         "llm_provider": settings.ai_provider,
         "llm_model": settings.ai_reasoning_model,
         "notifications": settings.notifications_enabled,
+        "semantic_recall": "enabled" if embeddings_available(settings) else "disabled",
     }
     return JSONResponse(status_code=200 if db_status == "ok" else 503, content=payload)
 

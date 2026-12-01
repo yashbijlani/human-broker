@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -90,6 +90,21 @@ export function App() {
       setLoadingRequests(false);
     }
   }, []);
+
+  // Compatibility settles asynchronously; refresh a couple of times while any row is provisional.
+  const provisionalPolls = useRef(0);
+  useEffect(() => {
+    if (!incomingRequests.some((req) => req.compatibility_status === "provisional")) {
+      provisionalPolls.current = 0;
+      return;
+    }
+    if (provisionalPolls.current >= 3) return;
+    const timer = window.setTimeout(() => {
+      provisionalPolls.current += 1;
+      void loadWorkspaceData();
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [incomingRequests, loadWorkspaceData]);
 
   useEffect(() => {
     let mounted = true;

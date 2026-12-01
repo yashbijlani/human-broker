@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     embedding_backfill_on_search: int = 20
     embedding_batch_size: int = 32
 
+    # Search latency: criteria are built deterministically and the model is only asked to
+    # expand a query when the first recall pass is thin. Recipient compatibility is evaluated
+    # after the response so a search never waits on other users' agents.
+    search_criteria_llm: bool = True
+    search_criteria_escalate_below: int = 3
+
     # LLM Wiki mirror (Postgres remains the source of truth)
     wiki_storage_dir: str = str(ROOT_DIR / "data" / "wiki")
     wiki_storage_backend: str = "disk"  # disk | none

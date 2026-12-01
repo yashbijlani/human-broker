@@ -92,6 +92,8 @@ class IntroductionRequest(UUIDMixin, TimestampMixin, Base):
     compatibility_score: Mapped[int] = mapped_column(Integer, default=80, index=True)
     compatibility_explanation: Mapped[str] = mapped_column(Text)
     compatibility_breakdown: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # provisional: deterministic score shown immediately; evaluated: recipient's agent scored it.
+    compatibility_status: Mapped[str] = mapped_column(String(20), default="evaluated")
     agent_rank: Mapped[int] = mapped_column(Integer, default=1, index=True)
     agent_custom_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     matches_active_filter: Mapped[bool] = mapped_column(Boolean, default=True)

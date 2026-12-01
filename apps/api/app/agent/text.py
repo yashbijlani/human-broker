@@ -121,6 +121,27 @@ SYNONYM_CANONICAL: dict[str, str] = {
     "synths": "synthesizer",
     "synthesizer": "synthesizer",
     "synthesizers": "synthesizer",
+    "musician": "musician",
+    "musicians": "musician",
+    "band": "band",
+    "bands": "band",
+    "composer": "composer",
+    "composers": "composer",
+    "composing": "composer",
+    "songwriter": "songwriter",
+    "songwriters": "songwriter",
+    "songwriting": "songwriter",
+    "singer": "singer",
+    "singers": "singer",
+    "album": "album",
+    "albums": "album",
+    "concert": "concert",
+    "concerts": "concert",
+    "gig": "concert",
+    "gigs": "concert",
+    "discography": "discography",
+    "ensemble": "ensemble",
+    "ensembles": "ensemble",
 }
 
 LOCATION_ALIASES: dict[str, tuple[str, ...]] = {
@@ -177,6 +198,10 @@ DOMAIN_TAXONOMY: dict[str, dict[str, tuple[str, ...]]] = {
     "hardware_robotics": {
         "strong": ("robotics", "perception", "embedded", "firmware", "fpga"),
         "weak": ("hardware", "sensors", "robot"),
+    },
+    "music_arts": {
+        "strong": ("musician", "band", "composer", "songwriter", "singer", "album", "discography", "ensemble"),
+        "weak": ("music", "audio", "synthesizer", "concert", "sound", "arts", "performance", "creative"),
     },
 }
 
@@ -245,6 +270,22 @@ def extract_normalized_terms(text: str) -> set[str]:
     if "local first" in lower or "local-first" in lower:
         terms.update({"local-first", "sync"})
     return terms
+
+
+def build_search_criteria(query_text: str, *, max_results: int = 3):
+    """Deterministic criteria for the common case: no model round trip.
+
+    The query is already keyword-rich, and the scorer ranks on the raw sentence anyway. The
+    LLM's criteria extraction is kept as a lazy escalation for vague queries only.
+    """
+    from app.agent.protocol import SearchCriteria
+
+    text = (query_text or "").strip()
+    return SearchCriteria(
+        intent_summary=text[:200],
+        keywords=extract_keywords(text)[:8],
+        max_results=max_results,
+    )
 
 
 def extract_location(text: str) -> str:

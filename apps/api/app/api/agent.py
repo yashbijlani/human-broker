@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.engine import PersonalAgentEngine
+from app.agent.engine import PersonalAgentEngine, enrich_compatibility
 from app.agent.profile_view import build_profile_summary
 from app.agent.protocol import AgentIntroductionPacket
 from app.agent.safety import redact_profile
@@ -106,6 +106,8 @@ async def send_chat_message(
 
     if engine.notifications:
         background.add_task(send_incoming_notifications, engine.notifications)
+    if engine.pending_compatibility_ids:
+        background.add_task(enrich_compatibility, engine.pending_compatibility_ids)
     return result
 
 

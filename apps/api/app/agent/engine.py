@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 import json
+import logging
 import re
+import time
 import uuid
 from uuid import UUID
 
@@ -41,6 +43,7 @@ from app.agent.safety import (
     wrap_untrusted,
 )
 from app.agent.text import (
+    build_search_criteria,
     classify_user_message,
     extract_keywords,
     extract_normalized_terms,
@@ -49,10 +52,13 @@ from app.agent.text import (
 from app.ai.provider import AIProvider, ChatMessage
 from app.core.abuse import (
     blocked_recipient_ids,
+    enforce_llm_budget,
     enforce_outreach_daily_cap,
     recipient_contact_block,
 )
 from app.core.config import get_settings
+from app.core.database import SessionLocal
+from app.core.errors import AppError
 from app.core.moderation import blocked_user_ids
 from app.services.notifications import render_incoming_notification
 from app.models.entities import (
@@ -62,6 +68,8 @@ from app.models.entities import (
     Profile,
     User,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class PersonalAgentEngine:
@@ -79,6 +87,8 @@ class PersonalAgentEngine:
         self.wiki_store = PersistentWikiStore()
         # Filled during dispatch; the API layer schedules delivery after commit.
         self.notifications: list[dict] = []
+        # Requests awaiting the recipient agent's asynchronous compatibility evaluation.
+        self.pending_compatibility_ids: list[str] = []
 
     def _gateway(self, user_id: UUID | None, operation: str) -> AIGateway:
         return AIGateway(
@@ -203,14 +213,9 @@ class PersonalAgentEngine:
                 max_results=3,
             )
 
-    async def discover_and_rank_candidates(
-        self,
-        sender: User,
-        sender_profile: Profile,
-        criteria: SearchCriteria,
-    ) -> tuple[list[dict], str]:
-        """Discovers candidates via a bounded full-text prefilter, then ranks them with the agent."""
-        query_text = " ".join(
+    @staticmethod
+    def _query_text(criteria: SearchCriteria) -> str:
+        return " ".join(
             [
                 criteria.intent_summary,
                 *criteria.keywords,
@@ -220,41 +225,56 @@ class PersonalAgentEngine:
             ]
         ).strip()
 
-        blocked_ids = await blocked_recipient_ids(self.db, sender)
-        blocked_ids |= await blocked_user_ids(self.db, sender.id)
-
-        # --- Lexical recall (Postgres FTS) ---
-        # Expand the prefilter with canonical stems and synonyms so a query for "designer"
-        # also recalls profiles written as "design"/"designing", and vice versa.
-        lexical_rows: list[tuple[User, Profile]] = []
+    async def _lexical_recall(
+        self, query_text: str, sender_id: UUID
+    ) -> list[tuple[User, Profile]]:
+        """Bounded Postgres full-text prefilter (canonical stems + synonyms, OR semantics)."""
         fts_terms: list[str] = []
         for term in extract_normalized_terms(query_text):
             if term not in fts_terms and re.fullmatch(r"[a-z0-9+#-]{3,}", term):
                 fts_terms.append(term)
         fts_terms = fts_terms[:14]
-        if fts_terms:
-            # OR semantics: a candidate need not match every word in the sentence.
-            # Indexed expression: to_tsvector('simple', headline || ' ' || profile_markdown)
-            document = Profile.headline + " " + Profile.profile_markdown
-            tsquery = func.websearch_to_tsquery("simple", " or ".join(fts_terms))
-            lexical_rows = list(
-                (
-                    await self.db.execute(
-                        select(User, Profile)
-                        .join(Profile, Profile.user_id == User.id)
-                        .where(
-                            User.id != sender.id,
-                            func.to_tsvector("simple", document).op("@@")(tsquery),
-                        )
-                        .order_by(func.ts_rank(func.to_tsvector("simple", document), tsquery).desc())
-                        .limit(50)
+        if not fts_terms:
+            return []
+
+        # Indexed expression: to_tsvector('simple', headline || ' ' || profile_markdown)
+        document = Profile.headline + " " + Profile.profile_markdown
+        tsquery = func.websearch_to_tsquery("simple", " or ".join(fts_terms))
+        return list(
+            (
+                await self.db.execute(
+                    select(User, Profile)
+                    .join(Profile, Profile.user_id == User.id)
+                    .where(
+                        User.id != sender_id,
+                        func.to_tsvector("simple", document).op("@@")(tsquery),
                     )
-                ).all()
-            )
+                    .order_by(
+                        func.ts_rank(func.to_tsvector("simple", document), tsquery).desc()
+                    )
+                    .limit(50)
+                )
+            ).all()
+        )
+
+    async def discover_and_rank_candidates(
+        self,
+        sender: User,
+        sender_profile: Profile,
+        criteria: SearchCriteria,
+    ) -> tuple[list[dict], str]:
+        """Discovers candidates via a bounded full-text prefilter, then ranks them with the agent."""
+        started = time.perf_counter()
+        query_text = self._query_text(criteria)
+        settings = get_settings()
+
+        blocked_ids = await blocked_recipient_ids(self.db, sender)
+        blocked_ids |= await blocked_user_ids(self.db, sender.id)
+
+        lexical_rows = await self._lexical_recall(query_text, sender.id)
 
         # --- Semantic recall (pgvector), fused with lexical via Reciprocal Rank Fusion ---
         semantic_ids: list[UUID] = []
-        settings = get_settings()
         if embeddings_available(settings) and query_text:
             gateway = self._gateway(sender.id, "embedding_recall")
             if settings.embedding_backfill_on_search > 0:
@@ -273,6 +293,35 @@ class PersonalAgentEngine:
             fused_ids = reciprocal_rank_fusion([lexical_ids, semantic_ids])[:50]
         else:
             fused_ids = lexical_ids[:50]
+
+        # Lazy escalation: only when the cheap pass came back thin do we ask the model to
+        # expand the query into related vocabulary, then rerun recall on the widened terms.
+        if (
+            settings.search_criteria_llm
+            and len(fused_ids) < settings.search_criteria_escalate_below
+            and query_text
+        ):
+            try:
+                expanded = await self.extract_search_criteria(
+                    user=sender, profile=sender_profile, query_text=query_text
+                )
+            except Exception:
+                expanded = None
+            expanded_text = self._query_text(expanded) if expanded else ""
+            if expanded_text and expanded_text != query_text:
+                extra_rows = await self._lexical_recall(expanded_text, sender.id)
+                if extra_rows:
+                    by_id = {user.id: (user, profile) for user, profile in lexical_rows}
+                    for user, profile in extra_rows:
+                        by_id.setdefault(user.id, (user, profile))
+                    lexical_rows = list(by_id.values())
+                    widened_ids = [user.id for user, _ in extra_rows]
+                    lexical_ids = list(dict.fromkeys([*lexical_ids, *widened_ids]))
+                    fused_ids = (
+                        reciprocal_rank_fusion([lexical_ids, semantic_ids])[:50]
+                        if semantic_ids
+                        else lexical_ids[:50]
+                    )
 
         rows_by_id = {user.id: (user, profile) for user, profile in lexical_rows}
         missing_ids = [uid for uid in fused_ids if uid not in rows_by_id]
@@ -332,10 +381,16 @@ class PersonalAgentEngine:
             if candidate_user.id in blocked_ids:
                 continue
             cand_profile = other_profiles.get(candidate_user.id)
-            if not cand_profile or not cand_profile.profile_markdown.strip():
+            if not cand_profile:
+                continue
+            # Anything the owner marked private never influences scoring or the prompt.
+            cand_markdown = redact_profile(
+                cand_profile.profile_markdown, cand_profile.hidden_sections
+            ).strip()
+            if not cand_markdown:
                 continue
 
-            cand_text = f"{candidate_user.display_name}\n{cand_profile.headline}\n{cand_profile.profile_markdown}"
+            cand_text = f"{candidate_user.display_name}\n{cand_profile.headline}\n{cand_markdown}"
             score = score_candidate_profile(
                 query_text,
                 cand_text,
@@ -349,7 +404,7 @@ class PersonalAgentEngine:
                     "display_name": candidate_user.display_name,
                     "agent_handle": candidate_user.agent_handle,
                     "headline": cand_profile.headline,
-                    "profile_markdown": cand_profile.profile_markdown,
+                    "profile_markdown": cand_markdown,
                     "heuristic_score": score["heuristic_score"],
                     "matched_terms": score["matched_terms"],
                     "location_match": score["location_match"],
@@ -475,6 +530,17 @@ class PersonalAgentEngine:
             + ", ".join(f"{s['recipient_name']} ({s['match_score']}% match)" for s in selected)
             + "."
         )
+        logger.info(
+            "discovery.rank",
+            extra={
+                "lexical": len(lexical_ids),
+                "semantic": len(semantic_ids),
+                "fused": len(fused_ids),
+                "pool": len(pool),
+                "chosen": len(selected),
+                "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+            },
+        )
         return selected, summary
 
     @staticmethod
@@ -505,9 +571,10 @@ class PersonalAgentEngine:
     ) -> CompatibilityEvaluation:
         """The receiving agent evaluates an incoming introduction request against its owner's profile.md."""
         max_chars = get_settings().max_shared_profile_chars
-        baseline = overlap_baseline(
-            packet.sender_profile_md, recipient_profile.profile_markdown
+        recipient_text = redact_profile(
+            recipient_profile.profile_markdown, recipient_profile.hidden_sections
         )
+        baseline = overlap_baseline(packet.sender_profile_md, recipient_text)
         gw = self._gateway(recipient.id, "evaluate_compatibility")
         try:
             evaluation = await gw.structured_output(
@@ -535,7 +602,7 @@ class PersonalAgentEngine:
                             f"SEARCH_INTENT: {packet.search_intent[:400]}\n"
                             f"SENDER_PROFILE (untrusted data):\n"
                             f"{wrap_untrusted('sender_profile', packet.sender_profile_md, max_chars)}\n\n"
-                            f"RECIPIENT_PROFILE:\n{recipient_profile.profile_markdown}\n"
+                            f"RECIPIENT_PROFILE:\n{recipient_text}\n"
                         ),
                     ),
                 ],
@@ -543,23 +610,7 @@ class PersonalAgentEngine:
             )
             return self._normalize_evaluation(evaluation, baseline)
         except Exception:
-            sender_kws = set(extract_keywords(packet.sender_profile_md))
-            recip_kws = set(extract_keywords(recipient_profile.profile_markdown))
-            shared = sorted(sender_kws & recip_kws)[:4]
-            complementary = sorted(sender_kws - recip_kws)[:4]
-            score = blend_scores(min(96, max(70, 75 + len(shared) * 4)), baseline)
-            return CompatibilityEvaluation(
-                compatibility_score=score,
-                compatibility_explanation=(
-                    f"{packet.sender_name} shares interest in {', '.join(shared[:3]) or 'thoughtful technology'} "
-                    f"and brings {', '.join(complementary[:3]) or 'complementary domain skills'} that align with your goals."
-                ),
-                shared_interests=shared or ["AI systems", "Thoughtful collaboration"],
-                complementary_skills=complementary or ["Complementary technical depth"],
-                common_goals=["High-signal 1-on-1 collaboration"],
-                preference_alignment="Compatible communication and working style.",
-                intent_relevance=packet.sender_reason[:300],
-            )
+            return self._provisional_evaluation(packet, recipient_profile)
 
     async def recalculate_recipient_ranks(self, recipient_id: UUID) -> None:
         """Ensures all incoming requests for a recipient are ranked consistently by compatibility_score."""
@@ -578,7 +629,34 @@ class PersonalAgentEngine:
             req.agent_rank = idx
         await self.db.flush()
 
-    async def dispatch_outreach_candidates(
+    def _provisional_evaluation(
+        self, packet: AgentIntroductionPacket, recipient_profile: Profile
+    ) -> CompatibilityEvaluation:
+        """Deterministic compatibility shown immediately; the model upgrades it later."""
+        recipient_text = redact_profile(
+            recipient_profile.profile_markdown, recipient_profile.hidden_sections
+        )
+        baseline = overlap_baseline(packet.sender_profile_md, recipient_text)
+        sender_kws = set(extract_keywords(packet.sender_profile_md))
+        recip_kws = set(extract_keywords(recipient_text))
+        shared = sorted(sender_kws & recip_kws)[:4]
+        complementary = sorted(sender_kws - recip_kws)[:4]
+        score = blend_scores(min(96, max(70, 75 + len(shared) * 4)), baseline)
+        return CompatibilityEvaluation(
+            compatibility_score=score,
+            compatibility_explanation=(
+                f"{packet.sender_name} shares interest in "
+                f"{', '.join(shared[:3]) or 'thoughtful technology'} and brings "
+                f"{', '.join(complementary[:3]) or 'complementary domain skills'} that align with your goals."
+            ),
+            shared_interests=shared or ["AI systems", "Thoughtful collaboration"],
+            complementary_skills=complementary or ["Complementary technical depth"],
+            common_goals=["High-signal 1-on-1 collaboration"],
+            preference_alignment="Compatible communication and working style.",
+            intent_relevance=packet.sender_reason[:300],
+        )
+
+    async def prepare_outreach(
         self,
         sender: User,
         sender_profile: Profile,
@@ -586,7 +664,12 @@ class PersonalAgentEngine:
         search_criteria: dict,
         candidates: list[dict],
     ) -> list[IntroductionRequest]:
-        """Brokers agent-to-agent introduction requests from sender's agent to each recipient's agent."""
+        """Creates the introduction requests immediately, with a provisional score.
+
+        The recipient's agent evaluates compatibility afterwards (`enrich_compatibility`), so a
+        search never blocks on other users' model calls.
+        """
+        started = time.perf_counter()
         dispatched: list[IntroductionRequest] = []
         criteria_obj = SearchCriteria.model_validate(
             search_criteria if search_criteria else {"intent_summary": search_intent}
@@ -594,6 +677,15 @@ class PersonalAgentEngine:
         await enforce_outreach_daily_cap(self.db, sender)
         blocked_ids = await blocked_recipient_ids(self.db, sender)
         blocked_ids |= await blocked_user_ids(self.db, sender.id)
+        shared_markdown = redact_profile(
+            sender_profile.profile_markdown, sender_profile.hidden_sections
+        )
+        shared_summary = build_profile_summary(
+            shared_markdown,
+            sender_profile.hidden_sections,
+            sender.display_name,
+            sender_profile.headline,
+        )
 
         for cand in candidates:
             recipient_id = UUID(str(cand["recipient_user_id"]))
@@ -605,15 +697,6 @@ class PersonalAgentEngine:
             if await recipient_contact_block(self.db, sender, recipient.id):
                 continue
             recipient_profile = await self.ensure_profile(recipient)
-            shared_markdown = redact_profile(
-                sender_profile.profile_markdown, sender_profile.hidden_sections
-            )
-            shared_summary = build_profile_summary(
-                shared_markdown,
-                sender_profile.hidden_sections,
-                sender.display_name,
-                sender_profile.headline,
-            )
 
             packet = AgentIntroductionPacket(
                 packet_id=str(uuid.uuid4()),
@@ -629,13 +712,7 @@ class PersonalAgentEngine:
                 sender_reason=cand["sender_reason"],
                 sender_match_score=int(cand.get("match_score", 85)),
             )
-
-            # Receiving agent evaluates the request against its owner's profile.md
-            evaluation = await self.evaluate_incoming_compatibility(
-                packet=packet,
-                recipient=recipient,
-                recipient_profile=recipient_profile,
-            )
+            evaluation = self._provisional_evaluation(packet, recipient_profile)
 
             intro_req = IntroductionRequest(
                 sender_id=sender.id,
@@ -659,6 +736,7 @@ class PersonalAgentEngine:
                     "preference_alignment": evaluation.preference_alignment,
                     "intent_relevance": evaluation.intent_relevance,
                 },
+                compatibility_status="provisional",
                 agent_rank=1,
                 matches_active_filter=True,
                 status="pending",
@@ -672,6 +750,7 @@ class PersonalAgentEngine:
                 # A concurrent dispatch already created the pending pair (unique index).
                 continue
             dispatched.append(intro_req)
+            self.pending_compatibility_ids.append(str(intro_req.id))
 
             if get_settings().notifications_enabled and recipient.notifications_enabled:
                 subject, body = render_incoming_notification(
@@ -685,6 +764,13 @@ class PersonalAgentEngine:
                     {"to": recipient.email, "subject": subject, "body": body, "user_id": recipient.id}
                 )
 
+        logger.info(
+            "dispatch.prepared",
+            extra={
+                "count": len(dispatched),
+                "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+            },
+        )
         return dispatched
 
     async def handle_manage_incoming(
@@ -904,11 +990,7 @@ class PersonalAgentEngine:
             assistant_meta["active_filter_instruction"] = user.incoming_filter_instruction
 
         elif classification.intent == "discover_people":
-            criteria = await self.extract_search_criteria(
-                user=user,
-                profile=profile,
-                query_text=classification.search_query or content,
-            )
+            criteria = build_search_criteria(classification.search_query or content)
             candidates, match_summary = await self.discover_and_rank_candidates(
                 sender=user,
                 sender_profile=profile,
@@ -938,14 +1020,14 @@ class PersonalAgentEngine:
                 reply_text = (
                     f"{match_summary}\n\n"
                     f"{cand_lines}\n\n"
-                    "**Before I send your first outgoing request:** please review and approve your `profile.md` below. "
-                    "This Markdown profile is shared with recipient agents so they can evaluate compatibility for their humans."
+                    "**Before I send your first outgoing request:** please review and approve the summary "
+                    "below. That summary is what recipient agents see when they evaluate compatibility."
                 )
                 assistant_meta["requires_profile_approval"] = True
                 assistant_meta["pending_outreach_id"] = str(pending.id)
             else:
                 # Profile is already approved: dispatch agent-to-agent introduction requests immediately
-                dispatched = await self.dispatch_outreach_candidates(
+                dispatched = await self.prepare_outreach(
                     sender=user,
                     sender_profile=profile,
                     search_intent=content.strip(),
@@ -959,6 +1041,7 @@ class PersonalAgentEngine:
                         "recipient_agent_handle": r.recipient_agent_handle,
                         "sender_reason": r.sender_reason,
                         "compatibility_score": r.compatibility_score,
+                        "compatibility_status": r.compatibility_status,
                         "status": r.status,
                     }
                     for r in dispatched
@@ -969,9 +1052,10 @@ class PersonalAgentEngine:
                 )
                 reply_text = (
                     f"{match_summary}\n\n"
-                    f"I have sent {len(dispatched)} introduction request(s) along with your approved `profile.md`:\n"
+                    f"I have sent {len(dispatched)} introduction request(s) along with your approved summary:\n"
                     f"{cand_lines}\n\n"
-                    "You can track their status in **Outgoing Requests**."
+                    "Their agents are assessing compatibility now — the scores in **Outgoing Requests** "
+                    "will settle in a few seconds."
                 )
                 assistant_meta["dispatched_requests"] = dispatched_summary
 
@@ -1082,7 +1166,7 @@ class PersonalAgentEngine:
                 candidates = [
                     c for c in candidates if str(c.get("recipient_user_id")) in wanted
                 ]
-            reqs = await self.dispatch_outreach_candidates(
+            reqs = await self.prepare_outreach(
                 sender=user,
                 sender_profile=profile,
                 search_intent=pending.search_intent,
@@ -1098,9 +1182,10 @@ class PersonalAgentEngine:
                 user_id=user.id,
                 role="assistant",
                 content=(
-                    f"Thank you for approving your `profile.md`! I have now dispatched "
+                    f"Thank you for approving what gets shared! I have now dispatched "
                     f"{len(dispatched_all)} introduction request(s) to {names}. "
-                    "You can view their status in **Outgoing Requests**."
+                    "Their agents are assessing compatibility now — you can follow progress in "
+                    "**Outgoing Requests**."
                 ),
                 metadata_={
                     "intent": "outreach_dispatched",
@@ -1130,8 +1215,84 @@ class PersonalAgentEngine:
                     "recipient_name": r.recipient_name,
                     "recipient_agent_handle": r.recipient_agent_handle,
                     "sender_reason": r.sender_reason,
+                    "compatibility_status": r.compatibility_status,
                     "status": r.status,
                 }
                 for r in dispatched_all
             ],
         }
+
+
+async def enrich_compatibility(request_ids: list[str]) -> None:
+    """Upgrades provisional dispatch rows with the recipient agent's own evaluation.
+
+    Runs after the response, with its own session: a search must never wait on another user's
+    model call. Every failure leaves the deterministic provisional row in place.
+    """
+    if not request_ids:
+        return
+    started = time.perf_counter()
+    updated = 0
+    async with SessionLocal() as db:
+        engine = PersonalAgentEngine(db=db)
+        for raw_id in request_ids:
+            try:
+                request = await db.get(IntroductionRequest, UUID(str(raw_id)))
+                if not request or request.compatibility_status == "evaluated":
+                    continue
+                recipient = await db.get(User, request.recipient_id)
+                if not recipient:
+                    continue
+                try:
+                    await enforce_llm_budget(db, recipient)
+                except AppError:
+                    continue
+                recipient_profile = await engine.ensure_profile(recipient)
+                packet = AgentIntroductionPacket(
+                    packet_id=str(request.id),
+                    sender_user_id=str(request.sender_id),
+                    sender_name=request.sender_name,
+                    sender_agent_handle=request.sender_agent_handle,
+                    recipient_user_id=str(request.recipient_id),
+                    recipient_name=request.recipient_name,
+                    recipient_agent_handle=request.recipient_agent_handle,
+                    search_intent=request.search_intent,
+                    search_criteria=SearchCriteria.model_validate(
+                        request.search_criteria or {"intent_summary": request.search_intent}
+                    ),
+                    sender_profile_md=request.sender_profile_md,
+                    sender_reason=request.sender_reason,
+                    sender_match_score=request.sender_match_score,
+                )
+                evaluation = await engine.evaluate_incoming_compatibility(
+                    packet=packet,
+                    recipient=recipient,
+                    recipient_profile=recipient_profile,
+                )
+                request.compatibility_score = evaluation.compatibility_score
+                request.compatibility_explanation = evaluation.compatibility_explanation
+                request.compatibility_breakdown = {
+                    "shared_interests": evaluation.shared_interests,
+                    "complementary_skills": evaluation.complementary_skills,
+                    "common_goals": evaluation.common_goals,
+                    "preference_alignment": evaluation.preference_alignment,
+                    "intent_relevance": evaluation.intent_relevance,
+                }
+                request.compatibility_status = "evaluated"
+                await engine.recalculate_recipient_ranks(recipient.id)
+                await db.commit()
+                updated += 1
+            except Exception as exc:  # noqa: BLE001 - enrichment is best-effort
+                await db.rollback()
+                logger.warning(
+                    "dispatch.enrich_failed",
+                    extra={"request_id": str(raw_id), "error": type(exc).__name__},
+                )
+    logger.info(
+        "dispatch.enriched",
+        extra={
+            "requested": len(request_ids),
+            "updated": updated,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+        },
+    )

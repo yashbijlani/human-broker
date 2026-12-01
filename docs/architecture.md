@@ -66,7 +66,8 @@ the same contract.
    re-renders the wiki (dedupe, contradiction supersession) and appends to `log.md`.
 4. Branch:
    - memory question → return the rendered wiki;
-   - discovery → `SearchCriteria` → hybrid recall (Postgres full-text prefilter with canonical
+   - discovery → deterministic `SearchCriteria` (the model is only asked to expand a query
+     when the first pass is thin) → hybrid recall (Postgres full-text prefilter with canonical
      stems/synonyms, fused via Reciprocal Rank Fusion with pgvector semantic recall) →
      deterministic hybrid scoring (normalized lexical overlap + structured sections + domain
      taxonomy + reciprocal `looking_for` + location) → LLM shortlist with reasons → approval
@@ -86,7 +87,9 @@ Discovery fuses two recall channels with Reciprocal Rank Fusion:
 
 Embeddings are optional. With no `AI_EMBEDDING_MODEL` configured, or if pgvector/the table is
 unavailable, the semantic channel returns nothing and discovery runs lexically — there is no
-mock-vector fallback into a real index. Final ranking always runs through the deterministic
+mock-vector fallback into a real index. `GET /health` reports `semantic_recall:
+enabled|disabled` and startup logs a warning when the model is missing, so a lexical-only
+deployment is never a silent surprise. Final ranking always runs through the deterministic
 scorer, so an embedding can widen recall but never invent a match. `npm run eval:semantic`
 measures lexical vs semantic vs hybrid top-1 against the configured model on lexically
 disjoint queries.
@@ -97,6 +100,11 @@ disjoint queries.
 an approved **and redacted** `profile.md` snapshot, and the sender agent's reason. The receiving
 agent returns `CompatibilityEvaluation` (score, explanation, breakdown). The backend stores both
 sides on `introduction_requests`; there is no autonomous negotiation.
+
+The recipient's evaluation runs *after* the request is created: dispatch writes a deterministic
+provisional score (`compatibility_status=provisional`) so the sender's search returns in seconds,
+then a background task evaluates the request with the recipient's own models and upgrades it to
+`evaluated`. A failed or budget-limited evaluation leaves the provisional row in place.
 
 ## Request lifecycle
 
@@ -112,6 +120,8 @@ owner opens the relevant section.
 
 - **Incoming profile text** is untrusted: delimited, sanitized, labelled in prompts, and its
   influence on scores is clamped against a deterministic overlap baseline.
+- **Discovery uses only shareable text**: candidate sections are redacted before scoring and
+  before they enter a ranking prompt, and a recipient's own sections are redacted in evaluation.
 - **Score clamping** means a model can refine a rank but not invent one.
 - **Sharing** is per-section redacted before an agent ever sees it.
 - **External packets** are rebuilt from server-side identity/profile state.

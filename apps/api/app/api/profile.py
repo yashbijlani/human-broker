@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.engine import PersonalAgentEngine
+from app.agent.engine import PersonalAgentEngine, enrich_compatibility
 from app.agent.profile_view import build_profile_summary
 from app.agent.wiki import WIKI_SCHEMA_DOCUMENT, format_log_entry, hydrate_structured_from_markdown
 from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
@@ -123,4 +123,6 @@ async def approve_profile(
 
     if engine.notifications:
         background.add_task(send_incoming_notifications, engine.notifications)
+    if engine.pending_compatibility_ids:
+        background.add_task(enrich_compatibility, engine.pending_compatibility_ids)
     return result

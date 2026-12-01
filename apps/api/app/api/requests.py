@@ -46,6 +46,7 @@ def _serialize_request(
         "compatibility_score": r.compatibility_score,
         "compatibility_explanation": r.compatibility_explanation,
         "compatibility_breakdown": r.compatibility_breakdown or {},
+        "compatibility_status": r.compatibility_status,
         "agent_rank": r.agent_rank,
         "agent_custom_note": r.agent_custom_note,
         "matches_active_filter": r.matches_active_filter,

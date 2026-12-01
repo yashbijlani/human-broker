@@ -149,6 +149,7 @@ export interface IntroductionRequestItem {
   sender_match_score: number;
   compatibility_score: number;
   compatibility_explanation: string;
+  compatibility_status?: "provisional" | "evaluated";
   compatibility_breakdown: {
     shared_interests?: string[];
     complementary_skills?: string[];
