@@ -28,8 +28,11 @@ project is on the free plan (pauses after ~7 days without activity). Production 
 Google sign-in uses a dedicated OAuth client (web) whose authorised redirect URI is
 `https://xcytgbkvdtkkrtzhklry.supabase.co/auth/v1/callback`, with Supabase's Site URL set to
 https://human-broker.vercel.app and `https://human-broker.vercel.app/**` in its redirect list.
-The Google Auth Platform app is currently **Personal** mode (owner-only sign-in); switch the
-audience to External to let other Google accounts use it.
+The OAuth client lives in the Google Cloud project `youtubeaireader`, whose Google Auth
+Platform app is **External** with publishing status **Testing**. In Testing, only accounts on
+the *Test users* list (Audience → Test users) can sign in — add people there, up to 100.
+Removing that limit requires publishing the app, which needs a custom domain you own (Google
+will not accept `*.vercel.app` as an authorised domain) plus a privacy-policy URL.
 
 Schema history is recorded both in Supabase (`supabase/migrations/*.sql`) and Alembic
 (`alembic_version` = `0004_read_state_and_constraints`).
