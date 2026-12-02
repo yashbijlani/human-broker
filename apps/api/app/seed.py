@@ -12,6 +12,7 @@ from app.agent.wiki import (
 )
 from app.core.database import SessionLocal, create_schema
 from app.core.security import hash_password
+from app.synthetic import build_synthetic_personas, synthetic_intro_ack
 from app.models.entities import AgentMessage, IntroductionRequest, Profile, User
 
 DEMO_PASSWORD = "demo-password"
@@ -410,9 +411,84 @@ async def purge_demo_users(db: AsyncSession) -> None:
     await db.commit()
 
 
+async def seed_synthetic_profiles(db: AsyncSession, count: int = 100) -> None:
+    """Seed the synthetic background population for demo environments.
+
+    Same lifecycle as the four demo personas (`is_demo=True`, wiped by `reset-demo`) but
+    flagged `is_synthetic` so the login picker stays clean. Idempotent: an existing
+    synthetic population is left alone.
+    """
+    existing = await db.scalar(select(User).where(User.email == "synth-000@humanbroker.dev"))
+    if existing:
+        return
+
+    pw_hash = hash_password(DEMO_PASSWORD)
+    wiki_store = PersistentWikiStore()
+    personas = build_synthetic_personas(count)
+
+    for spec in personas:
+        user = User(
+            email=spec["email"],
+            password_hash=pw_hash,
+            display_name=spec["display_name"],
+            agent_name=spec["agent_name"],
+            agent_handle=spec["agent_handle"],
+            is_demo=True,
+            is_synthetic=True,
+        )
+        db.add(user)
+        await db.flush()
+
+        structured = spec["structured"].model_copy(deep=True)
+        md = build_initial_profile_markdown(
+            display_name=spec["display_name"],
+            headline=spec["headline"],
+            summary=spec["summary"],
+            structured=structured,
+        )
+        # Mirror the demo-seed order: markdown first (before the fact ledger is synced
+        # onto the structured data), then ledger + typed fields for the stored copy.
+        sync_fact_ledger(structured)
+        derive_typed_fields(structured, md, spec["headline"], spec["summary"])
+        log = format_log_entry("init", f"Initialized profile.md for {spec['display_name']}")
+        log += format_log_entry("ingest", "Synthesized background, skills, interests, goals, and preferences")
+        log += format_log_entry("approve", "Approved profile.md for sharing with other agents")
+
+        profile = Profile(
+            user_id=user.id,
+            display_name=spec["display_name"],
+            headline=spec["headline"],
+            profile_markdown=md,
+            wiki_log=log,
+            structured_data=structured.model_dump(),
+            profile_approved=True,
+            profile_approved_at=datetime.now(timezone.utc),
+            version=2,
+        )
+        db.add(profile)
+
+        user_message = spec["intro_user"]
+        assistant_message = synthetic_intro_ack(spec["display_name"])
+        for role, msg_text in (("user", user_message), ("assistant", assistant_message)):
+            db.add(
+                AgentMessage(
+                    user_id=user.id,
+                    role=role,
+                    content=msg_text,
+                    metadata_={"intent": "seed_history", "wiki_updated": role == "assistant"},
+                )
+            )
+            wiki_store.append_raw_message(user.id, role, msg_text)
+
+        wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+
+    await db.commit()
+
+
 async def run_seed(force_reset: bool = False) -> None:
     await create_schema()
     async with SessionLocal() as session:
         if force_reset:
             await purge_demo_users(session)
         await seed_demo_data(session)
+        await seed_synthetic_profiles(session)

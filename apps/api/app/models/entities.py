@@ -30,6 +30,9 @@ class User(UUIDMixin, TimestampMixin, Base):
     agent_name: Mapped[str] = mapped_column(String(120))
     agent_handle: Mapped[str] = mapped_column(String(120), unique=True, index=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Seeded background population (app/synthetic.py). Demo-adjacent but excluded from the
+    # demo login picker so the four real demo personas stay easy to find.
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False)
     incoming_filter_instruction: Mapped[str | None] = mapped_column(Text, nullable=True)
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # Optional contact detail shared only after both sides agree to connect.

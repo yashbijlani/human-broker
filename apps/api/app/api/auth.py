@@ -126,7 +126,9 @@ async def list_demo_users(db: AsyncSession = Depends(get_db)):
         return {"demo_users": []}
     users = (
         await db.scalars(
-            select(User).where(User.is_demo.is_(True)).order_by(User.created_at.asc())
+            select(User)
+            .where(User.is_demo.is_(True), User.is_synthetic.is_(False))
+            .order_by(User.created_at.asc())
         )
     ).all()
     profiles = {
