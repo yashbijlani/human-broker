@@ -99,6 +99,32 @@ class Settings(BaseSettings):
     outreach_rate_limit_window: int = 3600
     respond_rate_limit_max: int = 60
     respond_rate_limit_window: int = 60
+    # Polling endpoints (chat state, inbox, profile). Generous, but still bounded: the UI
+    # refetches every few seconds and an attacker must not be able to turn that into load.
+    read_rate_limit_max: int = 600
+    read_rate_limit_window: int = 60
+    # Ceiling across every client IP, so spoofing or rotating addresses cannot pin the box.
+    auth_global_rate_limit_max: int = 120
+    auth_global_rate_limit_window: int = 60
+    # Mass signup is the cheapest way to fill the database; cap it per address per day.
+    signup_daily_ip_cap: int = 100
+
+    # Capacity guards. A request that is larger than this is rejected before it is buffered.
+    max_request_bytes: int = 262_144
+    # Model calls are the expensive operation: bound them per process and per user so one
+    # account cannot occupy every slot.
+    llm_max_concurrency: int = 16
+    llm_max_concurrency_per_user: int = 2
+    llm_queue_timeout_s: float = 10.0
+    # Fail a pathological query instead of holding a connection and a worker forever. The idle
+    # timeout must stay above the provider timeout (60s): a model call runs inside a transaction,
+    # and killing that session mid-call would turn a slow answer into a failed request.
+    db_statement_timeout_ms: int = 20_000
+    db_idle_transaction_timeout_ms: int = 180_000
+    db_pool_timeout_s: int = 10
+    # Trust the right-most `X-Forwarded-For` hop (what an edge proxy appends). Turn this off
+    # when the API is reachable directly, otherwise a client can choose its own limiter key.
+    trust_proxy_headers: bool = True
 
     debug: bool = True
     cors_origins: str = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000"

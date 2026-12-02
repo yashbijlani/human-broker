@@ -126,6 +126,7 @@ async def list_outgoing_requests(
     limit: int = Query(default=50, ge=1, le=200),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
 ):
     filters = [IntroductionRequest.sender_id == current_user.id]
     total = int(
@@ -188,6 +189,7 @@ async def list_incoming_requests(
     limit: int = Query(default=50, ge=1, le=200),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
 ):
     """All incoming requests, sorted by the agent's ranking. Never silently discards anyone.
 
@@ -339,14 +341,13 @@ async def reset_incoming_filter(
     db: AsyncSession = Depends(get_db),
 ):
     current_user.incoming_filter_instruction = None
-    rows = (
-        await db.scalars(
-            select(IntroductionRequest).where(IntroductionRequest.recipient_id == current_user.id)
-        )
-    ).all()
-    for r in rows:
-        r.matches_active_filter = True
-        r.agent_custom_note = None
+    # One statement instead of loading every request, mutating it, and writing it back.
+    await db.execute(
+        update(IntroductionRequest)
+        .where(IntroductionRequest.recipient_id == current_user.id)
+        .values(matches_active_filter=True, agent_custom_note=None)
+        .execution_options(synchronize_session=False)
+    )
     engine = PersonalAgentEngine(db=db)
     await engine.recalculate_recipient_ranks(current_user.id)
     await db.commit()

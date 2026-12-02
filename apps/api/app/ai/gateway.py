@@ -1,4 +1,7 @@
+import asyncio
 import time
+import weakref
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -13,6 +16,64 @@ from app.ai.provider import AIProvider, AIProviderError, AIResponse, ChatMessage
 from app.core.config import Settings, get_settings
 from app.core.errors import AIConfigurationError, AppError
 from app.models.entities import AIInvocation
+
+
+# A model call is the most expensive thing this API does, and it can take tens of seconds.
+# Two bounded pools keep a burst (or one abusive account) from opening an unbounded number of
+# provider connections: a process-wide ceiling and a stricter per-user one. Keys are held per
+# event loop because a semaphore must not be shared between loops (tests create one per session).
+_global_slots: "weakref.WeakKeyDictionary[object, dict[int, asyncio.Semaphore]]" = (
+    weakref.WeakKeyDictionary()
+)
+_user_slots: "weakref.WeakKeyDictionary[object, dict[object, asyncio.Semaphore]]" = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _semaphore(store, loop, key, limit: int) -> asyncio.Semaphore:
+    entries = store.setdefault(loop, {})
+    semaphore = entries.get(key)
+    if semaphore is None:
+        semaphore = asyncio.Semaphore(max(1, limit))
+        entries[key] = semaphore
+    return semaphore
+
+
+async def _acquire(semaphore: asyncio.Semaphore, timeout: float) -> None:
+    try:
+        await asyncio.wait_for(semaphore.acquire(), timeout=timeout)
+    except TimeoutError:
+        raise AppError(
+            503,
+            "ai_busy",
+            "The agent is at capacity right now. Please retry in a moment.",
+        ) from None
+
+
+@asynccontextmanager
+async def model_slot(user_id: UUID | None):
+    """Waits for capacity or fails fast with 503 instead of queueing without a bound."""
+    settings = get_settings()
+    loop = asyncio.get_running_loop()
+    global_sem = _semaphore(_global_slots, loop, 0, settings.llm_max_concurrency)
+    user_sem = (
+        _semaphore(_user_slots, loop, user_id, settings.llm_max_concurrency_per_user)
+        if user_id is not None
+        else None
+    )
+    acquired: list[asyncio.Semaphore] = []
+    try:
+        # Only acquisition failures mean "busy"; an error raised by the call itself must
+        # surface as itself, not as a capacity problem.
+        await _acquire(global_sem, settings.llm_queue_timeout_s)
+        acquired.append(global_sem)
+        if user_sem is not None:
+            await _acquire(user_sem, settings.llm_queue_timeout_s)
+            acquired.append(user_sem)
+        yield
+    finally:
+        for semaphore in reversed(acquired):
+            semaphore.release()
 
 
 @dataclass(frozen=True)
@@ -101,7 +162,8 @@ class AIGateway:
         selected = model or self.settings.ai_fast_model
         started = time.perf_counter()
         try:
-            response = await self.provider.chat(messages, model=selected)
+            async with model_slot(self.context.user_id):
+                response = await self.provider.chat(messages, model=selected)
             await self._record(
                 provider_name=self.provider.name,
                 model=response.model,
@@ -133,7 +195,8 @@ class AIGateway:
         selected = model or self.settings.ai_reasoning_model
         started = time.perf_counter()
         try:
-            response = await self.provider.structured_output(messages, schema, model=selected)
+            async with model_slot(self.context.user_id):
+                response = await self.provider.structured_output(messages, schema, model=selected)
             await self._record(
                 provider_name=self.provider.name,
                 model=response.model,
@@ -176,7 +239,8 @@ class AIGateway:
         selected = model or self.settings.ai_embedding_model
         started = time.perf_counter()
         try:
-            vectors = await self.provider.embed(texts)
+            async with model_slot(self.context.user_id):
+                vectors = await self.provider.embed(texts)
             await self._record(
                 provider_name=self.provider.name,
                 model=selected or "default",

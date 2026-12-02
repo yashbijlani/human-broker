@@ -58,6 +58,7 @@ def _profile_payload(profile, *, debug: bool = False) -> dict:
 async def get_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
 ):
     """Client-safe view of what the agent knows. Raw Markdown is debug-only."""
     engine = PersonalAgentEngine(db=db)
@@ -71,6 +72,7 @@ async def update_profile(
     payload: UpdateProfileRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     """Keep the typed index in sync when the raw profile is edited server-side."""
     engine = PersonalAgentEngine(db=db)

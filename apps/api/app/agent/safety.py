@@ -28,6 +28,10 @@ _SUSPICIOUS_PATTERNS = re.compile(
 def sanitize_untrusted(text: str, max_chars: int = 6000) -> str:
     """Neutralize delimiter escapes and instruction-like lines, then bound the size."""
     normalized = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    # Bound the work before it happens: a profile that grew without limit must not turn every
+    # line-regex and wrapper call into a multi-megabyte scan.
+    if len(normalized) > max_chars * 2:
+        normalized = normalized[: max_chars * 2]
     # Prevent the payload from closing our wrapper tags or faking fences.
     normalized = re.sub(r"</?untrusted_[a-z0-9_]*_data>", "", normalized, flags=re.IGNORECASE)
     normalized = normalized.replace("```", "~~~")

@@ -8,17 +8,28 @@ _settings = get_settings()
 
 
 def connect_args_for_url(database_url: str) -> dict:
-    """Supabase's transaction pooler (6543) cannot persist prepared statements."""
-    return (
-        {"statement_cache_size": 0, "prepared_statement_cache_size": 0}
-        if ":6543" in database_url
-        else {}
-    )
+    """Connection options shared by the app and Alembic.
+
+    Supabase's transaction pooler (6543) cannot persist prepared statements. The server-side
+    timeouts are the other half of the availability story: a query that would otherwise pin a
+    connection (and a worker) indefinitely is cancelled by Postgres instead.
+    """
+    args: dict = {}
+    if ":6543" in database_url:
+        args.update({"statement_cache_size": 0, "prepared_statement_cache_size": 0})
+    args["server_settings"] = {
+        "application_name": "human-broker",
+        "statement_timeout": str(_settings.db_statement_timeout_ms),
+        "idle_in_transaction_session_timeout": str(_settings.db_idle_transaction_timeout_ms),
+    }
+    return args
 
 
 engine = create_async_engine(
     _settings.database_url,
     pool_pre_ping=True,
+    # Fail a request that cannot get a connection instead of queuing it behind an LLM call.
+    pool_timeout=_settings.db_pool_timeout_s,
     connect_args=connect_args_for_url(_settings.database_url),
 )
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)

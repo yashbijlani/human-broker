@@ -1,9 +1,16 @@
+import secrets
+
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, ip_rate_limit, provision_user_records
+from app.api.deps import (
+    get_current_user,
+    ip_rate_limit,
+    provision_user_records,
+    signup_ip_cap,
+)
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
@@ -15,7 +22,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 class SignupRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=6, max_length=128)
+    password: str = Field(min_length=10, max_length=128)
     display_name: str = Field(min_length=1, max_length=100)
 
 
@@ -25,7 +32,7 @@ class LoginRequest(BaseModel):
 
 
 class DemoLoginRequest(BaseModel):
-    email: str
+    email: str = Field(max_length=320)
 
 
 async def _serialize_user(db: AsyncSession, user: User) -> dict:
@@ -65,6 +72,7 @@ async def signup(
     payload: SignupRequest,
     db: AsyncSession = Depends(get_db),
     _: None = Depends(ip_rate_limit("auth")),
+    __: None = Depends(signup_ip_cap()),
 ):
     normalized_email = payload.email.lower().strip()
     existing = await db.scalar(select(User).where(User.email == normalized_email))
@@ -171,6 +179,7 @@ async def demo_login(
 @router.post("/reset-demo")
 async def reset_demo_state(
     x_demo_token: str | None = Header(default=None, alias="x-demo-token"),
+    _: None = Depends(ip_rate_limit("auth")),
 ):
     """Reseed demo accounts. Only reachable in an explicitly dev-configured instance.
 
@@ -180,7 +189,9 @@ async def reset_demo_state(
     settings = get_settings()
     if not settings.demo_endpoints_enabled:
         raise AppError(404, "not_found", "Not found.")
-    if settings.demo_reset_token and x_demo_token != settings.demo_reset_token:
+    if settings.demo_reset_token and not secrets.compare_digest(
+        x_demo_token or "", settings.demo_reset_token
+    ):
         raise AppError(403, "invalid_demo_token", "Missing or invalid X-Demo-Token header.")
 
     from app.seed import run_seed

@@ -135,11 +135,13 @@ def test_database_url_is_normalised_to_asyncpg():
 def test_pooler_connect_args_only_for_transaction_pooler():
     from app.core.database import connect_args_for_url
 
-    assert connect_args_for_url("postgresql+asyncpg://u:p@host:6543/db") == {
-        "statement_cache_size": 0,
-        "prepared_statement_cache_size": 0,
-    }
-    assert connect_args_for_url("postgresql+asyncpg://u:p@host:5432/db") == {}
+    pooled = connect_args_for_url("postgresql+asyncpg://u:p@host:6543/db")
+    assert pooled["statement_cache_size"] == 0
+    assert pooled["prepared_statement_cache_size"] == 0
+    assert "statement_timeout" in pooled["server_settings"]
+    direct = connect_args_for_url("postgresql+asyncpg://u:p@host:5432/db")
+    assert "statement_cache_size" not in direct
+    assert "statement_timeout" in direct["server_settings"]
 
 
 def test_production_configuration_fails_fast():

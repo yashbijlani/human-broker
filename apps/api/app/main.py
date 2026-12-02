@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
 import asyncio
+import json
 import time
 import uuid
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 import structlog
@@ -81,16 +83,94 @@ app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(DBAPIError, database_error_handler)
 app.add_exception_handler(ConnectionError, database_error_handler)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+class BodySizeLimitMiddleware:
+    """Reject oversized bodies before Starlette buffers them into memory.
+
+    There is no upload or streaming endpoint, so every request body is a small JSON document.
+    Without a ceiling a single client can make the process hold hundreds of megabytes.
+    """
+
+    def __init__(self, app, max_bytes: int):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        headers = {key.lower(): value for key, value in scope.get("headers", [])}
+        declared = headers.get(b"content-length")
+        if declared and declared.isdigit() and int(declared) > self.max_bytes:
+            return await _too_large(send, self.max_bytes)
+
+        received = 0
+        rejected = False
+        started = False
+
+        async def limited_receive():
+            # A framework that parses the body converts *any* exception raised here into its
+            # own 400, so the refusal is written to the wire first and the app is told the
+            # stream ended. Its attempt to answer is dropped below.
+            nonlocal received, rejected
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes and not rejected:
+                    rejected = True
+                    await _too_large(send, self.max_bytes)
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def tracked_send(message):
+            nonlocal started
+            if rejected:
+                return
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracked_send)
+        except Exception:
+            if not rejected:
+                raise
 
 
-@app.middleware("http")
+async def _too_large(send, max_bytes: int) -> None:
+    body = json.dumps(
+        {
+            "error": {
+                "code": "request_too_large",
+                "message": f"Request body exceeds {max_bytes} bytes.",
+            }
+        }
+    ).encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": 413,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+                (b"connection", b"close"),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
+
+
+def _security_headers(response, *, debug: bool) -> None:
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    if not debug:
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
+
+
 async def request_context(request: Request, call_next):
     request.state.request_id = request.headers.get("x-request-id", str(uuid.uuid4()))
     started = time.perf_counter()
@@ -98,6 +178,7 @@ async def request_context(request: Request, call_next):
     duration_ms = round((time.perf_counter() - started) * 1000, 1)
     response.headers["x-request-id"] = request.state.request_id
     response.headers["server-timing"] = f"app;dur={duration_ms}"
+    _security_headers(response, debug=settings.debug)
     if request.url.path != "/health":
         logger.info(
             "http_request",
@@ -110,14 +191,42 @@ async def request_context(request: Request, call_next):
     return response
 
 
+# Added inner-first: the last middleware added is the outermost. CORS must wrap the 413s
+# raised by the body limit, and the request context must wrap it to attach the request id.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
+app.add_middleware(BaseHTTPMiddleware, dispatch=request_context)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+_health_cache: tuple[float, str] = (0.0, "unavailable")
+_HEALTH_TTL_S = 2.0
+
+
 async def _database_status() -> str:
+    """Cheap, coalesced liveness probe.
+
+    `/health` is unauthenticated and called by the platform every few seconds; without a
+    short cache, polling it is a free way to consume the connection pool.
+    """
+    global _health_cache
+    cached_at, cached = _health_cache
+    if time.monotonic() - cached_at < _HEALTH_TTL_S:
+        return cached
     try:
         async with asyncio.timeout(2):
             async with SessionLocal() as session:
                 await session.execute(text("SELECT 1"))
-        return "ok"
+        status = "ok"
     except Exception:
-        return "unavailable"
+        status = "unavailable"
+    _health_cache = (time.monotonic(), status)
+    return status
 
 
 @app.get("/health")

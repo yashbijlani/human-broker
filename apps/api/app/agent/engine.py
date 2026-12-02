@@ -6,7 +6,7 @@ import time
 import uuid
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -82,6 +82,13 @@ OUT_OF_SCOPE_REPLY = (
     "Tell me something about yourself — what you work on, what you care about, who you'd like "
     "to meet — and I'll put it to work."
 )
+
+# Inbox re-ranking sends one profile snapshot per request to the model. Both the number of
+# requests and the size of each snapshot must be bounded: an account with hundreds of pending
+# introductions would otherwise build a prompt that costs more than the whole daily budget.
+RERANK_MAX_REQUESTS = 25
+RERANK_PROFILE_CHARS = 2000
+RERANK_MAX_LOADED = 500
 
 GREETING_REPLY = (
     "Hello. I keep a private profile of what matters about you, and I use it to find people "
@@ -669,20 +676,34 @@ class PersonalAgentEngine:
             return self._provisional_evaluation(packet, recipient_profile)
 
     async def recalculate_recipient_ranks(self, recipient_id: UUID) -> None:
-        """Ensures all incoming requests for a recipient are ranked consistently by compatibility_score."""
-        requests = (
-            await self.db.scalars(
-                select(IntroductionRequest)
-                .where(IntroductionRequest.recipient_id == recipient_id)
-                .order_by(
-                    IntroductionRequest.matches_active_filter.desc(),
-                    IntroductionRequest.compatibility_score.desc(),
-                    IntroductionRequest.created_at.desc(),
-                )
-            )
-        ).all()
-        for idx, req in enumerate(requests, start=1):
-            req.agent_rank = idx
+        """Renumbers the inbox in a single statement.
+
+        Loading every request and assigning `agent_rank` in Python rewrote the whole inbox on
+        every dispatch and every response: N updates per call, N² writes to keep N rows in
+        order. A window function does the same work server-side, once.
+        """
+        # Any score/custom-filter change must be visible to the ranking subquery.
+        await self.db.flush()
+        await self.db.execute(
+            text(
+                """
+                UPDATE introduction_requests AS r
+                SET agent_rank = ranked.rank
+                FROM (
+                    SELECT id,
+                           row_number() OVER (
+                               ORDER BY matches_active_filter DESC,
+                                        compatibility_score DESC,
+                                        created_at DESC
+                           ) AS rank
+                    FROM introduction_requests
+                    WHERE recipient_id = :recipient_id
+                ) AS ranked
+                WHERE r.id = ranked.id
+                """
+            ),
+            {"recipient_id": recipient_id},
+        )
         await self.db.flush()
 
     def _provisional_evaluation(
@@ -849,7 +870,11 @@ class PersonalAgentEngine:
             await self.db.scalars(
                 select(IntroductionRequest)
                 .where(IntroductionRequest.recipient_id == user.id)
-                .order_by(IntroductionRequest.agent_rank.asc(), IntroductionRequest.compatibility_score.desc())
+                .order_by(
+                    IntroductionRequest.agent_rank.asc(),
+                    IntroductionRequest.compatibility_score.desc(),
+                )
+                .limit(RERANK_MAX_LOADED)
             )
         ).all()
 
@@ -871,6 +896,8 @@ class PersonalAgentEngine:
                 [],
             )
 
+        # Only the first page goes to the model; everything after it keeps a deterministic
+        # rank below the page, so no request is ever hidden.
         serialized = [
             {
                 "id": str(r.id),
@@ -878,13 +905,13 @@ class PersonalAgentEngine:
                 "sender_agent_handle": r.sender_agent_handle,
                 "sender_reason": wrap_untrusted("sender_reason", r.sender_reason, 600),
                 "sender_profile_md": wrap_untrusted(
-                    "sender_profile", r.sender_profile_md, get_settings().max_shared_profile_chars
+                    "sender_profile", r.sender_profile_md, RERANK_PROFILE_CHARS
                 ),
                 "compatibility_score": r.compatibility_score,
                 "compatibility_explanation": r.compatibility_explanation[:800],
                 "status": r.status,
             }
-            for r in incoming
+            for r in incoming[:RERANK_MAX_REQUESTS]
         ]
 
         gw = self._gateway(user.id, "rerank_incoming")

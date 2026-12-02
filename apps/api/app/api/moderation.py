@@ -1,3 +1,4 @@
+import secrets
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query
@@ -31,6 +32,7 @@ class ReportRequest(BaseModel):
 async def get_blocks(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
 ):
     return {"blocks": await list_blocks(db, current_user)}
 
@@ -40,6 +42,7 @@ async def add_block(
     user_id: UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     await block_user(db, current_user, user_id)
     await db.commit()
@@ -51,6 +54,7 @@ async def remove_block(
     user_id: UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     await unblock_user(db, current_user, user_id)
     await db.commit()
@@ -79,7 +83,10 @@ async def admin_reports(
     db: AsyncSession = Depends(get_db),
 ):
     settings = get_settings()
-    if not settings.admin_token or x_admin_token != settings.admin_token:
+    # Constant-time comparison: the operator token must not be guessable byte by byte.
+    if not settings.admin_token or not secrets.compare_digest(
+        x_admin_token or "", settings.admin_token
+    ):
         raise AppError(404, "not_found", "Not found.")
     return {
         "reports": await list_reports(db, status=status, limit=limit),

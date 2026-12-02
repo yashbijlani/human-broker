@@ -51,7 +51,12 @@ async def run_async_migrations() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
         # Same pooler constraint the application engine handles.
-        connect_args=connect_args_for_url(url or ""),
+        connect_args={
+            key: value
+            for key, value in connect_args_for_url(url or "").items()
+            # Long-running DDL (index builds) must not be cancelled by the app timeout.
+            if key != "server_settings"
+        },
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import ip_rate_limit
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.models.entities import User
@@ -47,6 +48,7 @@ async def _unsubscribe(token: str, db: AsyncSession) -> HTMLResponse:
 async def unsubscribe_page(
     token: str = Query(...),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(ip_rate_limit("read")),
 ):
     return await _unsubscribe(token, db)
 
@@ -55,6 +57,7 @@ async def unsubscribe_page(
 async def unsubscribe_one_click(
     token: str = Query(...),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(ip_rate_limit("read")),
 ):
     """List-Unsubscribe-Post one-click target; the body is ignored."""
     return await _unsubscribe(token, db)

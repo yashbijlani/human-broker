@@ -13,6 +13,7 @@ from app.core.abuse import enforce_llm_budget
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
+from app.core.net import client_ip
 from app.core.rate_limit import build_limiter
 from app.core.security import LOCAL_ISSUER, verify_token
 from app.models.entities import AgentMessage, DeletedIdentity, Profile, User
@@ -36,20 +37,50 @@ def _bucket_limits(bucket: str) -> tuple[int, int]:
         "chat": (settings.chat_rate_limit_max, settings.chat_rate_limit_window),
         "outreach": (settings.outreach_rate_limit_max, settings.outreach_rate_limit_window),
         "respond": (settings.respond_rate_limit_max, settings.respond_rate_limit_window),
+        "read": (settings.read_rate_limit_max, settings.read_rate_limit_window),
     }
     return mapping[bucket]
 
 
 def ip_rate_limit(bucket: str):
-    """Throttle unauthenticated endpoints (login, signup, demo entry) per client IP."""
+    """Throttle unauthenticated endpoints (login, signup, demo entry) per client IP.
+
+    The auth bucket is also checked under a single global key. Per-address limits are only as
+    good as the address, and a client that can pick its own (or rotate a pool) would otherwise
+    turn password hashing into an unbounded CPU sink.
+    """
 
     async def dependency(request: Request) -> None:
+        settings = get_settings()
         max_requests, window = _bucket_limits(bucket)
-        client = request.client.host if request.client else "unknown"
+        if bucket == "auth":
+            await limiter.check(
+                "auth:global",
+                max_requests=settings.auth_global_rate_limit_max,
+                window_seconds=settings.auth_global_rate_limit_window,
+            )
+        client = client_ip(request)
         await limiter.check(
             f"{bucket}:ip:{client}",
             max_requests=max_requests,
             window_seconds=window,
+        )
+
+    return dependency
+
+
+def signup_ip_cap():
+    """Daily cap on account creation per address (defence against mass signup)."""
+
+    async def dependency(request: Request) -> None:
+        settings = get_settings()
+        cap = settings.signup_daily_ip_cap
+        if cap <= 0:
+            return
+        await limiter.check(
+            f"signup:day:{client_ip(request)}",
+            max_requests=cap,
+            window_seconds=86_400,
         )
 
     return dependency

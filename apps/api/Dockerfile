@@ -19,7 +19,13 @@ COPY apps/api/app ./app
 COPY apps/api/alembic.ini ./alembic.ini
 COPY apps/api/migrations ./migrations
 COPY apps/api/docker-entrypoint.sh ./docker-entrypoint.sh
-RUN chmod +x ./docker-entrypoint.sh
+RUN chmod +x ./docker-entrypoint.sh \
+ && useradd --create-home --uid 10001 --shell /usr/sbin/nologin app \
+ && mkdir -p /var/lib/hb/wiki \
+ && chown -R app:app /app /var/lib/hb
+
+# A compromised request should not be a root shell in the container.
+USER app
 
 EXPOSE 8000
 

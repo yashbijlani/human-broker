@@ -1,12 +1,12 @@
 import time
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.gateway import AIGateway, AIOperationContext
 from app.ai.provider import ChatMessage
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/ai/diagnostics", tags=["ai"])
 
 
 class ProviderTestRequest(BaseModel):
-    prompt: str = "Reply with exactly BROKER TEST OK"
+    prompt: str = Field(default="Reply with exactly BROKER TEST OK", max_length=2000)
 
 
 @router.get("")
@@ -51,6 +51,8 @@ async def test_provider(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("chat")),
+    __: None = Depends(within_llm_budget),
 ):
     settings = get_settings()
     if not settings.debug:

@@ -86,8 +86,40 @@ Other users' shared summaries and reasons are attacker-controlled text. Defenses
 
 DB-backed: daily outreach cap, one pending request per pair (partial unique index), decline
 cooldown, daily model-call budget. In-process (or Redis) sliding windows on
-auth/chat/outreach/respond. Blocks remove a pair from discovery and inbox. Reports are
-token-gated for operator review.
+auth/chat/outreach/respond/read, plus a per-address daily signup cap. Blocks remove a pair from
+discovery and inbox. Reports are token-gated for operator review (constant-time comparison).
+
+## Availability
+
+The cheapest attack on this product is not theft — it is making the agent unavailable. Model
+calls and password hashing are the two operations that cost real money and CPU, so both are
+bounded.
+
+- **Request size.** A body larger than `MAX_REQUEST_BYTES` (256 KiB) is refused with `413
+  request_too_large` by an ASGI middleware that answers before the framework buffers it, for
+  both declared `Content-Length` and chunked uploads. There is no upload endpoint: every
+  legitimate body is a small JSON document.
+- **Model concurrency.** Every provider call takes a process-wide slot (`LLM_MAX_CONCURRENCY`)
+  and a per-user slot (`LLM_MAX_CONCURRENCY_PER_USER`). A request that cannot acquire one within
+  `LLM_QUEUE_TIMEOUT_S` gets `503 ai_busy` instead of queueing without a bound. The same
+  per-address limiter that slows login also caps Argon2 work; the auth bucket additionally has
+  a single global ceiling, so rotating or spoofing addresses does not multiply capacity.
+- **Database.** Connections carry `statement_timeout` (20s) and
+  `idle_in_transaction_session_timeout` (180s, above the 60s provider timeout so a slow
+  model call is not killed mid-transaction); the pool acquires with a 10s timeout. A pathological
+  query or a stalled request fails instead of pinning a connection and a worker forever.
+- **Client address.** `X-Forwarded-For` is read from the right-most hop (the one the edge
+  appended) when `TRUST_PROXY_HEADERS=true`. Set it to false when the API is reachable
+  directly, otherwise a client can choose its own limiter key.
+- **Bounded prompts.** Inbox re-ranking sends at most 25 requests (2k characters of profile
+  each) to the model; every request past that page keeps a deterministic rank, so nothing is
+  hidden. Discovery scores a prefiltered pool and never re-tokenises the query per candidate.
+- **Ranking writes.** Re-numbering an inbox is one window-function `UPDATE`, not a read of
+  every row plus one write per row on every dispatch.
+- **Health checks.** `/health` is cached for two seconds and its probe is time-boxed, so polling
+  it cannot drain the pool.
+- **Container.** The image runs as an unprivileged user and `.dockerignore` keeps `.env`,
+  virtualenvs and `node_modules` out of the build context.
 
 ## Read state
 
@@ -116,4 +148,5 @@ preference toggle in Account is the only path.
 
 Email verification/password reset (to be delegated to Supabase Auth), moderation of profile
 content beyond reporting, per-field contact consent granularity, and CSRF/cookie hardening if
-bearer tokens are ever moved into cookies.
+bearer tokens are ever moved into cookies. Rate limits are per process: running more than one
+worker without `REDIS_URL` multiplies every ceiling by the worker count.

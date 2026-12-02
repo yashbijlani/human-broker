@@ -28,6 +28,7 @@ class ChatTurnRequest(BaseModel):
 async def get_chat_state(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
 ):
     engine = PersonalAgentEngine(db=db)
     profile = await engine.ensure_profile(current_user)

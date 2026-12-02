@@ -14,6 +14,12 @@ passwords = PasswordHash.recommended()
 # from its own (still cryptographically valid) token.
 LOCAL_ISSUER = "human-broker-local"
 
+# Only algorithms this service actually issues or Supabase is configured to sign with.
+# Anything else (notably `none`) is rejected before a key is even selected.
+ASYMMETRIC_ALGORITHMS = frozenset(
+    {"RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"}
+)
+
 
 def hash_password(value: str) -> str:
     return passwords.hash(value)
@@ -68,11 +74,14 @@ def verify_token(token: str) -> dict:
                     token,
                     secret,
                     algorithms=["HS256"],
-                    options={"verify_aud": False},
+                    options={"verify_aud": False, "require": ["exp", "sub"]},
                 )
             except Exception as exc:  # try the next candidate secret
                 last_error = exc
         raise ValueError("Invalid token") from last_error
+
+    if algorithm not in ASYMMETRIC_ALGORITHMS:
+        raise ValueError(f"Unsupported JWT algorithm: {algorithm}")
 
     settings = get_settings()
     if not settings.supabase_url:
@@ -86,7 +95,7 @@ def verify_token(token: str) -> dict:
         token,
         signing_key.key,
         algorithms=[algorithm],
-        options={"verify_aud": False},
+        options={"verify_aud": False, "require": ["exp", "sub"]},
         issuer=issuer,
     )
 
