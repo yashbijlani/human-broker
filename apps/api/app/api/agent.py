@@ -1,6 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
@@ -154,7 +155,16 @@ async def receive_external_agent_packet(
         raise AppError(400, "self_request", "Cannot send an introduction request to yourself.")
 
     from app.core.abuse import blocked_recipient_ids, recipient_contact_block
+    from app.core.moderation import blocked_user_ids
 
+    # Symmetric: either side blocking the other ends the conversation, and this endpoint is
+    # reachable by external agents that never pass through `prepare_outreach`.
+    if recipient.id in await blocked_user_ids(db, current_user.id):
+        raise AppError(
+            409,
+            "user_blocked",
+            "An introduction cannot be sent between these accounts.",
+        )
     if recipient.id in await blocked_recipient_ids(db, current_user):
         raise AppError(
             409,
@@ -219,9 +229,19 @@ async def receive_external_agent_packet(
         matches_active_filter=True,
         status="pending",
     )
-    db.add(intro_req)
-    await db.flush()
-    await engine.recalculate_recipient_ranks(recipient.id)
+    try:
+        # Add inside the savepoint: `begin_nested()` flushes pending objects *before* it
+        # emits SAVEPOINT, so an add outside would escape the duplicate-pair guard.
+        async with db.begin_nested():
+            db.add(intro_req)
+            await db.flush()
+            await engine.recalculate_recipient_ranks(recipient.id)
+    except IntegrityError:
+        raise AppError(
+            409,
+            "request_already_pending",
+            "An introduction request to this person is already pending.",
+        ) from None
 
     if get_settings().notifications_enabled and recipient.notifications_enabled:
         from app.services.notifications import render_incoming_notification

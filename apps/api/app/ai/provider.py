@@ -57,3 +57,7 @@ class AIProvider(ABC):
 
     @abstractmethod
     async def moderate(self, text: str) -> bool: ...
+
+    async def aclose(self) -> None:
+        """Release transport resources; providers without a client can ignore this."""
+        return None

@@ -24,15 +24,16 @@ class OpenCodeGoProvider(AIProvider):
         settings: Settings,
         transport: httpx.AsyncBaseTransport | None = None,
         session_id: str | None = None,
+        client: httpx.AsyncClient | None = None,
     ):
         self.settings = settings
         self.session_id = session_id or str(uuid4())
-        self.client = httpx.AsyncClient(
+        self._owns_client = client is None
+        self.client = client or httpx.AsyncClient(
             base_url=settings.ai_base_url.rstrip("/") + "/",
             headers={
                 "Authorization": f"Bearer {settings.ai_api_key}",
                 "Content-Type": "application/json",
-                "x-opencode-session": self.session_id,
                 "x-opencode-client": "human-broker",
             },
             timeout=httpx.Timeout(60.0, connect=15.0),
@@ -69,7 +70,11 @@ class OpenCodeGoProvider(AIProvider):
 
     async def _post(self, endpoint: str, payload: dict, protocol: OpenCodeProtocol) -> dict:
         try:
-            response = await self.client.post(endpoint, json=payload)
+            response = await self.client.post(
+                endpoint,
+                json=payload,
+                headers={"x-opencode-session": self.session_id},
+            )
         except httpx.HTTPError as exc:
             raise AIProviderError(self.name, protocol.value, None, type(exc).__name__) from exc
         if response.is_error:
@@ -135,6 +140,10 @@ class OpenCodeGoProvider(AIProvider):
             raise AIProviderError(self.name, "embeddings", None, "No embedding model is configured for OpenCode Go")
         payload = await self._post("embeddings", {"model": self.settings.ai_embedding_model, "input": texts}, OpenCodeProtocol.CHAT_COMPLETIONS)
         return [item["embedding"] for item in payload["data"]]
+
+    async def aclose(self) -> None:
+        if self._owns_client:
+            await self.client.aclose()
 
     async def moderate(self, text: str) -> bool:
         lowered = text.lower()

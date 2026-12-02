@@ -106,8 +106,12 @@ written, not on what may be said.
 
 Discovery fuses two recall channels with Reciprocal Rank Fusion:
 
-- **Lexical**: Postgres full-text search over `headline || profile_markdown`, with query terms
-  expanded by the canonical stem/synonym vocabulary.
+- **Lexical**: Postgres full-text search over a generated `search_vector` column
+  (`to_tsvector('simple', headline || ' ' || profile_markdown)`) with a GIN index, and query
+  terms expanded by the canonical stem/synonym vocabulary. It is a generated column rather
+  than an expression index because the ORM sends the regconfig and the separator as bound
+  parameters, which Postgres cannot match to an expression index — queries silently fell back
+  to a sequential scan.
 - **Semantic**: pgvector cosine search over `profile_embeddings`, one row per user, refreshed
   when a profile changes and backfilled on demand (`EMBEDDING_BACKFILL_ON_SEARCH`, or
   `npm run embeddings:backfill`).

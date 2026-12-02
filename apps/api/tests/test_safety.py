@@ -112,6 +112,8 @@ def test_demo_endpoints_require_explicit_dev_configuration():
             demo_mode=False,
             debug=False,
             jwt_secret="x" * 40,
+            llm_provider="openai_compatible",
+            llm_api_key="test-key",
         ).demo_endpoints_enabled
         is False
     )
@@ -145,8 +147,25 @@ def test_production_configuration_fails_fast():
         Settings(demo_mode=True, debug=False, jwt_secret="x" * 40)
     with pytest.raises(ValueError):
         Settings(demo_mode=False, debug=False, jwt_secret="short")
+    # A production box must not fabricate model output or boot without a provider key.
+    with pytest.raises(ValueError):
+        Settings(demo_mode=False, debug=False, jwt_secret="x" * 40, llm_provider="mock")
+    with pytest.raises(ValueError):
+        Settings(
+            demo_mode=False,
+            debug=False,
+            jwt_secret="x" * 40,
+            llm_provider="openai_compatible",
+            ai_api_key="",
+        )
     # Valid production settings boot and keep demo surfaces off.
-    prod = Settings(demo_mode=False, debug=False, jwt_secret="x" * 40)
+    prod = Settings(
+        demo_mode=False,
+        debug=False,
+        jwt_secret="x" * 40,
+        llm_provider="openai_compatible",
+        llm_api_key="test-key",
+    )
     assert prod.demo_endpoints_enabled is False
 
 

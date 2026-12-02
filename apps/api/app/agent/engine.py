@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from app.agent.protocol import (
     AgentIntentClassification,
@@ -47,6 +48,7 @@ from app.agent.text import (
     classify_user_message,
     extract_keywords,
     extract_normalized_terms,
+    prepare_scoring_context,
     score_candidate_profile,
 )
 from app.ai.provider import AIProvider, ChatMessage
@@ -152,15 +154,20 @@ class PersonalAgentEngine:
         )
 
     async def get_conversation_history(self, user_id: UUID, limit: int = 50) -> list[AgentMessage]:
+        """Returns the newest `limit` messages, oldest-first.
+
+        `created_at` is a transaction timestamp, so two rows written together share it; the id
+        tiebreaker keeps the user/assistant pair in a stable order.
+        """
         rows = (
             await self.db.scalars(
                 select(AgentMessage)
                 .where(AgentMessage.user_id == user_id)
-                .order_by(AgentMessage.created_at.asc())
+                .order_by(AgentMessage.created_at.desc(), AgentMessage.id.desc())
                 .limit(limit)
             )
         ).all()
-        return list(rows)
+        return list(reversed(rows))
 
     async def _classify_turn(self, user: User, user_text: str) -> AgentIntentClassification:
         det = classify_user_message(user_text)
@@ -259,7 +266,13 @@ class PersonalAgentEngine:
     async def _lexical_recall(
         self, query_text: str, sender_id: UUID
     ) -> list[tuple[User, Profile]]:
-        """Bounded Postgres full-text prefilter (canonical stems + synonyms, OR semantics)."""
+        """Bounded Postgres full-text prefilter (canonical stems + synonyms, OR semantics).
+
+        Queries the generated `profiles.search_vector` column. The old expression index could
+        never be matched: the ORM passes `'simple'` and the separator as bound parameters, so
+        Postgres never saw an expression identical to the indexed one and fell back to a
+        sequential scan that recomputed `to_tsvector` for every row.
+        """
         fts_terms: list[str] = []
         for term in extract_normalized_terms(query_text):
             if term not in fts_terms and re.fullmatch(r"[a-z0-9+#-]{3,}", term):
@@ -268,21 +281,28 @@ class PersonalAgentEngine:
         if not fts_terms:
             return []
 
-        # Indexed expression: to_tsvector('simple', headline || ' ' || profile_markdown)
-        document = Profile.headline + " " + Profile.profile_markdown
         tsquery = func.websearch_to_tsquery("simple", " or ".join(fts_terms))
         return list(
             (
                 await self.db.execute(
                     select(User, Profile)
                     .join(Profile, Profile.user_id == User.id)
+                    # `wiki_log` and other unused columns stay in the database: discovery only
+                    # needs the text it scores, and the log grows without bound.
+                    .options(
+                        load_only(
+                            Profile.user_id,
+                            Profile.headline,
+                            Profile.profile_markdown,
+                            Profile.structured_data,
+                            Profile.hidden_sections,
+                        )
+                    )
                     .where(
                         User.id != sender_id,
-                        func.to_tsvector("simple", document).op("@@")(tsquery),
+                        Profile.search_vector.op("@@")(tsquery),
                     )
-                    .order_by(
-                        func.ts_rank(func.to_tsvector("simple", document), tsquery).desc()
-                    )
+                    .order_by(func.ts_rank(Profile.search_vector, tsquery).desc())
                     .limit(50)
                 )
             ).all()
@@ -406,6 +426,12 @@ class PersonalAgentEngine:
         )
 
         sender_structured = sender_profile.structured_data or {}
+        # Query + sender halves are identical for every candidate: tokenise once.
+        scoring_ctx = prepare_scoring_context(
+            query_text,
+            sender_text=sender_profile.profile_markdown,
+            sender_structured=sender_structured,
+        )
 
         scored_candidates: list[dict] = []
         for candidate_user in other_users:
@@ -425,9 +451,8 @@ class PersonalAgentEngine:
             score = score_candidate_profile(
                 query_text,
                 cand_text,
-                sender_text=sender_profile.profile_markdown,
                 candidate_structured=cand_profile.structured_data or {},
-                sender_structured=sender_structured,
+                prepared=scoring_ctx,
             )
             scored_candidates.append(
                 {
@@ -772,9 +797,12 @@ class PersonalAgentEngine:
                 matches_active_filter=True,
                 status="pending",
             )
-            self.db.add(intro_req)
             try:
+                # The insert must happen *inside* the savepoint: `begin_nested()` flushes any
+                # pending objects before it emits SAVEPOINT, which would put the INSERT outside
+                # the guard and turn a duplicate pair into a dead session.
                 async with self.db.begin_nested():
+                    self.db.add(intro_req)
                     await self.db.flush()
                     await self.recalculate_recipient_ranks(recipient.id)
             except IntegrityError:

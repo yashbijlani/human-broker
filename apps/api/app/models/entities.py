@@ -2,8 +2,19 @@ import uuid
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import (
+    Boolean,
+    Computed,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.config import get_settings
 from app.models.base import Base, TimestampMixin, UUIDMixin
@@ -42,6 +53,20 @@ class Profile(UUIDMixin, TimestampMixin, Base):
     # Markdown section headings the user has chosen not to share with other agents.
     hidden_sections: Mapped[list] = mapped_column(JSONB, default=list)
     version: Mapped[int] = mapped_column(Integer, default=1)
+    # Generated in Postgres so lexical recall is an index scan instead of a per-row
+    # `to_tsvector()` over every profile. See migration 0007.
+    search_vector: Mapped[str | None] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "to_tsvector('simple', coalesce(headline, '') || ' ' || coalesce(profile_markdown, ''))",
+            persisted=True,
+        ),
+        nullable=True,
+    )
+
+    __table_args__ = (
+        Index("ix_profiles_search_vector", "search_vector", postgresql_using="gin"),
+    )
 
 
 class AgentMessage(UUIDMixin, Base):

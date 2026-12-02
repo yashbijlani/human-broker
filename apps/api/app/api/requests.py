@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
@@ -261,9 +261,27 @@ async def respond_to_incoming_request(
     if sender and sender.id in await blocked_user_ids(db, current_user.id):
         raise AppError(409, "user_blocked", "Unblock this person before responding.")
 
-    req.status = payload.decision
-    req.responded_at = datetime.now(timezone.utc)
+    # Compare-and-set on `pending`: a double click or a retry must not re-decide the request,
+    # rewrite `responded_at`, or queue a second pair of emails.
+    transition = await db.execute(
+        update(IntroductionRequest)
+        .where(
+            IntroductionRequest.id == request_id,
+            IntroductionRequest.recipient_id == current_user.id,
+            IntroductionRequest.status == "pending",
+        )
+        .values(status=payload.decision, responded_at=datetime.now(timezone.utc))
+        .execution_options(synchronize_session=False)
+    )
+    if transition.rowcount == 0:
+        await db.rollback()
+        raise AppError(
+            409,
+            "request_already_resolved",
+            "This introduction request has already been answered.",
+        )
     await db.commit()
+    await db.refresh(req)
 
     accepted = payload.decision == "accepted"
     notifications: list[dict] = []

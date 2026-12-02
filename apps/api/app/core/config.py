@@ -140,6 +140,12 @@ class Settings(BaseSettings):
             problems.append("JWT_SECRET must be at least 32 random characters")
         if self.demo_mode:
             problems.append("DEMO_MODE must be false when DEBUG=false")
+        # A production box that silently runs the mock provider fabricates every score it
+        # shows a human. `npm run prod:up` reads `.env.prod`, where this is easy to leave on.
+        if self.ai_provider == "mock":
+            problems.append("LLM_PROVIDER must not be 'mock' when DEBUG=false")
+        if not self.ai_api_key:
+            problems.append("LLM_API_KEY must be set when DEBUG=false")
         if problems:
             raise ValueError("Invalid production configuration: " + "; ".join(problems))
         return self

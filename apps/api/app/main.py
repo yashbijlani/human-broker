@@ -20,6 +20,7 @@ from app.api import (
     requests,
 )
 from app.agent.embeddings import embeddings_available
+from app.ai.http import close_shared_clients
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError, app_error_handler, database_error_handler
@@ -45,6 +46,10 @@ async def lifespan(_: FastAPI):
             "semantic_recall_disabled",
             reason="no embedding model configured" if not settings.ai_embedding_model else "disabled",
         )
+    if not settings.debug and settings.llm_fallback_to_mock:
+        # Not fatal (the provider may be healthy for years), but a blip would otherwise return
+        # mock-generated compatibility scores stamped as if a real model produced them.
+        logger.warning("llm_fallback_to_mock_enabled", hint="set LLM_FALLBACK_TO_MOCK=false")
     logger.info(
         "app_started",
         provider=settings.ai_provider,
@@ -52,7 +57,10 @@ async def lifespan(_: FastAPI):
         wiki_backend=settings.wiki_storage_backend,
         semantic_recall=semantic_recall,
     )
-    yield
+    try:
+        yield
+    finally:
+        await close_shared_clients()
 
 
 settings = get_settings()

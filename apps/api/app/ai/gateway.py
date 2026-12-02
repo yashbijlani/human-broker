@@ -5,6 +5,7 @@ from uuid import UUID
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.http import shared_client
 from app.ai.mock_provider import MockLLMProvider
 from app.ai.openai_compatible import OpenAICompatibleProvider
 from app.ai.opencode_go import OpenCodeGoProvider
@@ -55,11 +56,17 @@ class AIGateway:
                 if not provider_type:
                     raise AppError(503, "ai_provider_unsupported", "Configured AI provider is unsupported.")
                 if provider_type is OpenCodeGoProvider:
-                    self.provider = provider_type(self.settings, session_id=self.context.request_id)
+                    self.provider = provider_type(
+                        self.settings,
+                        session_id=self.context.request_id,
+                        client=shared_client(self.settings),
+                    )
                 elif provider_type is MockLLMProvider:
                     self.provider = MockLLMProvider()
                 else:
-                    self.provider = provider_type(self.settings)
+                    self.provider = provider_type(
+                        self.settings, client=shared_client(self.settings)
+                    )
 
     async def _record(
         self,

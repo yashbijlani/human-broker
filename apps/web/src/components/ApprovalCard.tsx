@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Eye, ShieldAlert } from "lucide-react";
 import { type PendingOutreach, type SharedProfileSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,21 @@ export function ApprovalCard({
   onReviewSummary,
 }: ApprovalCardProps) {
   const [selected, setSelected] = useState<string[]>([]);
+  // The parent re-fetches (and rebuilds `candidates` as a new array) on every poll. Seeding
+  // selection from the array identity would silently re-tick anyone the user just unchecked.
+  const seededFor = useRef<string | null>(null);
 
   useEffect(() => {
+    if (seededFor.current === pendingId) {
+      // Same outreach: keep the user's choices, only drop candidates that are gone.
+      setSelected((prev) => {
+        const offered = new Set(candidates.map((c) => c.recipient_user_id));
+        const kept = prev.filter((id) => offered.has(id));
+        return kept.length === prev.length ? prev : kept;
+      });
+      return;
+    }
+    seededFor.current = pendingId;
     setSelected(candidates.map((c) => c.recipient_user_id));
   }, [candidates, pendingId]);
 

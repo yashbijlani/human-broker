@@ -1,5 +1,6 @@
 """Deterministic text, normalization, and typed candidate-scoring helpers."""
 
+from dataclasses import dataclass
 import math
 import re
 
@@ -311,26 +312,28 @@ def extract_domains(text: str) -> list[str]:
     return matched
 
 
-def score_candidate_profile(
+@dataclass(frozen=True)
+class ScoringContext:
+    """The half of the scorer that depends only on the query and the sender.
+
+    Discovery ranks up to 50 candidates against the same query and sender profile. Re-deriving
+    those token sets per candidate was the bulk of the loop's CPU, so they are computed once.
+    """
+
+    query_raw: frozenset[str]
+    query_norm: frozenset[str]
+    query_domains: frozenset[str]
+    query_loc: str | None
+    sender_norm: frozenset[str]
+
+
+def prepare_scoring_context(
     query: str,
-    candidate_text: str,
     *,
     sender_text: str = "",
-    candidate_structured: dict | None = None,
     sender_structured: dict | None = None,
-) -> dict:
-    """Deterministic hybrid scorer combining normalized lexical overlap, structured sections,
-    domain taxonomy alignment, reciprocal `looking_for` fit, and location matching.
-    """
-    query_raw = set(extract_keywords(query))
-    cand_raw = set(extract_keywords(candidate_text))
-    exact_overlap = sorted(query_raw & cand_raw)
-
-    query_norm = extract_normalized_terms(query)
-    cand_norm = extract_normalized_terms(candidate_text)
-    norm_overlap = sorted(query_norm & cand_norm)
-
-    sender_norm = extract_normalized_terms(sender_text) if sender_text else set()
+) -> ScoringContext:
+    sender_norm: set[str] = extract_normalized_terms(sender_text) if sender_text else set()
     if sender_structured:
         sender_norm |= extract_normalized_terms(
             " ".join(
@@ -341,6 +344,45 @@ def score_candidate_profile(
                 ]
             )
         )
+    return ScoringContext(
+        query_raw=frozenset(extract_keywords(query)),
+        query_norm=frozenset(extract_normalized_terms(query)),
+        query_domains=frozenset(extract_domains(query)),
+        query_loc=extract_location(query),
+        sender_norm=frozenset(sender_norm),
+    )
+
+
+def score_candidate_profile(
+    query: str,
+    candidate_text: str,
+    *,
+    sender_text: str = "",
+    candidate_structured: dict | None = None,
+    sender_structured: dict | None = None,
+    prepared: ScoringContext | None = None,
+) -> dict:
+    """Deterministic hybrid scorer combining normalized lexical overlap, structured sections,
+    domain taxonomy alignment, reciprocal `looking_for` fit, and location matching.
+
+    Pass `prepared` when scoring many candidates against one query (see
+    `prepare_scoring_context`); otherwise the query/sender halves are derived here.
+    """
+    ctx = prepared or prepare_scoring_context(
+        query, sender_text=sender_text, sender_structured=sender_structured
+    )
+    query_raw = ctx.query_raw
+    query_norm = ctx.query_norm
+    query_domains = ctx.query_domains
+    query_loc = ctx.query_loc
+    sender_norm = ctx.sender_norm
+
+    cand_raw = set(extract_keywords(candidate_text))
+    exact_overlap = sorted(query_raw & cand_raw)
+
+    cand_norm = extract_normalized_terms(candidate_text)
+    norm_overlap = sorted(query_norm & cand_norm)
+
     profile_overlap = sorted((sender_norm & cand_norm) - {"human", "broker", "profile"})
 
     # 1. Base lexical + normalized stem score
@@ -368,7 +410,6 @@ def score_candidate_profile(
             section_pts += min(10, recip_hits * 3)
 
     # 3. Domain taxonomy alignment
-    query_domains = set(extract_domains(query))
     cand_domains = set(
         (candidate_structured or {}).get("domains") or extract_domains(candidate_text)
     )
@@ -376,7 +417,6 @@ def score_candidate_profile(
     domain_pts = len(shared_domains) * 4
 
     # 4. Location alignment when query specifies a location
-    query_loc = extract_location(query)
     cand_loc = (candidate_structured or {}).get("location") or extract_location(candidate_text)
     location_pts = 0
     if query_loc:

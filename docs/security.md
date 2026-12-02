@@ -11,16 +11,21 @@
 
 ## Startup posture
 
-When `DEBUG=false` the settings validator refuses to boot if `DEMO_MODE` is still true or
-`JWT_SECRET` is shorter than 32 characters. Two silent production hazards become a crash at
-deploy time rather than a discovery at incident time.
+When `DEBUG=false` the settings validator refuses to boot if `DEMO_MODE` is still true,
+`JWT_SECRET` is shorter than 32 characters, `LLM_PROVIDER` is `mock`, or no `LLM_API_KEY` is
+set. Silent production hazards — demo surfaces, weak signing, fabricated compatibility scores
+from the mock model — become a crash at deploy time rather than a discovery at incident time.
 
 ## Authorization
 
 - Incoming requests are readable and actionable only by their recipient.
 - Outgoing requests are readable only by their sender.
-- Blocks are one-directional to create, symmetric in effect.
+- Blocks are one-directional to create, symmetric in effect, and enforced on every path that
+  can create a request — including the agent-to-agent packet endpoint, which never passes
+  through dispatch.
 - `DELETE /api/account` and `GET /api/account/export` operate only on the caller.
+- Responding to a request is a compare-and-set on `status = 'pending'`, so a double click or a
+  retry cannot re-decide it or send a second pair of emails.
 
 ## Scope
 

@@ -8,9 +8,15 @@ from app.core.config import Settings
 class OpenAICompatibleProvider(AIProvider):
     name = "openai_compatible"
 
-    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(
+        self,
+        settings: Settings,
+        transport: httpx.AsyncBaseTransport | None = None,
+        client: httpx.AsyncClient | None = None,
+    ):
         self.settings = settings
-        self.client = httpx.AsyncClient(
+        self._owns_client = client is None
+        self.client = client or httpx.AsyncClient(
             base_url=settings.ai_base_url.rstrip("/") + "/",
             headers={"Authorization": f"Bearer {settings.ai_api_key}"},
             timeout=httpx.Timeout(60.0, connect=15.0),
@@ -72,6 +78,10 @@ class OpenAICompatibleProvider(AIProvider):
         )
         response.raise_for_status()
         return [item["embedding"] for item in response.json()["data"]]
+
+    async def aclose(self) -> None:
+        if self._owns_client:
+            await self.client.aclose()
 
     async def moderate(self, text: str) -> bool:
         lowered = text.lower()
