@@ -160,16 +160,19 @@ async def _supabase_email_confirmed(subject: str, payload: dict) -> bool:
 
 
 async def _deleted_identity(
-    db: AsyncSession, subject: str, email: str
+    db: AsyncSession, *, subject: str | None = None, email: str | None = None
 ) -> DeletedIdentity | None:
-    tombstone = await db.get(DeletedIdentity, subject)
-    if tombstone:
-        return tombstone
-    if not email:
-        return None
-    return await db.scalar(
-        select(DeletedIdentity).where(DeletedIdentity.email_hash == email_fingerprint(email))
-    )
+    if subject:
+        tombstone = await db.get(DeletedIdentity, subject)
+        if tombstone:
+            return tombstone
+    if email:
+        return await db.scalar(
+            select(DeletedIdentity).where(
+                DeletedIdentity.email_hash == email_fingerprint(email)
+            )
+        )
+    return None
 
 
 async def _resolve_external_identity(
@@ -185,7 +188,7 @@ async def _resolve_external_identity(
     subject_str = str(subject)
     email = str(payload.get("email") or "").lower().strip()
 
-    if await _deleted_identity(db, subject_str, email):
+    if await _deleted_identity(db, subject=subject_str):
         raise AppError(
             401,
             "account_deleted",
@@ -211,6 +214,16 @@ async def _resolve_external_identity(
             owner.auth_subject = subject_str
             await db.commit()
             return owner
+
+    # No live account owns this address, but one used to: do not let a session for the
+    # deleted identity provision a fresh one. Checked after the owner lookup so a person
+    # who deleted an account and registered again with a password is not locked out.
+    if email and await _deleted_identity(db, email=email):
+        raise AppError(
+            401,
+            "account_deleted",
+            "This account was deleted. It cannot be restored by signing in again.",
+        )
 
     if not email:
         raise AppError(

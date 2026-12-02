@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal, engine as db_engine
 from app.core.security import LOCAL_ISSUER, _normalize_secret
 from app.main import app
+from app.api.deps import email_fingerprint as _email_fingerprint
 from app.models.entities import AgentMessage, DeletedIdentity, IntroductionRequest, User
 
 
@@ -277,3 +278,52 @@ def test_local_tokens_are_still_accepted():
         options={"verify_aud": False},
     )
     assert decoded["iss"] == LOCAL_ISSUER
+
+
+@pytest.mark.asyncio
+async def test_tombstone_does_not_lock_out_a_re_registered_account():
+    """Delete, then sign up again: the new password account is the one that answers."""
+    email = f"again-{uuid.uuid4().hex[:8]}@example.com"
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test", timeout=60.0) as client:
+        first = await client.post(
+            "/api/auth/signup",
+            json={"email": email, "password": "correct-horse", "display_name": "First Person"},
+        )
+        assert first.status_code == 200, first.text
+        deleted = await client.delete(
+            "/api/account",
+            params={"confirm": "DELETE"},
+            headers={"Authorization": f"Bearer {first.json()['token']}"},
+        )
+        assert deleted.status_code == 200
+
+        second = await client.post(
+            "/api/auth/signup",
+            json={"email": email, "password": "battery-staple", "display_name": "Second Person"},
+        )
+        assert second.status_code == 200, second.text
+        new_id = uuid.UUID(second.json()["user"]["id"])
+
+        # The tombstone belongs to the deleted identity, not to the address forever.
+        response = await client.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {_supabase_token(uuid.uuid4(), email, email_verified=True)}"},
+        )
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "email_already_registered"
+
+    async with SessionLocal() as db:
+        stored = await db.get(User, new_id)
+        assert stored is not None and stored.password_hash
+        tombstones = (
+            await db.scalars(
+                select(DeletedIdentity).where(
+                    DeletedIdentity.email_hash == _email_fingerprint(email)
+                )
+            )
+        ).all()
+        for tombstone in tombstones:
+            await db.delete(tombstone)
+        await db.delete(stored)
+        await db.commit()
