@@ -105,6 +105,47 @@ def _is_placeholder_bullet(text: str) -> bool:
     return any(cleaned.lower().startswith(p) for p in _PLACEHOLDER_PREFIXES)
 
 
+def _profile_bullets(markdown: str) -> set[str]:
+    """Normalized bullet lines, excluding placeholder prompts."""
+    bullets: set[str] = set()
+    for line in (markdown or "").splitlines():
+        stripped = line.strip()
+        if not stripped.startswith(("-", "*", "•")):
+            continue
+        item = stripped.lstrip("-*• ").strip()
+        if not item or _is_placeholder_bullet(item):
+            continue
+        bullets.add(" ".join(item.lower().split()))
+    return bullets
+
+
+def _profile_prose(markdown: str) -> str:
+    """Everything that is not a bullet: display name, headline, and summary prose."""
+    lines = [
+        line.strip()
+        for line in (markdown or "").splitlines()
+        if line.strip() and not line.strip().startswith(("-", "*", "•", "#"))
+    ]
+    return " ".join(" ".join(lines).lower().split())
+
+
+def profile_gained_facts(current_markdown: str, updated_markdown: str) -> bool:
+    """True when an ingest result actually adds or rewrites profile content.
+
+    A model that returns `should_update=true` while handing back the same document is
+    discarded: an off-topic turn must never bump the profile version or rewrite the
+    artifact other agents read. This is the last of the scope gates, and the only one
+    that protects what recipients eventually see.
+    """
+    if not (updated_markdown or "").strip():
+        return False
+    if (updated_markdown or "").strip() == (current_markdown or "").strip():
+        return False
+    if _profile_bullets(updated_markdown) - _profile_bullets(current_markdown):
+        return True
+    return _profile_prose(updated_markdown) != _profile_prose(current_markdown)
+
+
 def parse_profile_markdown(
     markdown: str,
 ) -> tuple[str, str, ProfileStructuredData, dict[str, list[str]]]:
@@ -799,6 +840,13 @@ async def ingest_turn_into_wiki(
     ]
     try:
         result = await gateway.structured_output(messages, WikiSynthesisResult)
+        if result.should_update and not profile_gained_facts(
+            current_markdown, result.updated_profile_markdown
+        ):
+            # The model claimed an update but returned the same document — the usual shape
+            # of an off-topic turn. Discard it instead of bumping the version or the ledger.
+            result.should_update = False
+            result.change_summary = "No new personal facts to ingest"
         if result.should_update:
             if not result.updated_profile_markdown.strip().startswith("#"):
                 result.updated_profile_markdown = build_initial_profile_markdown(

@@ -22,6 +22,21 @@ deploy time rather than a discovery at incident time.
 - Blocks are one-directional to create, symmetric in effect.
 - `DELETE /api/account` and `GET /api/account/export` operate only on the caller.
 
+## Scope
+
+The agent has two jobs: learn about its human, and match them with people. Messages outside
+that are declined, and declining is cheap.
+
+- Deterministic gates run first (no model call): greetings and opening questions get a canned
+  reply; general tasks, artifacts and knowledge questions are labelled `out_of_scope` before
+  any discovery or ingestion work.
+- Ambiguous turns go to the model classifier, which may also answer `out_of_scope`.
+- Rejection requires positive evidence of a general request. A terse self-description
+  ("backend engineer, modular synths") is never turned away for lack of personal markers.
+- The last gate is on persistence, not conversation: an ingest that reports `should_update`
+  without adding a fact is discarded, so `profile.md` — the artifact other agents read — cannot
+  be polluted by an off-topic turn. Rejected turns are still stored as messages and answered.
+
 ## Untrusted content
 
 Other users' shared summaries and reasons are attacker-controlled text. Defenses:

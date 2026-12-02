@@ -406,11 +406,98 @@ def score_candidate_profile(
     }
 
 
+# --- Scope gate ---------------------------------------------------------------
+# The agent exists to learn who its human is and to match them with people. Everything
+# else is declined cheaply: a deterministic match here costs no model call and no write
+# to `profile.md`. Rejection always requires positive evidence of a general-purpose
+# request, so a terse self-description ("backend engineer, modular synths") falls
+# through to the model rather than being turned away.
+
+_GREETING_RE = re.compile(
+    r"^(hi|hey|hello|yo|hiya|howdy|sup|good\s+(morning|afternoon|evening))\b",
+    re.IGNORECASE,
+)
+
+_OPENING_PHRASES = (
+    "what can you do",
+    "what do you do",
+    "how does this work",
+    "how does it work",
+    "who are you",
+    "what is this",
+    "what's this",
+    "help",
+)
+
+# Shapes that can only produce general-purpose output: writing, translating, explaining,
+# coding, arithmetic. None of them can yield a profile fact.
+_GENERAL_TASK_RE = re.compile(
+    r"^(please\s+)?(write|translate|summari[sz]e|debug|refactor|calculate|compute|solve|"
+    r"generate|draft|compose|draw|code|implement|explain|teach|define|recite)\b",
+    re.IGNORECASE,
+)
+
+# An artifact asked for by name: "write me a poem", "tell me a joke", "find me a recipe".
+# The lookahead keeps "find me a script writer" a people search rather than a rejection.
+_ARTIFACT_REQUEST_RE = re.compile(
+    r"\b(write|tell|give|make|create|generate|compose|draft|draw|explain|show|find|get|"
+    r"search for|look for|send)\b.{0,30}?\b(poem|story|joke|essay|recipe|lyrics|song|"
+    r"function|script|program|regex|sql|translation|summary|homework)\b"
+    r"(?!\s*(?:writer|author|engineer|developer|designer|person|specialist|expert|"
+    r"musician|singer|teacher))",
+    re.IGNORECASE,
+)
+
+_GENERAL_QUESTION_RE = re.compile(
+    r"^(why|what|what's|whats|how|when|where|which|who|whom|whose|is|are|was|were|"
+    r"does|do|did|can|could|should|would|will)\b",
+    re.IGNORECASE,
+)
+
+# A question that is really about the person, or about meeting people, is the agent's job:
+# "why am I bad at meeting people?" must not be rejected as a general-knowledge question.
+_PERSONAL_CONTEXT_RE = re.compile(
+    r"\b(i|i'm|i've|i'd|me|my|we|our|us|myself)\b"
+    r"|\b(people|person|friend|friends|network|networking|connect|connecting|intro|"
+    r"introduce|introduction|meet|meeting|career|job|hiring|cofounder|collaborator)\b",
+    re.IGNORECASE,
+)
+
+
+def is_greeting(user_text: str) -> bool:
+    """An opening message: a bare greeting or a question about what the agent is for."""
+    stripped = (user_text or "").strip()
+    if not stripped:
+        return False
+    if len(stripped.split()) <= 4 and _GREETING_RE.match(stripped):
+        return True
+    return stripped.lower().strip(" .!?") in _OPENING_PHRASES
+
+
+def is_artifact_request(user_text: str) -> bool:
+    """A request for general-purpose output, rejected before any discovery work happens."""
+    text = (user_text or "").strip()
+    if not text:
+        return False
+    if _ARTIFACT_REQUEST_RE.search(text):
+        return True
+    return bool(_GENERAL_TASK_RE.match(text))
+
+
+def is_general_question(user_text: str) -> bool:
+    """A knowledge question with no personal context: "why is the sky blue?"."""
+    text = (user_text or "").strip()
+    if not text or not _GENERAL_QUESTION_RE.match(text):
+        return False
+    return _PERSONAL_CONTEXT_RE.search(text) is None
+
+
 def classify_user_message(user_text: str):
     """Fast deterministic intent classification; imported lazily to avoid cycles."""
     from app.agent.protocol import AgentIntentClassification
 
-    lower = user_text.lower().strip()
+    text = (user_text or "").strip()
+    lower = text.lower()
 
     if any(
         phrase in lower
@@ -435,8 +522,15 @@ def classify_user_message(user_text: str):
         return AgentIntentClassification(
             intent="manage_incoming",
             shared_new_personal_info=False,
-            incoming_instruction=user_text.strip(),
+            incoming_instruction=text,
         )
+
+    if is_greeting(text):
+        return AgentIntentClassification(intent="greeting")
+
+    # Checked before discovery so "find me a joke" is not mistaken for a people search.
+    if is_artifact_request(text):
+        return AgentIntentClassification(intent="out_of_scope")
 
     is_discovery = any(
         phrase in lower
@@ -488,10 +582,15 @@ def classify_user_message(user_text: str):
         return AgentIntentClassification(
             intent="discover_people",
             shared_new_personal_info=shared_info,
-            search_query=user_text.strip(),
+            search_query=text,
         )
+
+    # Last cheap gate: a knowledge question that isn't about the person or about meeting
+    # people ("why is the sky blue?"). Rejected here rather than after an ingest call.
+    if is_general_question(text):
+        return AgentIntentClassification(intent="out_of_scope")
 
     return AgentIntentClassification(
         intent="chat_and_learn",
-        shared_new_personal_info=shared_info or len(user_text.split()) >= 5,
+        shared_new_personal_info=shared_info,
     )

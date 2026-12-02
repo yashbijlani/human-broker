@@ -61,10 +61,12 @@ the same contract.
 `POST /api/agent/chat` (optionally with `Idempotency-Key`):
 
 1. Load `profile.md` and recent history; persist the raw turn (DB + `raw/conversations.jsonl`).
-2. Classify intent: `ask_memory`, `discover_people`, `manage_incoming`, `chat_and_learn`.
+2. Classify intent: `ask_memory`, `discover_people`, `manage_incoming`, `greeting`,
+   `chat_and_learn`, `out_of_scope` (see **Scope** below).
 3. `chat_and_learn` / new personal facts → `ingest_turn_into_wiki` reconciles the fact ledger,
    re-renders the wiki (dedupe, contradiction supersession) and appends to `log.md`.
 4. Branch:
+   - greeting or out-of-scope → a canned reply; nothing is ingested or written;
    - memory question → return the rendered wiki;
    - discovery → deterministic `SearchCriteria` (the model is only asked to expand a query
      when the first pass is thin) → hybrid recall (Postgres full-text prefilter with canonical
@@ -74,6 +76,31 @@ the same contract.
      gate (first request) or dispatch;
    - incoming instruction → rerank all requests, never dropping any;
    - otherwise → the reply produced during ingestion.
+
+## Scope
+
+The agent has two jobs: learn who its human is, and match them with people. Everything else is
+declined, and declining is cheap — in the common case it costs no model call and no write.
+
+1. **Deterministic rejection** (`classify_user_message`). A greeting or opening question
+   ("what can you do") is labelled `greeting`. A general-task or artifact request ("write me a
+   poem", "find me a joke", "explain how TLS works") is labelled `out_of_scope` *before*
+   discovery runs, so it never triggers a pointless recall. A knowledge question with no
+   personal context ("why is the sky blue?") is rejected after discovery phrases have had their
+   chance. Rejection requires positive evidence of a general request, so a terse
+   self-description ("backend engineer, modular synths") falls through to the model instead of
+   being turned away, and a question about the user or about meeting people ("why am I bad at
+   meeting people?") stays in scope.
+2. **Model triage.** Ambiguous turns go to the classifier, which can also answer `out_of_scope`.
+   It runs on `AI_FAST_MODEL`.
+3. **Persistence gate** (`profile_gained_facts`). An ingest that reports `should_update=true`
+   but returns the same document — or one with no new bullets and unchanged prose — is
+   discarded. This is the gate that protects `profile.md`, the artifact other agents read, and
+   it is the only one that assumes the model may be wrong.
+
+A rejected turn is still persisted and answered, so the conversation never dead-ends; it simply
+does not teach the agent anything. There is no topical refusal wall — the guard is on what gets
+written, not on what may be said.
 
 ## Semantic recall
 

@@ -34,7 +34,17 @@ class ProfileStructuredData(BaseModel):
 
 
 class AgentIntentClassification(BaseModel):
-    intent: Literal["chat_and_learn", "ask_memory", "discover_people", "manage_incoming"] = "chat_and_learn"
+    # The agent has exactly two jobs: learn who its human is, and match them with people.
+    # `out_of_scope` is the gate that keeps everything else out cheaply (no ingestion, no
+    # profile write); `greeting` gets a canned onboarding reply with no model call at all.
+    intent: Literal[
+        "chat_and_learn",
+        "ask_memory",
+        "discover_people",
+        "manage_incoming",
+        "greeting",
+        "out_of_scope",
+    ] = "chat_and_learn"
     shared_new_personal_info: bool = False
     search_query: str | None = None
     incoming_instruction: str | None = None

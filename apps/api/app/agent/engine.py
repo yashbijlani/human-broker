@@ -71,6 +71,23 @@ from app.models.entities import (
 
 logger = logging.getLogger(__name__)
 
+# Shown instead of a model call when a message is outside the agent's two jobs. The reply
+# states both jobs and hands the user a working next step, so a rejection still moves the
+# conversation forward.
+OUT_OF_SCOPE_REPLY = (
+    "I'm your agent for two things: getting to know you, and finding people worth your time. "
+    "General questions and tasks aren't part of that, so I'll leave them aside.\n\n"
+    "Tell me something about yourself — what you work on, what you care about, who you'd like "
+    "to meet — and I'll put it to work."
+)
+
+GREETING_REPLY = (
+    "Hello. I keep a private profile of what matters about you, and I use it to find people "
+    "whose agents I can approach for an introduction — with your approval on every one.\n\n"
+    "Start wherever is easiest: what you're working on, what you're good at, or who you'd "
+    "like to meet."
+)
+
 
 class PersonalAgentEngine:
     """Independent Personal AI Agent & Central Agent-to-Agent Broker Engine."""
@@ -147,9 +164,15 @@ class PersonalAgentEngine:
 
     async def _classify_turn(self, user: User, user_text: str) -> AgentIntentClassification:
         det = classify_user_message(user_text)
-        # Deterministic classifier is fast and accurate for clear intent triggers;
-        # for ambiguous messages we can let the model refine if needed.
-        if det.intent in {"ask_memory", "manage_incoming", "discover_people"}:
+        # Deterministic labels are authoritative: they are cheap, and re-asking the model
+        # would leak an off-topic turn back into the chat_and_learn path.
+        if det.intent in {
+            "ask_memory",
+            "manage_incoming",
+            "discover_people",
+            "greeting",
+            "out_of_scope",
+        }:
             return det
         try:
             gw = self._gateway(user.id, "classify_intent")
@@ -159,16 +182,24 @@ class PersonalAgentEngine:
                         role="system",
                         content=(
                             "Classify the user's message to their personal AI agent on Human Broker.\n"
+                            "The agent has exactly two jobs: learn who its human is, and match them "
+                            "with people worth meeting. Anything else is out of scope.\n"
                             "- `ask_memory`: User asks what the agent knows about them or wants to inspect their profile.\n"
                             "- `discover_people`: User describes who they want to meet or asks the agent to find/connect with people.\n"
                             "- `manage_incoming`: User instructs the agent to filter, summarize, or rank incoming introduction requests.\n"
-                            "- `chat_and_learn`: General conversation or sharing personal info, interests, goals, background, personality, or preferences.\n"
-                            "Set `shared_new_personal_info=true` if the user shares facts, updates, or corrections about themselves."
+                            "- `chat_and_learn`: Conversation where the user shares or discusses their own background, "
+                            "skills, interests, goals, personality, connection preferences, or what they are working on.\n"
+                            "- `out_of_scope`: Anything else — general knowledge, coding help, writing, translation, "
+                            "math, trivia, or chit-chat unrelated to the user or to meeting people.\n"
+                            "Set `shared_new_personal_info=true` if the user shares facts, updates, or corrections about themselves.\n"
+                            "When in doubt between `chat_and_learn` and `out_of_scope`, prefer `out_of_scope` only "
+                            "if the message is not about the user and not about who they want to meet."
                         ),
                     ),
                     ChatMessage(role="user", content=f"Latest User Message: {user_text}"),
                 ],
                 AgentIntentClassification,
+                model=get_settings().ai_fast_model,
             )
             return res
         except Exception:
@@ -918,7 +949,12 @@ class PersonalAgentEngine:
         wiki_updated = False
         wiki_change_summary = ""
         synthesized_reply = ""
-        if classification.shared_new_personal_info or classification.intent == "chat_and_learn":
+        # Declined and greeting turns never reach the ingest path, whatever the classifier
+        # said about `shared_new_personal_info`.
+        if classification.intent not in {"out_of_scope", "greeting"} and (
+            classification.shared_new_personal_info
+            or classification.intent == "chat_and_learn"
+        ):
             gw = self._gateway(user.id, "wiki_ingest")
             synthesis = await ingest_turn_into_wiki(
                 gateway=gw,
@@ -952,7 +988,15 @@ class PersonalAgentEngine:
             "profile_version": profile.version,
         }
 
-        if classification.intent == "ask_memory":
+        if classification.intent == "greeting":
+            reply_text = GREETING_REPLY
+
+        elif classification.intent == "out_of_scope":
+            # No ingestion, no profile write, no discovery: the turn is declined for free.
+            reply_text = OUT_OF_SCOPE_REPLY
+            assistant_meta["rejected"] = True
+
+        elif classification.intent == "ask_memory":
             profile.wiki_log += format_log_entry("query", "User asked what the agent knows about them")
             self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
             summary = build_profile_summary(
