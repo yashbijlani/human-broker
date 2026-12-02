@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
 from app.agent.profile_view import build_profile_summary
 from app.agent.protocol import AgentIntroductionPacket
-from app.agent.safety import redact_profile
+from app.agent.safety import redact_profile, sanitize_untrusted
 from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -192,8 +192,10 @@ async def receive_external_agent_packet(
             "recipient_name": recipient.display_name,
             "recipient_agent_handle": recipient.agent_handle,
             "sender_profile_md": shared_markdown,
-            "search_intent": packet.search_intent[:400],
-            "sender_reason": packet.sender_reason[:600],
+            # Free text from the caller: it will be shown to, and embedded in the prompt of,
+            # another user's agent. Neutralise instruction-shaped lines before it is stored.
+            "search_intent": sanitize_untrusted(packet.search_intent, max_chars=400),
+            "sender_reason": sanitize_untrusted(packet.sender_reason, max_chars=600),
         }
     )
 

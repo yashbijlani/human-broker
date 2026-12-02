@@ -36,6 +36,28 @@ class User(UUIDMixin, TimestampMixin, Base):
     contact_note: Mapped[str | None] = mapped_column(String(240), nullable=True)
     incoming_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     outgoing_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Supabase's `sub` for accounts that authenticate through Supabase Auth. Local accounts
+    # (password signup, demo seeding) leave this NULL and are keyed by `id` alone.
+    auth_subject: Mapped[str | None] = mapped_column(
+        String(128), unique=True, index=True, nullable=True
+    )
+
+
+class DeletedIdentity(Base):
+    """Tombstone written on account deletion.
+
+    Supabase keeps issuing valid tokens for a deleted identity, so without this the next
+    request would silently re-provision an empty account with the same id. Local accounts are
+    already protected by the `iss` marker on their tokens; this closes the external path.
+    """
+
+    __tablename__ = "deleted_identities"
+    subject: Mapped[str] = mapped_column(String(128), primary_key=True)
+    # SHA-256 of the normalised email: enough to refuse re-provisioning without keeping PII.
+    email_hash: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class Profile(UUIDMixin, TimestampMixin, Base):

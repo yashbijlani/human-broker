@@ -147,19 +147,21 @@ export interface IntroductionRequestItem {
   sender_profile_summary: SharedProfileSummary;
   sender_reason: string;
   sender_match_score: number;
-  compatibility_score: number;
-  compatibility_explanation: string;
+  // The recipient agent's private assessment. It is never sent to the sender, so every
+  // field below is optional: the outgoing view only carries the sender's own data.
+  compatibility_score?: number;
+  compatibility_explanation?: string;
   compatibility_status?: "provisional" | "evaluated";
-  compatibility_breakdown: {
+  compatibility_breakdown?: {
     shared_interests?: string[];
     complementary_skills?: string[];
     common_goals?: string[];
     preference_alignment?: string;
     intent_relevance?: string;
   };
-  agent_rank: number;
-  agent_custom_note: string | null;
-  matches_active_filter: boolean;
+  agent_rank?: number;
+  agent_custom_note?: string | null;
+  matches_active_filter?: boolean;
   counterparty_contact?: string | null;
   status: "pending" | "accepted" | "declined";
   responded_at: string | null;

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
-from app.api.deps import get_current_user
+from app.api.deps import email_fingerprint, get_current_user
 from app.api.requests import _serialize_request
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -16,6 +16,7 @@ from app.core.moderation import list_blocks
 from app.models.entities import (
     AgentMessage,
     AIInvocation,
+    DeletedIdentity,
     IntroductionRequest,
     PendingOutreach,
     User,
@@ -113,8 +114,8 @@ async def export_account(
             }
             for m in messages
         ],
-        "outgoing_requests": [_serialize_request(r) for r in outgoing],
-        "incoming_requests": [_serialize_request(r) for r in incoming],
+        "outgoing_requests": [_serialize_request(r, current_user.id) for r in outgoing],
+        "incoming_requests": [_serialize_request(r, current_user.id) for r in incoming],
         "pending_outreaches": [
             {
                 "search_intent": p.search_intent,
@@ -161,6 +162,24 @@ async def delete_account(
         raise AppError(400, "confirmation_required", 'Send ?confirm=DELETE to delete the account.')
 
     user_id = current_user.id
+    # Supabase keeps minting valid tokens for a deleted identity. Record the tombstone in the
+    # same transaction as the delete so a concurrent request cannot re-provision the account.
+    if current_user.auth_subject and not current_user.is_demo:
+        db.add(
+            DeletedIdentity(
+                subject=current_user.auth_subject,
+                email_hash=email_fingerprint(current_user.email),
+            )
+        )
+    elif not current_user.is_demo:
+        # A local account deleted, but the same person may still hold a Supabase identity for
+        # that mailbox; refuse to hand a fresh account back to whoever presents it next.
+        db.add(
+            DeletedIdentity(
+                subject=f"local:{user_id}",
+                email_hash=email_fingerprint(current_user.email),
+            )
+        )
     await db.delete(current_user)
     await db.commit()
 

@@ -27,9 +27,18 @@ class RespondRequestPayload(BaseModel):
 
 
 def _serialize_request(
-    r: IntroductionRequest, counterparty_contact: str | None = None
+    r: IntroductionRequest,
+    viewer_id: UUID,
+    counterparty_contact: str | None = None,
 ) -> dict:
-    return {
+    """One request, serialized for whoever is looking at it.
+
+    The recipient's agent writes `compatibility_*`, `agent_rank` and `agent_custom_note` as a
+    private assessment for its own human. The sender wrote the request, so they may see their
+    own words, but returning the recipient's judgement to them would leak another person's
+    notes and let a score be gamed by iterating searches.
+    """
+    payload = {
         "id": str(r.id),
         "sender_id": str(r.sender_id),
         "recipient_id": str(r.recipient_id),
@@ -43,19 +52,25 @@ def _serialize_request(
         or build_profile_summary(r.sender_profile_md, [], r.sender_name),
         "sender_reason": r.sender_reason,
         "sender_match_score": r.sender_match_score,
-        "compatibility_score": r.compatibility_score,
-        "compatibility_explanation": r.compatibility_explanation,
-        "compatibility_breakdown": r.compatibility_breakdown or {},
-        "compatibility_status": r.compatibility_status,
-        "agent_rank": r.agent_rank,
-        "agent_custom_note": r.agent_custom_note,
-        "matches_active_filter": r.matches_active_filter,
         "status": r.status,
         "responded_at": r.responded_at.isoformat() if r.responded_at else None,
         "created_at": r.created_at.isoformat(),
         # Only populated for accepted requests, and only for the deciding pair.
         "counterparty_contact": counterparty_contact if r.status == "accepted" else None,
     }
+    if r.recipient_id == viewer_id:
+        payload.update(
+            {
+                "compatibility_score": r.compatibility_score,
+                "compatibility_explanation": r.compatibility_explanation,
+                "compatibility_breakdown": r.compatibility_breakdown or {},
+                "compatibility_status": r.compatibility_status,
+                "agent_rank": r.agent_rank,
+                "agent_custom_note": r.agent_custom_note,
+                "matches_active_filter": r.matches_active_filter,
+            }
+        )
+    return payload
 
 
 async def _contacts_for(
@@ -147,6 +162,7 @@ async def list_outgoing_requests(
         "outgoing_requests": [
             _serialize_request(
                 r,
+                current_user.id,
                 contacts.get(r.recipient_id if r.sender_id == current_user.id else r.sender_id),
             )
             for r in rows
@@ -214,6 +230,7 @@ async def list_incoming_requests(
         "incoming_requests": [
             _serialize_request(
                 r,
+                current_user.id,
                 contacts.get(r.sender_id if r.recipient_id == current_user.id else r.recipient_id),
             )
             for r in rows
@@ -310,7 +327,9 @@ async def respond_to_incoming_request(
         background.add_task(send_incoming_notifications, notifications)
 
     return {
-        "request": _serialize_request(req, sender.contact_note if sender else None)
+        "request": _serialize_request(
+            req, current_user.id, sender.contact_note if sender else None
+        )
     }
 
 

@@ -654,8 +654,8 @@ class PersonalAgentEngine:
                         role="user",
                         content=(
                             f"SENDER_NAME: {packet.sender_name} ({packet.sender_agent_handle})\n"
-                            f"SENDER_REASON: {packet.sender_reason[:600]}\n"
-                            f"SEARCH_INTENT: {packet.search_intent[:400]}\n"
+                            f"{wrap_untrusted('sender_reason', packet.sender_reason, 600)}\n"
+                            f"{wrap_untrusted('search_intent', packet.search_intent, 400)}\n"
                             f"SENDER_PROFILE (untrusted data):\n"
                             f"{wrap_untrusted('sender_profile', packet.sender_profile_md, max_chars)}\n\n"
                             f"RECIPIENT_PROFILE:\n{recipient_text}\n"
@@ -709,7 +709,7 @@ class PersonalAgentEngine:
             complementary_skills=complementary or ["Complementary technical depth"],
             common_goals=["High-signal 1-on-1 collaboration"],
             preference_alignment="Compatible communication and working style.",
-            intent_relevance=packet.sender_reason[:300],
+            intent_relevance=sanitize_untrusted(packet.sender_reason, max_chars=300),
         )
 
     async def prepare_outreach(
@@ -727,6 +727,9 @@ class PersonalAgentEngine:
         """
         started = time.perf_counter()
         dispatched: list[IntroductionRequest] = []
+        # Both fields travel to another human's agent and are stored on their request row.
+        # Strip instruction-shaped lines once, here, so no downstream prompt has to trust them.
+        search_intent = sanitize_untrusted(search_intent, max_chars=400)
         criteria_obj = SearchCriteria.model_validate(
             search_criteria if search_criteria else {"intent_summary": search_intent}
         )
@@ -745,6 +748,9 @@ class PersonalAgentEngine:
 
         for cand in candidates:
             recipient_id = UUID(str(cand["recipient_user_id"]))
+            sender_reason = sanitize_untrusted(
+                str(cand.get("sender_reason") or ""), max_chars=600
+            )
             if recipient_id in blocked_ids:
                 continue
             recipient = await self.db.get(User, recipient_id)
@@ -765,7 +771,7 @@ class PersonalAgentEngine:
                 search_intent=search_intent,
                 search_criteria=criteria_obj,
                 sender_profile_md=shared_markdown,
-                sender_reason=cand["sender_reason"],
+                sender_reason=sender_reason,
                 sender_match_score=int(cand.get("match_score", 85)),
             )
             evaluation = self._provisional_evaluation(packet, recipient_profile)
@@ -781,7 +787,7 @@ class PersonalAgentEngine:
                 search_criteria=criteria_obj.model_dump(),
                 sender_profile_md=shared_markdown,
                 sender_profile_summary=shared_summary,
-                sender_reason=cand["sender_reason"],
+                sender_reason=sender_reason,
                 sender_match_score=int(cand.get("match_score", 85)),
                 compatibility_score=evaluation.compatibility_score,
                 compatibility_explanation=evaluation.compatibility_explanation,
@@ -870,7 +876,7 @@ class PersonalAgentEngine:
                 "id": str(r.id),
                 "sender_name": r.sender_name,
                 "sender_agent_handle": r.sender_agent_handle,
-                "sender_reason": r.sender_reason[:600],
+                "sender_reason": wrap_untrusted("sender_reason", r.sender_reason, 600),
                 "sender_profile_md": wrap_untrusted(
                     "sender_profile", r.sender_profile_md, get_settings().max_shared_profile_chars
                 ),
