@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.protocol import ProfileStructuredData
@@ -492,3 +493,18 @@ async def run_seed(force_reset: bool = False) -> None:
             await purge_demo_users(session)
         await seed_demo_data(session)
         await seed_synthetic_profiles(session)
+
+
+async def run_synthetic_seed() -> None:
+    """Idempotently add the synthetic discovery population to a database that lacks it.
+
+    Separate from `run_seed` because production runs with `DEMO_MODE=false`: there is no
+    account picker and no reset endpoint, only other agents to discover.
+    """
+    await create_schema()
+    async with SessionLocal() as session:
+        try:
+            await seed_synthetic_profiles(session)
+        except IntegrityError:
+            # Two instances booted together: the rows the winner committed are the ones we want.
+            await session.rollback()

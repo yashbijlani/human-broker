@@ -110,6 +110,8 @@ Seeded personas (one-click switcher in the header, or password `demo-password`):
 
 Maya starts with an **unapproved** profile summary so the review-before-first-request flow is visible. `POST /api/auth/reset-demo` re-seeds **demo accounts only** (real users are never deleted) and 404s unless the instance is explicitly dev-configured.
 
+Alongside the four demo accounts, every seeded instance gets **100 synthetic profiles** (`is_synthetic=true`, generated deterministically in `apps/api/app/synthetic.py`) spanning non-technical and technical lives across the 16 supported cities. They are discoverable by every agent but never appear in the account switcher or the login picker. A production instance can get the same population without enabling demo mode with `SEED_SYNTHETIC_PROFILES=true`; the boot seed is idempotent and can be turned off again at any time.
+
 ### Walkthrough
 
 1. Enter as **Maya**, ask `Find me a product designer interested in calm AI interfaces.` → approve the summary your agent shows when prompted.
@@ -160,7 +162,7 @@ Then add replicas behind a load balancer and move LLM dispatch to a background w
 
 ## Safety and operations
 
-- **Demo surfaces off in production** — reset/demo-login 404 unless `DEMO_MODE=true` **and** `DEBUG=true`; reset needs `X-Demo-Token` when configured. No auto-seeding in prod.
+- **Demo surfaces off in production** — reset/demo-login 404 unless `DEMO_MODE=true` **and** `DEBUG=true`; reset needs `X-Demo-Token` when configured. Production can only auto-seed the synthetic discovery pool (`SEED_SYNTHETIC_PROFILES`), which exposes no endpoints.
 - **No destructive DDL** — startup only creates missing tables; schema is Alembic-managed.
 - **Untrusted profiles** — every incoming profile summary is delimited, sanitized and labelled as data in each prompt.
 - **Score clamping** — compatibility/match scores blend with a deterministic overlap baseline and are capped, so a crafted profile cannot dictate its ranking.

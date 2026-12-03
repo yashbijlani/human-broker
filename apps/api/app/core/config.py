@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     # Production must run with DEMO_MODE=false and DEBUG=false.
     demo_mode: bool = True
     demo_reset_token: str = ""
+    # Populate a fresh database with the synthetic discovery population at boot. Unlike
+    # DEMO_MODE this exposes no endpoints (no account picker, no reset), so production can
+    # run with DEBUG=false and still give a new human other agents to discover.
+    seed_synthetic_profiles: bool = False
 
     # Abuse + cost limits (DB-backed, survive restarts)
     outreach_daily_cap: int = 10

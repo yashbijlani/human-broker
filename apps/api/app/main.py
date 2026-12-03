@@ -27,7 +27,7 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError, app_error_handler, database_error_handler
 from app.core.observability import configure_logging, init_sentry
-from app.seed import run_seed
+from app.seed import run_seed, run_synthetic_seed
 
 logger = structlog.get_logger()
 
@@ -37,11 +37,17 @@ async def lifespan(_: FastAPI):
     settings = get_settings()
     if settings.demo_endpoints_enabled:
         try:
-            # Demo/dev only: seed personas. Production starts empty.
+            # Demo/dev only: seed personas and reset helpers.
             await run_seed(force_reset=False)
         except Exception:
             # A cold database must not prevent the API from booting; /health reports it.
             pass
+    elif settings.seed_synthetic_profiles:
+        try:
+            # Production population, without exposing the demo account picker or reset route.
+            await run_synthetic_seed()
+        except Exception as exc:  # noqa: BLE001 - boot must survive a cold database
+            logger.warning("synthetic_seed_failed", error=type(exc).__name__)
     semantic_recall = embeddings_available(settings)
     if not semantic_recall:
         logger.warning(
@@ -56,6 +62,7 @@ async def lifespan(_: FastAPI):
         "app_started",
         provider=settings.ai_provider,
         demo=settings.demo_endpoints_enabled,
+        synthetic_seed=settings.seed_synthetic_profiles,
         wiki_backend=settings.wiki_storage_backend,
         semantic_recall=semantic_recall,
     )

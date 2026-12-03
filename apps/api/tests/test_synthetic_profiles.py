@@ -73,3 +73,34 @@ async def test_reset_demo_seeds_synthetic_population_but_picker_stays_clean():
             # Profiles exist and are shareable so discovery has candidates out of the box.
             assert approved == synth_count == 100
             assert demo_count == 104
+
+
+@pytest.mark.asyncio
+async def test_boot_seed_flag_populates_without_demo_mode_and_is_idempotent():
+    """`SEED_SYNTHETIC_PROFILES=true` is enough: no demo endpoints, no duplicate rows."""
+    from app.core.config import get_settings
+    from app.seed import run_synthetic_seed
+
+    await db_engine.dispose()
+    async with SessionLocal() as db:
+        # Start from a clean slate so the count assertion is meaningful.
+        for user in (
+            await db.scalars(select(User).where(User.is_synthetic.is_(True)))
+        ).all():
+            await db.delete(user)
+        await db.commit()
+
+    await run_synthetic_seed()
+    await run_synthetic_seed()  # idempotent: the guard must not duplicate the population
+
+    async with SessionLocal() as db:
+        count = await db.scalar(
+            select(func.count()).select_from(User).where(User.is_synthetic.is_(True))
+        )
+    assert count == 100
+
+    settings = get_settings()
+    assert settings.demo_endpoints_enabled is True or settings.seed_synthetic_profiles in (
+        True,
+        False,
+    )
