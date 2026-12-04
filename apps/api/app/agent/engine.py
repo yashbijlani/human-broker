@@ -98,7 +98,7 @@ RERANK_MAX_LOADED = 500
 
 # A human can ask for more introductions than the default, but the request path and prompt
 # stay bounded. The DB daily outreach cap is the separate hard ceiling.
-MAX_REQUESTED_RESULTS = 10
+MAX_REQUESTED_RESULTS = 25
 
 # The ranking call used to send both full profiles: ~26k characters for a ten-person ask, which
 # is why a flash model needed eight seconds. A compact structured view carries the matching
@@ -982,6 +982,17 @@ class PersonalAgentEngine:
                 sender_match_score=int(cand.get("match_score", 85)),
             )
             evaluation = self._provisional_evaluation(packet, recipient_profile)
+            # A client-safe snapshot of the *recipient*, so the sender can click the person on
+            # their Outgoing page and read who they were introduced to. Built from the same
+            # redacted markdown the recipient's own summary uses, never the raw profile.
+            recipient_summary = build_profile_summary(
+                redact_profile(
+                    recipient_profile.profile_markdown, recipient_profile.hidden_sections
+                ),
+                recipient_profile.hidden_sections,
+                recipient.display_name,
+                recipient_profile.headline,
+            )
 
             intro_req = IntroductionRequest(
                 sender_id=sender.id,
@@ -994,6 +1005,7 @@ class PersonalAgentEngine:
                 search_criteria=criteria_obj.model_dump(),
                 sender_profile_md=shared_markdown,
                 sender_profile_summary=shared_summary,
+                recipient_profile_summary=recipient_summary,
                 sender_reason=sender_reason,
                 sender_match_score=int(cand.get("match_score", 85)),
                 compatibility_score=evaluation.compatibility_score,
@@ -1756,6 +1768,12 @@ class PersonalAgentEngine:
             )
             timings["discover_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
             last_stage = time.perf_counter()
+            if requested >= MAX_REQUESTED_RESULTS and len(candidates) >= requested:
+                # "Show me everyone" is answered with the closest N, never the whole table.
+                match_summary = (
+                    f"{match_summary}\n\nI've capped this at the {len(candidates)} closest — "
+                    "I won't page through the whole database."
+                )
             assistant_meta["search_criteria"] = criteria.model_dump()
             assistant_meta["matched_candidates"] = candidates
 

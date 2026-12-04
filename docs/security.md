@@ -42,7 +42,8 @@ from the mock model — become a crash at deploy time rather than a discovery at
 - One serializer, scoped by viewer: the recipient's evaluation (`compatibility_score`,
   `compatibility_explanation`, `compatibility_breakdown`, `agent_rank`, `agent_custom_note`,
   `matches_active_filter`) is attached only when the caller is the recipient. The sender sees
-  what they wrote and the frozen snapshot, not the other agent's assessment of them.
+  what they wrote, the frozen snapshot of their own profile, and a client-safe snapshot of the
+  recipient captured at dispatch — not the other agent's assessment of them.
 - The raw search query (`search_intent`, `search_criteria`) is returned only to the sender who
   typed it. The recipient sees the reason their counterpart's agent wrote, so a private search
   ("women in Berlin", a salary floor) is not exposed as data or as a hint in the UI.

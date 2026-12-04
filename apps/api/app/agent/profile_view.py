@@ -5,6 +5,7 @@ structured store stay server-side. The same projection is snapshotted onto outgo
 requests so a recipient sees what was shared at send time.
 """
 
+import re
 from dataclasses import dataclass
 
 
@@ -58,8 +59,10 @@ def build_profile_summary(
                 continue
             current.items.append(_clip(item, max_item_len))
         elif current.title.lower() == "summary" and not line.startswith("_"):
-            # The Summary section of the wiki is prose, not bullets.
-            summary_parts.append(line)
+            # The Summary section of the wiki is prose, not bullets. The Gender line is
+            # metadata for filtering, not something to read in a shared summary.
+            if not re.match(r"(?i)^gender\s*:", line):
+                summary_parts.append(line)
 
     sections = [section for section in sections if section.items][:max_sections]
     summary = _clip(" ".join(summary_parts), max_summary_len)

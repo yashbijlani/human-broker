@@ -66,6 +66,8 @@ def _serialize_request(
         # agent wrote instead: the raw query can carry details the search never meant to share.
         payload["search_intent"] = r.search_intent
         payload["search_criteria"] = r.search_criteria or {}
+        # The person they reached out to, so the sender can read who they were introduced to.
+        payload["recipient_profile_summary"] = r.recipient_profile_summary or {}
     if r.recipient_id == viewer_id:
         payload.update(
             {

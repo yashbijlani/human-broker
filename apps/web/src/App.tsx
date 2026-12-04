@@ -699,16 +699,11 @@ export function App() {
               {activeTab === "outgoing" && (
                 <OutgoingRequestsSection
                   requests={outgoingRequests}
-                  pendingOutreaches={pendingOutreaches}
                   totalCount={outgoingTotal}
-                  profileSummary={profileSummary}
-                  profileApproved={profileApproved}
                   loading={loadingRequests}
                   hasMore={outgoingNextOffset != null}
                   loadingMore={loadingMore}
                   onLoadMore={loadMoreOutgoing}
-                  onOpenAboutYou={() => setAboutOpen(true)}
-                  onApproveAndSend={handleQuickApproveAndSend}
                   onGoToChat={() => setActiveTab("chat")}
                 />
               )}

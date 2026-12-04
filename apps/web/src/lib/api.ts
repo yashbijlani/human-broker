@@ -156,6 +156,8 @@ export interface IntroductionRequestItem {
   search_intent?: string;
   search_criteria?: Record<string, unknown>;
   sender_profile_summary: SharedProfileSummary;
+  // What the sender was allowed to see about the recipient, captured at dispatch.
+  recipient_profile_summary?: SharedProfileSummary;
   sender_reason: string;
   sender_match_score: number;
   // The recipient agent's private assessment. It is never sent to the sender, so every

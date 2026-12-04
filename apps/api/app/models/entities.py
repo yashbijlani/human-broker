@@ -148,6 +148,8 @@ class IntroductionRequest(UUIDMixin, TimestampMixin, Base):
     sender_profile_md: Mapped[str] = mapped_column(Text)
     # Client-safe snapshot of what the recipient's human is allowed to see.
     sender_profile_summary: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # The same, for the other direction: lets the sender click the person they reached out to.
+    recipient_profile_summary: Mapped[dict] = mapped_column(JSONB, default=dict)
     sender_reason: Mapped[str] = mapped_column(Text)
     sender_match_score: Mapped[int] = mapped_column(Integer, default=80)
     compatibility_score: Mapped[int] = mapped_column(Integer, default=80, index=True)

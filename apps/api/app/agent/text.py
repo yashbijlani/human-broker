@@ -308,6 +308,14 @@ _RESULT_NOUNS = (
 )
 _RESULT_NOUN_PATTERN = r"(?:" + "|".join(_RESULT_NOUNS) + r")"
 
+# "show me everyone" is a request for a broad look, not a page of the database. It maps to the
+# caller's ceiling (25) instead of silently falling back to the default five.
+_EXPLORE_PATTERN = (
+    r"\b(?:everyone|everybody|anyone|anybody|"
+    r"all(?:\s+of)?(?:\s+the)?\s+(?:people|persons?|candidates?|profiles?|humans?|folks)|"
+    r"every\s+single\s+(?:person|human|one)|the\s+whole\s+database)\b"
+)
+
 
 def requested_result_count(text: str, *, default: int = 5, cap: int = 10) -> int:
     """How many introductions the human actually asked for.
@@ -333,6 +341,8 @@ def requested_result_count(text: str, *, default: int = 5, cap: int = 10) -> int
         return 2
     if re.search(rf"\ba\s+few\s+{_RESULT_NOUN_PATTERN}\b", lower):
         return 3
+    if re.search(_EXPLORE_PATTERN, lower):
+        return cap
     return default
 
 

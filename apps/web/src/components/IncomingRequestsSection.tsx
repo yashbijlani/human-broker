@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Check, Inbox, X } from "lucide-react";
 import { type IntroductionRequestItem } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { PersonProfileModal } from "@/components/PersonProfileModal";
 
 interface IncomingRequestsSectionProps {
   requests: IntroductionRequestItem[];
@@ -75,6 +76,9 @@ export function IncomingRequestsSection({
   onReport,
 }: IncomingRequestsSectionProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [profileRequest, setProfileRequest] =
+    useState<IntroductionRequestItem | null>(null);
 
   const handleDecision = async (
     id: string,
@@ -147,11 +151,14 @@ export function IncomingRequestsSection({
       ) : (
         <div className="space-y-4">
           {requests.map((req) => {
-            const breakdown = req.compatibility_breakdown || {};
-            const shared = breakdown.shared_interests ?? [];
-            const complementary = breakdown.complementary_skills ?? [];
             const headline = req.sender_profile_summary?.headline;
             const busy = busyId === req.id;
+            const expanded = expandedId === req.id;
+            const explanation =
+              req.compatibility_status === "provisional"
+                ? "Your agent is still sizing this one up."
+                : humanizeExplanation(req.compatibility_explanation ?? "");
+            const longExplanation = explanation.length > 190;
 
             return (
               <article
@@ -168,7 +175,13 @@ export function IncomingRequestsSection({
                     </div>
                     <div className="min-w-0">
                       <h3 className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-stone-900">
-                        {req.sender_name}
+                        <button
+                          type="button"
+                          onClick={() => setProfileRequest(req)}
+                          className="text-left decoration-stone-300 underline-offset-4 hover:underline"
+                        >
+                          {req.sender_name}
+                        </button>
                         <span className="text-[12px] font-normal text-stone-500">
                           {Math.round(req.compatibility_score ?? 0)}% match
                         </span>
@@ -234,45 +247,28 @@ export function IncomingRequestsSection({
                   </div>
                 </div>
 
-                {req.agent_custom_note && (
-                  <p className="mt-3 text-[12.5px] italic leading-relaxed text-stone-500">
-                    {req.agent_custom_note}
-                  </p>
-                )}
-
-                <p className="mt-3 text-[14px] leading-relaxed text-stone-800">
-                  {req.compatibility_status === "provisional"
-                    ? "Your agent is still sizing this one up."
-                    : humanizeExplanation(req.compatibility_explanation ?? "")}
+                <p
+                  className={`mt-3 text-[13.5px] leading-relaxed text-stone-700 ${
+                    longExplanation && !expanded ? "line-clamp-3" : ""
+                  }`}
+                >
+                  {explanation}
                 </p>
-
-                {(shared.length > 0 || complementary.length > 0) && (
-                  <p className="mt-2 text-[12.5px] leading-relaxed text-stone-500">
-                    {shared.length > 0 && (
-                      <>
-                        <span className="text-stone-400">In common:</span>{" "}
-                        {shared.join(", ")}
-                      </>
-                    )}
-                    {shared.length > 0 && complementary.length > 0 && (
-                      <span className="px-1.5 text-stone-300">·</span>
-                    )}
-                    {complementary.length > 0 && (
-                      <>
-                        <span className="text-stone-400">
-                          Different strengths:
-                        </span>{" "}
-                        {complementary.join(", ")}
-                      </>
-                    )}
-                  </p>
+                {longExplanation && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(expanded ? null : req.id)}
+                    className="mt-1 text-[12px] text-stone-500 underline-offset-4 hover:text-stone-900 hover:underline"
+                  >
+                    {expanded ? "Show less" : "Read more"}
+                  </button>
                 )}
 
                 <div className="mt-4 border-t border-stone-100 pt-3">
                   <p className="text-[12px] text-stone-400">
                     {firstName(req.sender_name)}&apos;s agent wrote
                   </p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-stone-600">
+                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-stone-600">
                     {req.sender_reason}
                   </p>
                 </div>
@@ -325,6 +321,21 @@ export function IncomingRequestsSection({
           </Button>
         </div>
       )}
+
+      <PersonProfileModal
+        open={Boolean(profileRequest)}
+        onClose={() => setProfileRequest(null)}
+        name={profileRequest?.sender_name ?? ""}
+        agentHandle={profileRequest?.sender_agent_handle}
+        summary={profileRequest?.sender_profile_summary}
+        reason={profileRequest?.sender_reason}
+        reasonLabel={
+          profileRequest
+            ? `Why ${firstName(profileRequest.sender_name)}'s agent reached out`
+            : undefined
+        }
+        matchScore={profileRequest?.compatibility_score}
+      />
     </div>
   );
 }

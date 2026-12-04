@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Eye, ShieldAlert } from "lucide-react";
+import { CheckCircle2, ShieldAlert } from "lucide-react";
 import { type PendingOutreach, type SharedProfileSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { ProfileSummaryView } from "@/components/ProfileSummaryView";
@@ -11,7 +11,6 @@ interface ApprovalCardProps {
   summaryApproved?: boolean;
   busy?: boolean;
   onApprove: (selectedRecipientIds: string[]) => void;
-  onReviewSummary: () => void;
 }
 
 export function ApprovalCard({
@@ -21,7 +20,6 @@ export function ApprovalCard({
   summaryApproved = false,
   busy = false,
   onApprove,
-  onReviewSummary,
 }: ApprovalCardProps) {
   const [selected, setSelected] = useState<string[]>([]);
   // The parent re-fetches (and rebuilds `candidates` as a new array) on every poll. Seeding
@@ -114,10 +112,6 @@ export function ApprovalCard({
           {busy
             ? "Sending…"
             : `Send ${selected.length} introduction${selected.length === 1 ? "" : "s"}`}
-        </Button>
-        <Button variant="outline" size="sm" onClick={onReviewSummary}>
-          <Eye className="h-3 w-3" />
-          See the full summary
         </Button>
       </div>
     </div>

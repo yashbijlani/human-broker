@@ -303,7 +303,6 @@ export function AgentChatSection({
                       onApprove={(ids) =>
                         handleApproveClick(meta.pending_outreach_id, ids)
                       }
-                      onReviewSummary={onOpenAboutYou}
                     />
                   )}
 
