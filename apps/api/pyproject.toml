@@ -3,9 +3,10 @@ name = "human-broker-api"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-  # 0.165.x ships a telemetry shim that calls opentelemetry with an outdated signature and
-  # breaks every request; hold the version that is exercised locally.
   "fastapi==0.142.2", "uvicorn[standard]>=0.30,<1", "pydantic>=2.8,<3",
+  # opentelemetry 1.46 removed the provider argument FastAPI's telemetry passes positionally,
+  # which makes every request raise. Hold the pair that is exercised locally.
+  "opentelemetry-api>=1.44,<1.46",
   "pydantic-settings>=2.4,<3", "sqlalchemy[asyncio]>=2.0,<3", "asyncpg>=0.29,<1",
   "alembic>=1.13,<2", "pgvector>=0.3,<1", "pyjwt>=2.9,<3", "pwdlib[argon2]>=0.2,<1",
   "httpx>=0.27,<1", "email-validator>=2.2,<3", "python-multipart>=0.0.9,<1",
