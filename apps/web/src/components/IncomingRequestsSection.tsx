@@ -180,9 +180,6 @@ export function IncomingRequestsSection({
                         >
                           {req.sender_name}
                         </button>
-                        <span className="text-[12px] font-normal text-stone-500">
-                          {Math.round(req.compatibility_score ?? 0)}% match
-                        </span>
                       </h3>
                       {headline && (
                         <p className="mt-0.5 line-clamp-2 text-[13px] text-stone-500">
@@ -324,7 +321,6 @@ export function IncomingRequestsSection({
             ? `Why ${firstName(profileRequest.sender_name)}'s agent reached out`
             : undefined
         }
-        matchScore={profileRequest?.compatibility_score}
       />
     </div>
   );

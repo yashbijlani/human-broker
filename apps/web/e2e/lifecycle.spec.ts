@@ -34,7 +34,6 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
     .filter({ hasText: "Maya Lin" })
     .first();
   await expect(mayaCard).toBeVisible({ timeout: 60_000 });
-  await expect(mayaCard.getByText(/% match/)).toBeVisible();
 
   await mayaCard.getByRole("button", { name: /Introduce us/ }).click();
   await expect(mayaCard.getByText("You said yes").first()).toBeVisible();

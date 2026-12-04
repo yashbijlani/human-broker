@@ -786,7 +786,7 @@ class PersonalAgentEngine:
 
         summary = eval_batch.agent_summary_to_user or (
             "I searched the network and ranked the strongest matches for your criteria: "
-            + ", ".join(f"{s['recipient_name']} ({s['match_score']}% match)" for s in selected)
+            + ", ".join(s["recipient_name"] for s in selected)
             + "."
         )
         logger.info(

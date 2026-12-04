@@ -199,7 +199,6 @@ export function OutgoingRequestsSection({
             ? `Why your agent picked ${firstName(profileRequest.recipient_name)}`
             : undefined
         }
-        matchScore={profileRequest?.sender_match_score}
       />
     </div>
   );

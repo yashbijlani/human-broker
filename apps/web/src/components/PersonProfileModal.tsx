@@ -11,7 +11,6 @@ interface PersonProfileModalProps {
   summary?: SharedProfileSummary | null;
   reason?: string;
   reasonLabel?: string;
-  matchScore?: number;
 }
 
 function initials(name: string): string {
@@ -31,7 +30,6 @@ export function PersonProfileModal({
   summary,
   reason,
   reasonLabel,
-  matchScore,
 }: PersonProfileModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -72,7 +70,6 @@ export function PersonProfileModal({
               </h2>
               <p className="mt-0.5 truncate text-[12.5px] text-stone-500">
                 {agentHandle ? `@${agentHandle.replace(/^@/, "")}` : "Personal agent"}
-                {typeof matchScore === "number" ? ` · ${Math.round(matchScore)}% match` : ""}
               </p>
             </div>
           </div>

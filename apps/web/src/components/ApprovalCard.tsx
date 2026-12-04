@@ -88,9 +88,6 @@ export function ApprovalCard({
                   <span className="font-medium text-stone-900">
                     {candidate.recipient_name}
                   </span>
-                  <span className="text-[11.5px] text-stone-500">
-                    {Math.round(candidate.match_score)}% match
-                  </span>
                 </span>
                 <span className="mt-1 block leading-relaxed text-stone-600">
                   {candidate.sender_reason}
