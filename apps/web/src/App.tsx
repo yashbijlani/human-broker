@@ -19,7 +19,12 @@ import {
   type ProfileSummary,
   type UserSummary,
 } from "@/lib/api";
-import { consumeAuthCallback, getSupabaseAccessToken, isSupabaseAuthConfigured } from "@/lib/supabaseAuth";import { AgentChatSection } from "@/components/AgentChatSection";
+import {
+  consumeAuthCallback,
+  getSupabaseAccessToken,
+  isSupabaseAuthConfigured,
+} from "@/lib/supabaseAuth";
+import { AgentChatSection } from "@/components/AgentChatSection";
 import { AccountModal } from "@/components/AccountModal";
 import { AuthGate } from "@/components/AuthGate";
 import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
@@ -29,6 +34,82 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { Button } from "@/components/ui/button";
 
 type SectionTab = "chat" | "outgoing" | "incoming";
+
+function NavButton({
+  active,
+  label,
+  icon,
+  badge,
+  dot,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+  dot?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
+        active
+          ? "bg-stone-200/70 font-medium text-stone-900 dark:bg-stone-200/20"
+          : "text-stone-600 hover:bg-stone-200/40 hover:text-stone-900 dark:hover:bg-stone-200/10"
+      }`}
+    >
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {dot && (
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
+      )}
+      {badge != null && badge > 0 && (
+        <span className="rounded-full bg-stone-900 px-1.5 py-0.5 font-mono text-[10px] leading-none text-stone-50">
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function IconNavButton({
+  active,
+  label,
+  icon,
+  badge,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+        active
+          ? "bg-stone-200/80 text-stone-900"
+          : "text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+      }`}
+    >
+      {icon}
+      {badge != null && badge > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-stone-900 px-1 font-mono text-[9px] leading-none text-stone-50">
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
 
 export function App() {
   const [user, setUser] = useState<UserSummary | null>(null);
@@ -40,7 +121,7 @@ export function App() {
     typeof document !== "undefined" &&
     document.documentElement.classList.contains("dark")
       ? "dark"
-      : "light"
+      : "light",
   );
 
   // The inline script in index.html already applied the stored choice; this keeps React in
@@ -61,18 +142,32 @@ export function App() {
   }, [userId]);
 
   // Agent Chat & profile-summary state
-  const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
+  const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(
+    null,
+  );
   const [profileApproved, setProfileApproved] = useState(false);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
-  const [pendingOutreaches, setPendingOutreaches] = useState<PendingOutreach[]>([]);
+  const [pendingOutreaches, setPendingOutreaches] = useState<PendingOutreach[]>(
+    [],
+  );
   const [sendingChat, setSendingChat] = useState(false);
 
   // Requests state
-  const [outgoingRequests, setOutgoingRequests] = useState<IntroductionRequestItem[]>([]);
-  const [incomingRequests, setIncomingRequests] = useState<IntroductionRequestItem[]>([]);
-  const [activeFilterInstruction, setActiveFilterInstruction] = useState<string | null>(null);
-  const [incomingNextOffset, setIncomingNextOffset] = useState<number | null>(null);
-  const [outgoingNextOffset, setOutgoingNextOffset] = useState<number | null>(null);
+  const [outgoingRequests, setOutgoingRequests] = useState<
+    IntroductionRequestItem[]
+  >([]);
+  const [incomingRequests, setIncomingRequests] = useState<
+    IntroductionRequestItem[]
+  >([]);
+  const [activeFilterInstruction, setActiveFilterInstruction] = useState<
+    string | null
+  >(null);
+  const [incomingNextOffset, setIncomingNextOffset] = useState<number | null>(
+    null,
+  );
+  const [outgoingNextOffset, setOutgoingNextOffset] = useState<number | null>(
+    null,
+  );
   const [outgoingTotal, setOutgoingTotal] = useState(0);
   const [newIncoming, setNewIncoming] = useState(0);
   const [newOutgoing, setNewOutgoing] = useState(0);
@@ -112,7 +207,9 @@ export function App() {
       setNewIncoming(incRes.new_count);
       setActiveFilterInstruction(incRes.active_filter_instruction);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to load data");
+      setErrorBanner(
+        err instanceof Error ? err.message : "Failed to load data",
+      );
     } finally {
       setLoadingRequests(false);
     }
@@ -121,7 +218,11 @@ export function App() {
   // Compatibility settles asynchronously; refresh a couple of times while any row is provisional.
   const provisionalPolls = useRef(0);
   useEffect(() => {
-    if (!incomingRequests.some((req) => req.compatibility_status === "provisional")) {
+    if (
+      !incomingRequests.some(
+        (req) => req.compatibility_status === "provisional",
+      )
+    ) {
       provisionalPolls.current = 0;
       return;
     }
@@ -150,10 +251,14 @@ export function App() {
           await consumeAuthCallback();
           setAuthError(null);
         } catch (err) {
-          setAuthError(err instanceof Error ? err.message : "Google sign-in failed.");
+          setAuthError(
+            err instanceof Error ? err.message : "Google sign-in failed.",
+          );
         }
         const supabaseToken =
-          !token && isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null;
+          !token && isSupabaseAuthConfigured
+            ? await getSupabaseAccessToken()
+            : null;
         if (token || supabaseToken) {
           const meRes = await api.me();
           if (mounted) {
@@ -205,7 +310,9 @@ export function App() {
       setNewIncoming(incRes.new_count);
       setActiveFilterInstruction(incRes.active_filter_instruction);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Agent request failed");
+      setErrorBanner(
+        err instanceof Error ? err.message : "Agent request failed",
+      );
     } finally {
       setSendingChat(false);
     }
@@ -217,37 +324,45 @@ export function App() {
       await api.clearChat();
       setMessages([]);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Could not clear the chat");
+      setErrorBanner(
+        err instanceof Error ? err.message : "Could not clear the chat",
+      );
     }
   };
 
   const handleQuickApproveAndSend = async (
     pendingOutreachId?: string,
-    selectedRecipientIds?: string[]
+    selectedRecipientIds?: string[],
   ) => {
     setErrorBanner(null);
     try {
       await api.approveProfile(pendingOutreachId, selectedRecipientIds);
       await loadWorkspaceData();
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to approve what gets shared");
+      setErrorBanner(
+        err instanceof Error
+          ? err.message
+          : "Failed to approve what gets shared",
+      );
     }
   };
 
   const handleRespondIncoming = async (
     requestId: string,
-    decision: "accepted" | "declined"
+    decision: "accepted" | "declined",
   ) => {
     setErrorBanner(null);
     try {
       const res = await api.respondToRequest(requestId, decision);
       setIncomingRequests((prev) =>
-        prev.map((r) => (r.id === requestId ? res.request : r))
+        prev.map((r) => (r.id === requestId ? res.request : r)),
       );
       const meRes = await api.me();
       setUser(meRes.user);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to update request");
+      setErrorBanner(
+        err instanceof Error ? err.message : "Failed to update request",
+      );
     }
   };
 
@@ -260,7 +375,9 @@ export function App() {
       setIncomingNextOffset(incRes.next_offset);
       setActiveFilterInstruction(incRes.active_filter_instruction);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to reset filter");
+      setErrorBanner(
+        err instanceof Error ? err.message : "Failed to reset filter",
+      );
     }
   };
 
@@ -272,7 +389,9 @@ export function App() {
       setIncomingRequests((prev) => [...prev, ...incRes.incoming_requests]);
       setIncomingNextOffset(incRes.next_offset);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to load requests");
+      setErrorBanner(
+        err instanceof Error ? err.message : "Failed to load requests",
+      );
     } finally {
       setLoadingMore(false);
     }
@@ -287,14 +406,20 @@ export function App() {
       setOutgoingNextOffset(outRes.next_offset);
       setOutgoingTotal(outRes.total_count);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to load requests");
+      setErrorBanner(
+        err instanceof Error ? err.message : "Failed to load requests",
+      );
     } finally {
       setLoadingMore(false);
     }
   };
 
   const handleBlock = async (userId: string, displayName: string) => {
-    if (!window.confirm(`Block ${displayName}? They will be removed from your discovery and inbox.`)) {
+    if (
+      !window.confirm(
+        `Block ${displayName}? They will be removed from your discovery and inbox.`,
+      )
+    ) {
       return;
     }
     setErrorBanner(null);
@@ -313,7 +438,9 @@ export function App() {
       const res = await api.demoLogin(email);
       setUser(res.user);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to switch demo user");
+      setErrorBanner(
+        err instanceof Error ? err.message : "Failed to switch demo user",
+      );
     }
   };
 
@@ -349,172 +476,196 @@ export function App() {
     );
   }
 
+  const openIncoming = () => {
+    setActiveTab("incoming");
+    setNewIncoming(0);
+    void api.markIncomingSeen();
+  };
+
+  const openOutgoing = () => {
+    setActiveTab("outgoing");
+    setNewOutgoing(0);
+    void api.markOutgoingSeen();
+  };
+
   const pendingIncomingCount = incomingRequests.filter(
-    (r) => r.status === "pending"
+    (r) => r.status === "pending",
   ).length;
 
   return (
-    <div className="min-h-screen flex flex-col bg-stone-50 text-stone-900">
-      {/* Minimal Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          {/* Brand */}
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-stone-900 text-stone-50">
-              <Terminal className="h-3.5 w-3.5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-semibold tracking-tight text-stone-900">
-                  Human Broker
-                </span>
-                <span className="hidden sm:inline-block font-mono text-[11px] text-stone-400">
-                  /{user.agent_handle}
-                </span>
-              </div>
-            </div>
+    <div className="flex h-dvh overflow-hidden bg-white text-stone-900">
+      {/* Desktop rail: navigation lives here, the conversation owns the rest of the page. */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-200/80 bg-stone-50 md:flex">
+        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-stone-200/60 px-4">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-stone-50">
+            <Terminal className="h-3.5 w-3.5" />
           </div>
-
-          {/* Strict Three-Section Navigation */}
-          <nav
-            aria-label="Primary sections"
-            className="flex items-center rounded-lg border border-stone-200/90 bg-stone-100/70 p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => setActiveTab("chat")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
-                activeTab === "chat"
-                  ? "bg-white text-stone-900 shadow-sm dark:bg-stone-300 dark:shadow-none"
-                  : "text-stone-600 hover:text-stone-900"
-              }`}
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              <span>Agent Chat</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("outgoing");
-                setNewOutgoing(0);
-                void api.markOutgoingSeen();
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
-                activeTab === "outgoing"
-                  ? "bg-white text-stone-900 shadow-sm dark:bg-stone-300 dark:shadow-none"
-                  : "text-stone-600 hover:text-stone-900"
-              }`}
-            >
-              <ArrowUpRight className="h-3.5 w-3.5" />
-              <span>Outgoing Requests</span>
-              {(outgoingTotal > 0 || pendingOutreaches.length > 0) && (
-                <span className="ml-0.5 rounded-full bg-stone-200/90 px-1.5 py-0.2 font-mono text-[10px] text-stone-700">
-                  {outgoingTotal}
-                </span>
-              )}
-              {newOutgoing > 0 && (
-                <span
-                  className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-50 dark:bg-rose-950/400"
-                  aria-label={`${newOutgoing} new responses`}
-                />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("incoming");
-                setNewIncoming(0);
-                void api.markIncomingSeen();
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
-                activeTab === "incoming"
-                  ? "bg-white text-stone-900 shadow-sm dark:bg-stone-300 dark:shadow-none"
-                  : "text-stone-600 hover:text-stone-900"
-              }`}
-            >
-              <ArrowDownLeft className="h-3.5 w-3.5" />
-              <span>Incoming Requests</span>
-              {pendingIncomingCount > 0 && (
-                <span
-                  className={`ml-0.5 rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                    pendingIncomingCount > 0
-                      ? "bg-stone-900 text-stone-50"
-                      : "bg-stone-200/90 text-stone-700"
-                  }`}
-                >
-                  {pendingIncomingCount}
-                </span>
-              )}
-              {newIncoming > 0 && (
-                <span
-                  className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-50 dark:bg-rose-950/400"
-                  aria-label={`${newIncoming} new requests`}
-                />
-              )}
-            </button>
-          </nav>
-
-          {/* Right User / Demo Switcher */}
-          <div className="flex items-center gap-2">
-            {demoUsers.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5 text-stone-400 hidden sm:inline" />
-                <select
-                  aria-label="Switch user account"
-                  value={demoUsers.some((d) => d.email === user.email) ? user.email : ""}
-                  onChange={(e) => void handleSwitchDemoUser(e.target.value)}
-                  className="h-7 rounded border border-stone-200 bg-white px-2 text-xs text-stone-700 focus:outline-none focus:ring-1 focus:ring-stone-900"
-                >
-                  {!demoUsers.some((d) => d.email === user.email) && (
-                    <option value="">{user.display_name}</option>
-                  )}
-                  {demoUsers.map((d) => (
-                    <option key={d.id} value={d.email}>
-                      Demo: {d.display_name} ({d.agent_handle})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            >
-              {theme === "dark" ? (
-                <Sun className="h-3.5 w-3.5" />
-              ) : (
-                <Moon className="h-3.5 w-3.5" />
-              )}
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setAccountOpen(true)}
-              title="Account settings"
-            >
-              <Settings2 className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Account</span>
-            </Button>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold tracking-tight">
+              Human Broker
+            </div>
+            <div className="truncate font-mono text-[10px] text-stone-400">
+              /{user.agent_handle}
+            </div>
           </div>
         </div>
-      </header>
 
-      {/* Main Content Area */}
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5">
+        <nav
+          aria-label="Primary sections"
+          className="flex-1 space-y-0.5 overflow-y-auto p-2"
+        >
+          <NavButton
+            active={activeTab === "chat"}
+            label="Agent Chat"
+            icon={<MessageSquare className="h-4 w-4" />}
+            onClick={() => setActiveTab("chat")}
+          />
+          <NavButton
+            active={activeTab === "incoming"}
+            label="Incoming Requests"
+            icon={<ArrowDownLeft className="h-4 w-4" />}
+            badge={pendingIncomingCount}
+            dot={newIncoming > 0}
+            onClick={openIncoming}
+          />
+          <NavButton
+            active={activeTab === "outgoing"}
+            label="Outgoing Requests"
+            icon={<ArrowUpRight className="h-4 w-4" />}
+            badge={outgoingTotal}
+            dot={newOutgoing > 0}
+            onClick={openOutgoing}
+          />
+        </nav>
+
+        <div className="shrink-0 space-y-0.5 border-t border-stone-200/60 p-2">
+          {demoUsers.length > 0 && (
+            <label className="block px-1 pb-1.5">
+              <span className="sr-only">Switch user account</span>
+              <select
+                aria-label="Switch user account"
+                value={
+                  demoUsers.some((d) => d.email === user.email)
+                    ? user.email
+                    : ""
+                }
+                onChange={(e) => void handleSwitchDemoUser(e.target.value)}
+                className="h-8 w-full rounded-lg border border-stone-200 bg-white px-2 text-[11px] text-stone-600 focus:outline-none focus:ring-1 focus:ring-stone-900"
+              >
+                {!demoUsers.some((d) => d.email === user.email) && (
+                  <option value="">{user.display_name}</option>
+                )}
+                {demoUsers.map((d) => (
+                  <option key={d.id} value={d.email}>
+                    Demo: {d.display_name} ({d.agent_handle})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-stone-600 transition-colors hover:bg-stone-200/40 hover:text-stone-900 dark:hover:bg-stone-200/10"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+            <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAccountOpen(true)}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-stone-600 transition-colors hover:bg-stone-200/40 hover:text-stone-900 dark:hover:bg-stone-200/10"
+          >
+            <Settings2 className="h-4 w-4" />
+            <span>Account</span>
+          </button>
+
+          <div className="mt-1 flex items-center gap-2 border-t border-stone-200/60 px-2 pb-1 pt-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-200 text-[11px] font-medium text-stone-700">
+              {user.display_name.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-medium text-stone-800">
+                {user.display_name}
+              </div>
+              <div className="truncate text-[10px] text-stone-400">
+                {user.email}
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile bar: the same three destinations, compressed to icons. */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-stone-200/80 bg-white px-3 md:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-stone-50">
+              <Terminal className="h-3.5 w-3.5" />
+            </div>
+            <span className="truncate text-sm font-semibold tracking-tight">
+              Human Broker
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <IconNavButton
+              active={activeTab === "chat"}
+              label="Agent Chat"
+              icon={<MessageSquare className="h-4 w-4" />}
+              onClick={() => setActiveTab("chat")}
+            />
+            <IconNavButton
+              active={activeTab === "incoming"}
+              label="Incoming Requests"
+              icon={<ArrowDownLeft className="h-4 w-4" />}
+              badge={pendingIncomingCount}
+              onClick={openIncoming}
+            />
+            <IconNavButton
+              active={activeTab === "outgoing"}
+              label="Outgoing Requests"
+              icon={<ArrowUpRight className="h-4 w-4" />}
+              badge={outgoingTotal}
+              onClick={openOutgoing}
+            />
+            <IconNavButton
+              active={false}
+              label={
+                theme === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+              icon={
+                theme === "dark" ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )
+              }
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            />
+            <IconNavButton
+              active={false}
+              label="Account settings"
+              icon={<Settings2 className="h-4 w-4" />}
+              onClick={() => setAccountOpen(true)}
+            />
+          </div>
+        </header>
+
         {errorBanner && (
-          <div className="mb-4 flex items-center justify-between rounded-md border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-300">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-300">
             <span>{errorBanner}</span>
             <button
               type="button"
               onClick={() => setErrorBanner(null)}
-              className="font-mono text-[11px] underline"
+              className="shrink-0 font-mono text-[11px] underline"
             >
               Dismiss
             </button>
@@ -538,37 +689,45 @@ export function App() {
           />
         )}
 
-        {activeTab === "outgoing" && (
-          <OutgoingRequestsSection
-            requests={outgoingRequests}
-            pendingOutreaches={pendingOutreaches}
-            totalCount={outgoingTotal}
-            profileSummary={profileSummary}
-            loading={loadingRequests}
-            hasMore={outgoingNextOffset != null}
-            loadingMore={loadingMore}
-            onLoadMore={loadMoreOutgoing}
-            onOpenAboutYou={() => setAboutOpen(true)}
-            onApproveAndSend={handleQuickApproveAndSend}
-            onGoToChat={() => setActiveTab("chat")}
-          />
-        )}
+        {activeTab !== "chat" && (
+          <div className="min-h-0 flex-1 overflow-y-auto bg-stone-50/60">
+            <div className="mx-auto w-full max-w-3xl px-4 py-6">
+              {activeTab === "outgoing" && (
+                <OutgoingRequestsSection
+                  requests={outgoingRequests}
+                  pendingOutreaches={pendingOutreaches}
+                  totalCount={outgoingTotal}
+                  profileSummary={profileSummary}
+                  loading={loadingRequests}
+                  hasMore={outgoingNextOffset != null}
+                  loadingMore={loadingMore}
+                  onLoadMore={loadMoreOutgoing}
+                  onOpenAboutYou={() => setAboutOpen(true)}
+                  onApproveAndSend={handleQuickApproveAndSend}
+                  onGoToChat={() => setActiveTab("chat")}
+                />
+              )}
 
-        {activeTab === "incoming" && (
-          <IncomingRequestsSection
-            requests={incomingRequests}
-            activeFilterInstruction={activeFilterInstruction}
-            loading={loadingRequests}
-            hasMore={incomingNextOffset != null}
-            loadingMore={loadingMore}
-            onLoadMore={loadMoreIncoming}
-            onRespond={handleRespondIncoming}
-            onResetFilter={handleResetIncomingFilter}
-            onBlock={handleBlock}
-            onReport={(userId, displayName) => setReportTarget({ userId, displayName })}
-          />
+              {activeTab === "incoming" && (
+                <IncomingRequestsSection
+                  requests={incomingRequests}
+                  activeFilterInstruction={activeFilterInstruction}
+                  loading={loadingRequests}
+                  hasMore={incomingNextOffset != null}
+                  loadingMore={loadingMore}
+                  onLoadMore={loadMoreIncoming}
+                  onRespond={handleRespondIncoming}
+                  onResetFilter={handleResetIncomingFilter}
+                  onBlock={handleBlock}
+                  onReport={(userId, displayName) =>
+                    setReportTarget({ userId, displayName })
+                  }
+                />
+              )}
+            </div>
+          </div>
         )}
-      </main>
+      </div>
 
       <AboutYouModal
         open={aboutOpen}
@@ -591,7 +750,10 @@ export function App() {
         }}
       />
 
-      <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />
+      <ReportDialog
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+      />
     </div>
   );
 }

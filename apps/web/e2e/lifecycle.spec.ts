@@ -13,7 +13,7 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
   await expect(nav.getByRole("button", { name: /Agent Chat/i })).toBeVisible();
 
   // Ask the agent to find a designer, which triggers the first-request approval gate.
-  const composer = page.getByPlaceholder(/Tell your agent about yourself/i);
+  const composer = page.getByTestId("chat-composer");
   await composer.fill("Find me a product designer interested in calm AI interfaces and typography.");
   await composer.press("Enter");
 

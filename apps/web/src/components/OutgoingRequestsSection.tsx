@@ -10,7 +10,11 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react";
-import { type IntroductionRequestItem, type PendingOutreach, type ProfileSummary } from "@/lib/api";
+import {
+  type IntroductionRequestItem,
+  type PendingOutreach,
+  type ProfileSummary,
+} from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -27,7 +31,10 @@ interface OutgoingRequestsSectionProps {
   loadingMore: boolean;
   onLoadMore: () => void;
   onOpenAboutYou: () => void;
-  onApproveAndSend: (pendingOutreachId?: string, selectedRecipientIds?: string[]) => Promise<void>;
+  onApproveAndSend: (
+    pendingOutreachId?: string,
+    selectedRecipientIds?: string[],
+  ) => Promise<void>;
   onGoToChat: () => void;
 }
 
@@ -66,16 +73,17 @@ export function OutgoingRequestsSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
           <h2 className="text-base font-semibold text-stone-900">
             Outgoing Introduction Requests
           </h2>
           <p className="text-xs text-stone-500">
-            Requests initiated by your personal agent to other users&apos; agents.
+            Requests initiated by your personal agent to other users&apos;
+            agents.
           </p>
         </div>
-        <span className="font-mono text-xs text-stone-500">
+        <span className="shrink-0 pt-0.5 font-mono text-xs text-stone-500">
           {totalCount} sent
         </span>
       </div>
@@ -129,7 +137,9 @@ export function OutgoingRequestsSection({
               No outgoing requests yet
             </h3>
             <p className="text-xs text-stone-500 max-w-md mx-auto leading-relaxed">
-              Tell your personal agent in chat who you&apos;re looking to meet. It will search compatible profiles and send introduction requests to their agents.
+              Tell your personal agent in chat who you&apos;re looking to meet.
+              It will search compatible profiles and send introduction requests
+              to their agents.
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={onGoToChat}>
@@ -142,7 +152,11 @@ export function OutgoingRequestsSection({
           {requests.map((req) => {
             const isExpanded = expandedId === req.id;
             return (
-              <Card key={req.id} data-testid="outgoing-request-card" className="p-5 space-y-3 bg-white">
+              <Card
+                key={req.id}
+                data-testid="outgoing-request-card"
+                className="p-5 space-y-3 bg-white"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
@@ -192,20 +206,25 @@ export function OutgoingRequestsSection({
                 {req.status === "accepted" && req.counterparty_contact && (
                   <div className="rounded-md border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
                     <span className="font-medium">Connected — reach out: </span>
-                    <span className="font-mono">{req.counterparty_contact}</span>
+                    <span className="font-mono">
+                      {req.counterparty_contact}
+                    </span>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between pt-1 text-[11px] text-stone-400">
                   <span>
-                    Sent {new Date(req.created_at).toLocaleString([], {
+                    Sent{" "}
+                    {new Date(req.created_at).toLocaleString([], {
                       month: "short",
                       day: "numeric",
                       hour: "2-digit",
                       minute: "2-digit",
                     })}
                     {req.responded_at
-                      ? ` · Responded ${new Date(req.responded_at).toLocaleTimeString([], {
+                      ? ` · Responded ${new Date(
+                          req.responded_at,
+                        ).toLocaleTimeString([], {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}`
@@ -218,11 +237,13 @@ export function OutgoingRequestsSection({
                   >
                     {isExpanded ? (
                       <>
-                        Hide what you shared <ChevronUp className="h-3.5 w-3.5" />
+                        Hide what you shared{" "}
+                        <ChevronUp className="h-3.5 w-3.5" />
                       </>
                     ) : (
                       <>
-                        See what you shared <ChevronDown className="h-3.5 w-3.5" />
+                        See what you shared{" "}
+                        <ChevronDown className="h-3.5 w-3.5" />
                       </>
                     )}
                   </button>
@@ -233,7 +254,10 @@ export function OutgoingRequestsSection({
                     <div className="text-[11px] font-mono text-stone-400 mb-2">
                       What you shared with their agent:
                     </div>
-                    <ProfileSummaryView summary={req.sender_profile_summary} compact />
+                    <ProfileSummaryView
+                      summary={req.sender_profile_summary}
+                      compact
+                    />
                   </div>
                 )}
               </Card>
@@ -243,7 +267,12 @@ export function OutgoingRequestsSection({
       )}
       {hasMore && (
         <div className="flex justify-center pt-1">
-          <Button variant="outline" size="sm" onClick={onLoadMore} disabled={loadingMore}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onLoadMore}
+            disabled={loadingMore}
+          >
             {loadingMore ? "Loading..." : "Load older requests"}
           </Button>
         </div>

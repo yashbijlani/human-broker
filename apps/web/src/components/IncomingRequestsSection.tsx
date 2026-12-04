@@ -22,7 +22,10 @@ interface IncomingRequestsSectionProps {
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
-  onRespond: (requestId: string, decision: "accepted" | "declined") => Promise<void>;
+  onRespond: (
+    requestId: string,
+    decision: "accepted" | "declined",
+  ) => Promise<void>;
   onResetFilter: () => Promise<void>;
   onBlock: (userId: string, displayName: string) => void;
   onReport: (userId: string, displayName: string) => void;
@@ -44,7 +47,7 @@ export function IncomingRequestsSection({
 
   const handleDecision = async (
     id: string,
-    decision: "accepted" | "declined"
+    decision: "accepted" | "declined",
   ) => {
     setBusyId(id);
     try {
@@ -64,16 +67,17 @@ export function IncomingRequestsSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
           <h2 className="text-base font-semibold text-stone-900">
             Incoming Introduction Requests
           </h2>
           <p className="text-xs text-stone-500">
-            All requests received from other agents, ranked by your agent&apos;s compatibility evaluation. Lower-ranked requests are never hidden.
+            All requests received from other agents, ranked by your agent&apos;s
+            compatibility evaluation. Lower-ranked requests are never hidden.
           </p>
         </div>
-        <span className="font-mono text-xs text-stone-500">
+        <span className="shrink-0 pt-0.5 font-mono text-xs text-stone-500">
           {requests.length} total · all shown
         </span>
       </div>
@@ -84,10 +88,16 @@ export function IncomingRequestsSection({
             <Filter className="h-3.5 w-3.5 text-stone-700" />
             <span>
               Ranked by your chat instruction:{" "}
-              <strong className="font-medium">&ldquo;{activeFilterInstruction}&rdquo;</strong>
+              <strong className="font-medium">
+                &ldquo;{activeFilterInstruction}&rdquo;
+              </strong>
             </span>
           </div>
-          <Button variant="outline" size="sm" onClick={() => void onResetFilter()}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void onResetFilter()}
+          >
             <RotateCcw className="h-3 w-3" />
             Reset to default ranking
           </Button>
@@ -101,8 +111,9 @@ export function IncomingRequestsSection({
             No incoming introduction requests yet
           </h3>
           <p className="text-xs text-stone-500 max-w-md mx-auto leading-relaxed">
-            When another user&apos;s agent initiates an introduction request, your agent
-            evaluates compatibility against what it knows about you and ranks it here.
+            When another user&apos;s agent initiates an introduction request,
+            your agent evaluates compatibility against what it knows about you
+            and ranks it here.
           </p>
         </Card>
       ) : (
@@ -210,7 +221,9 @@ export function IncomingRequestsSection({
                 {/* Custom Chat Filter Note if active */}
                 {req.agent_custom_note && (
                   <div className="rounded border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
-                    <span className="font-medium text-stone-900">Agent Filter Note: </span>
+                    <span className="font-medium text-stone-900">
+                      Agent Filter Note:{" "}
+                    </span>
                     {req.agent_custom_note}
                   </div>
                 )}
@@ -278,7 +291,9 @@ export function IncomingRequestsSection({
                 {req.status === "accepted" && req.counterparty_contact && (
                   <div className="rounded-md border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
                     <span className="font-medium">Connected — reach out: </span>
-                    <span className="font-mono">{req.counterparty_contact}</span>
+                    <span className="font-mono">
+                      {req.counterparty_contact}
+                    </span>
                   </div>
                 )}
 
@@ -306,7 +321,12 @@ export function IncomingRequestsSection({
 
       {hasMore && (
         <div className="flex justify-center pt-1">
-          <Button variant="outline" size="sm" onClick={onLoadMore} disabled={loadingMore}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onLoadMore}
+            disabled={loadingMore}
+          >
             {loadingMore ? "Loading..." : "Load older requests"}
           </Button>
         </div>

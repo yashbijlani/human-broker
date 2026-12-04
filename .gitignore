@@ -13,6 +13,8 @@ node_modules/
 .next-build/
 dist/
 coverage/
+test-results/
+playwright-report/
 data/wiki/
 *.tsbuildinfo
 .DS_Store

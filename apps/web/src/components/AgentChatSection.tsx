@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, BookOpen, Send, Sparkles, Trash2 } from "lucide-react";
+import {
+  ArrowUp,
+  ArrowUpRight,
+  BookOpen,
+  Sparkles,
+  Terminal,
+  Trash2,
+} from "lucide-react";
 import {
   type ChatMessageItem,
   type PendingOutreach,
@@ -23,7 +30,7 @@ interface AgentChatSectionProps {
   onClearChat: () => Promise<void>;
   onQuickApproveAndSend: (
     pendingOutreachId?: string,
-    selectedRecipientIds?: string[]
+    selectedRecipientIds?: string[],
   ) => Promise<void>;
   onNavigateTab: (tab: "chat" | "outgoing" | "incoming") => void;
 }
@@ -34,6 +41,9 @@ const SUGGESTED_PROMPTS = [
   "Find me a product designer or frontend architect interested in calm AI interfaces.",
   "Summarize and rank my incoming requests by technical collaboration fit.",
 ];
+
+const COMPOSER_MIN_HEIGHT = 40;
+const COMPOSER_MAX_HEIGHT = 160;
 
 export function AgentChatSection({
   agentName,
@@ -79,25 +89,42 @@ export function AgentChatSection({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, sending]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = input.trim();
+  const resizeComposer = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, COMPOSER_MIN_HEIGHT), COMPOSER_MAX_HEIGHT)}px`;
+  };
+
+  const resetComposerHeight = () => {
+    if (composerRef.current) {
+      composerRef.current.style.height = `${COMPOSER_MIN_HEIGHT}px`;
+    }
+  };
+
+  const submit = async (raw: string) => {
+    const trimmed = raw.trim();
     if (!trimmed || sending) return;
     setInput("");
+    resetComposerHeight();
     await onSendMessage(trimmed);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submit(input);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      const trimmed = input.trim();
-      if (!trimmed || sending) return;
-      setInput("");
-      void onSendMessage(trimmed);
+      void submit(input);
     }
   };
 
-  const handleApproveClick = async (pendingId?: string, selectedIds?: string[]) => {
+  const handleApproveClick = async (
+    pendingId?: string,
+    selectedIds?: string[],
+  ) => {
     setApproving(true);
     try {
       await onQuickApproveAndSend(pendingId, selectedIds);
@@ -120,21 +147,26 @@ export function AgentChatSection({
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-7.5rem)] max-h-[820px]">
-      {/* Persistent Memory Status Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border border-b-0 border-stone-200/90 bg-white px-4 py-2.5">
-        <div className="flex items-center gap-2 text-xs text-stone-600">
-          <span className="h-2 w-2 rounded-full bg-emerald-50 dark:bg-emerald-950/400" />
-          <span className="font-medium text-stone-900">{agentName}</span>
-          <span className="font-mono text-[11px] text-stone-400">({agentHandle})</span>
-          <span className="text-stone-300">·</span>
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-white">
+      {/* Conversation bar: the agent's identity and the two things that act on the transcript. */}
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-stone-200/70 px-4">
+        <div className="flex min-w-0 items-center gap-2 text-xs text-stone-600">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+          <span className="truncate font-medium text-stone-900">
+            {agentName}
+          </span>
+          <span className="hidden font-mono text-[11px] text-stone-400 sm:inline">
+            ({agentHandle})
+          </span>
+          <span className="hidden text-stone-300 sm:inline">·</span>
           <button
             type="button"
             onClick={onOpenAboutYou}
-            className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-0.5 text-stone-500 transition-colors hover:border-stone-200 hover:bg-stone-50 hover:text-stone-900"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-transparent px-2 py-0.5 text-stone-500 transition-colors hover:border-stone-200 hover:bg-stone-50 hover:text-stone-900"
           >
             <BookOpen className="h-3.5 w-3.5" />
-            What your agent knows
+            <span className="hidden sm:inline">What your agent knows</span>
+            <span className="sm:hidden">Memory</span>
           </button>
         </div>
 
@@ -157,152 +189,199 @@ export function AgentChatSection({
                 ? "Click again to clear the conversation. Escape cancels."
                 : "Clear the visible conversation. What your agent knows stays."
             }
-            className={`w-28 justify-center ${
-              confirmingClear ? "text-stone-900" : "text-stone-500 hover:text-stone-900"
+            className={`w-28 shrink-0 justify-center ${
+              confirmingClear
+                ? "text-stone-900"
+                : "text-stone-500 hover:text-stone-900"
             }`}
           >
             <Trash2 className="h-3 w-3" />
-            {clearing ? "Clearing…" : confirmingClear ? "Confirm clear" : "Clear chat"}
+            {clearing
+              ? "Clearing…"
+              : confirmingClear
+                ? "Confirm clear"
+                : "Clear chat"}
           </Button>
         )}
       </div>
 
-      {/* Chat Stream */}
-      <div className="flex-1 overflow-y-auto border-x border-stone-200/90 bg-stone-50/60 px-4 py-5 space-y-4">
-        {messages.map((msg) => {
-          const isUser = msg.role === "user";
-          const meta = msg.metadata || {};
-
-          return (
-            <div
-              key={msg.id}
-              className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
-            >
-              <div className="flex items-center gap-1.5 mb-1 px-1">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-                  {isUser ? "You" : agentHandle}
-                </span>
-                {meta.wiki_updated && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-stone-200/70 px-2 py-0.5 text-[10px] font-medium text-stone-700">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    Updated what your agent knows
-                    {meta.wiki_change_summary ? ` · ${meta.wiki_change_summary}` : ""}
-                  </span>
-                )}
+      {/* Transcript: a centered reading column, not a boxed widget. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
+          {messages.length === 0 && !sending && (
+            <div className="mx-auto flex w-full max-w-xl flex-col items-center py-14 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-stone-50">
+                <Sparkles className="h-5 w-5" />
               </div>
+              <h1 className="mt-5 text-2xl font-semibold tracking-tight text-stone-900">
+                What should we look for?
+              </h1>
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-stone-500">
+                I&apos;m {agentName}. Tell me about yourself and who you&apos;d
+                like to meet — I&apos;ll search quietly and ask before anything
+                is sent.
+              </p>
+              <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
+                {SUGGESTED_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void submit(prompt)}
+                    className="rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-left text-xs leading-relaxed text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-              <div
-                className={`max-w-2xl rounded-lg px-4 py-3 text-sm ${
-                  isUser
-                    ? "bg-stone-900 text-stone-50 dark:bg-stone-300 dark:text-stone-950"
-                    : "bg-white border border-stone-200/90 text-stone-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
-                }`}
-              >
-                {isUser ? (
-                  <p className="whitespace-pre-wrap leading-relaxed text-[13.5px]">
-                    {msg.content}
-                  </p>
-                ) : (
-                  <MarkdownView content={msg.content} />
-                )}
+          {messages.map((msg) => {
+            const isUser = msg.role === "user";
+            const meta = msg.metadata || {};
 
-                {/* First outgoing request: review what is shared, deselect, approve */}
-                {!isUser && meta.requires_profile_approval && !profileApproved && (
-                  <ApprovalCard
-                    candidates={meta.matched_candidates ?? []}
-                    pendingId={meta.pending_outreach_id ?? ""}
-                    summary={profileSummary}
-                    busy={approving}
-                    onApprove={(ids) => handleApproveClick(meta.pending_outreach_id, ids)}
-                    onReviewSummary={onOpenAboutYou}
-                  />
-                )}
+            if (isUser) {
+              return (
+                <div key={msg.id} className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-stone-100 px-4 py-2.5 text-[13.5px] leading-relaxed text-stone-900 dark:bg-stone-200/70">
+                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                  </div>
+                </div>
+              );
+            }
 
-                {/* Dispatched Requests Action Pill */}
-                {!isUser &&
-                  meta.dispatched_requests &&
-                  meta.dispatched_requests.length > 0 && (
-                    <div className="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2">
+            return (
+              <div key={msg.id} className="flex gap-3">
+                <div className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-stone-50 sm:flex">
+                  <Terminal className="h-3.5 w-3.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  {meta.wiki_updated && (
+                    <div className="mb-2 inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      Updated what your agent knows
+                      {meta.wiki_change_summary
+                        ? ` · ${meta.wiki_change_summary}`
+                        : ""}
+                    </div>
+                  )}
+
+                  <div className="text-[13.5px] leading-relaxed text-stone-800">
+                    <MarkdownView content={msg.content} />
+                  </div>
+
+                  {/* First outgoing request: review what is shared, deselect, approve */}
+                  {meta.requires_profile_approval && !profileApproved && (
+                    <ApprovalCard
+                      candidates={meta.matched_candidates ?? []}
+                      pendingId={meta.pending_outreach_id ?? ""}
+                      summary={profileSummary}
+                      busy={approving}
+                      onApprove={(ids) =>
+                        handleApproveClick(meta.pending_outreach_id, ids)
+                      }
+                      onReviewSummary={onOpenAboutYou}
+                    />
+                  )}
+
+                  {/* Dispatched Requests Action Pill */}
+                  {meta.dispatched_requests &&
+                    meta.dispatched_requests.length > 0 && (
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
+                        <span className="text-xs text-stone-500">
+                          {meta.dispatched_requests.length} introduction
+                          request(s) sent to recipient agent(s)
+                        </span>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => onNavigateTab("outgoing")}
+                        >
+                          View Outgoing Requests
+                          <ArrowUpRight className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    )}
+
+                  {/* Incoming Re-ranked Action Pill */}
+                  {meta.incoming_reordered && (
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
                       <span className="text-xs text-stone-500">
-                        {meta.dispatched_requests.length} introduction request(s) sent to recipient agent(s)
+                        Incoming requests ranked by your preference
                       </span>
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => onNavigateTab("outgoing")}
+                        onClick={() => onNavigateTab("incoming")}
                       >
-                        View Outgoing Requests
+                        View Incoming Requests
                         <ArrowUpRight className="h-3 w-3" />
                       </Button>
                     </div>
                   )}
+                </div>
+              </div>
+            );
+          })}
 
-                {/* Incoming Re-ranked Action Pill */}
-                {!isUser && meta.incoming_reordered && (
-                  <div className="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2">
-                    <span className="text-xs text-stone-500">
-                      Incoming requests ranked by your preference
-                    </span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => onNavigateTab("incoming")}
-                    >
-                      View Incoming Requests
-                      <ArrowUpRight className="h-3 w-3" />
-                    </Button>
-                  </div>
-                )}
+          {sending && (
+            <div className="flex gap-3">
+              <div className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-stone-50 sm:flex">
+                <Terminal className="h-3.5 w-3.5" />
+              </div>
+              <div className="flex items-center gap-1 pt-1.5">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.24s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.12s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" />
+                <span className="ml-1.5 font-mono text-[11px] text-stone-400">
+                  {agentHandle} is thinking…
+                </span>
               </div>
             </div>
-          );
-        })}
+          )}
 
-        {sending && (
-          <div className="flex items-start">
-            <div className="rounded-lg border border-stone-200 bg-white px-4 py-2.5 text-xs text-stone-500 font-mono animate-pulse">
-              {agentHandle} is thinking...
-            </div>
-          </div>
-        )}
-        <div ref={bottomRef} />
+          <div ref={bottomRef} />
+        </div>
       </div>
 
-      {/* Suggested Prompts + Input Composer */}
-      <div className="rounded-b-lg border border-stone-200/90 bg-white p-3 space-y-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {SUGGESTED_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              disabled={sending}
-              onClick={() => void onSendMessage(prompt)}
-              className="shrink-0 rounded-full border border-stone-200 bg-stone-50/80 hover:bg-stone-100 px-2.5 py-1 text-[11px] text-stone-600 transition-colors"
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex items-end gap-2">
-          <Textarea
-            ref={composerRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Tell your agent about yourself, who you want to meet, or how to rank incoming requests..."
-            className="min-h-[54px] max-h-32 resize-none text-[13.5px]"
-            disabled={sending}
-          />
-          <Button
-            type="submit"
-            disabled={sending || !input.trim()}
-            className="h-[54px] px-4 shrink-0"
+      {/* Composer: docked at the bottom of the viewport, centered with the transcript. */}
+      <div className="shrink-0 bg-white px-4 pb-4 pt-2">
+        <div className="mx-auto w-full max-w-3xl">
+          <form
+            onSubmit={handleSubmit}
+            className="flex items-end gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-colors focus-within:border-stone-300"
           >
-            <Send className="h-4 w-4" />
-            <span>Send</span>
-          </Button>
-        </form>
+            <Textarea
+              ref={composerRef}
+              data-testid="chat-composer"
+              aria-label="Message your agent"
+              rows={1}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                resizeComposer(e.currentTarget);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder="Tell me who you want to meet…"
+              className="min-h-[40px] max-h-40 resize-none border-0 bg-transparent px-2 py-2 text-[13.5px] shadow-none focus-visible:ring-0"
+              disabled={sending}
+            />
+            <Button
+              type="submit"
+              size="icon"
+              disabled={sending || !input.trim()}
+              className="h-9 w-9 shrink-0 rounded-full"
+              title="Send message"
+              aria-label="Send message"
+            >
+              <ArrowUp className="h-4 w-4" />
+            </Button>
+          </form>
+          <p className="mt-2 text-center text-[10.5px] text-stone-400">
+            Enter to send · Shift+Enter for a new line
+          </p>
+        </div>
       </div>
     </div>
   );
