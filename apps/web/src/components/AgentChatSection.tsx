@@ -54,6 +54,26 @@ export function AgentChatSection({
   const [clearing, setClearing] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Opening the chat should put the cursor where the human types, not just show the tab.
+  useEffect(() => {
+    composerRef.current?.focus();
+  }, []);
+
+  // A half-armed clear button is a trap: Escape or a few idle seconds disarms it.
+  useEffect(() => {
+    if (!confirmingClear) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmingClear(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const timer = window.setTimeout(() => setConfirmingClear(false), 6000);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.clearTimeout(timer);
+    };
+  }, [confirmingClear]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -116,42 +136,32 @@ export function AgentChatSection({
           </button>
         </div>
 
-        {messages.length > 0 && !confirmingClear && (
+        {messages.length > 0 && (
+          // The same button confirms in place: the second click lands under the cursor, so
+          // clearing never requires moving the pointer across the header.
           <Button
-            variant="ghost"
+            variant={confirmingClear ? "secondary" : "ghost"}
             size="sm"
-            onClick={() => setConfirmingClear(true)}
+            onClick={() => {
+              if (confirmingClear) {
+                void handleClearClick();
+              } else {
+                setConfirmingClear(true);
+              }
+            }}
             disabled={clearing || sending}
-            className="text-stone-500 hover:text-stone-900"
+            title={
+              confirmingClear
+                ? "Click again to clear the conversation. Escape cancels."
+                : "Clear the visible conversation. What your agent knows stays."
+            }
+            className={`w-28 justify-center ${
+              confirmingClear ? "text-stone-900" : "text-stone-500 hover:text-stone-900"
+            }`}
           >
             <Trash2 className="h-3 w-3" />
-            Clear chat
+            {clearing ? "Clearing…" : confirmingClear ? "Confirm clear" : "Clear chat"}
           </Button>
-        )}
-        {confirmingClear && (
-          <div className="flex items-center gap-2 rounded-md border border-stone-200 bg-stone-50 px-2 py-1">
-            <span className="text-[11px] text-stone-600">
-              Clear this conversation? Your agent keeps what it learned.
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmingClear(false)}
-              disabled={clearing}
-              className="h-6 px-2 text-[11px] text-stone-500 hover:text-stone-900"
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleClearClick()}
-              disabled={clearing}
-              className="h-6 px-2 text-[11px]"
-            >
-              {clearing ? "Clearing…" : "Clear"}
-            </Button>
-          </div>
         )}
       </div>
 
@@ -274,6 +284,7 @@ export function AgentChatSection({
 
         <form onSubmit={handleSubmit} className="flex items-end gap-2">
           <Textarea
+            ref={composerRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}

@@ -417,7 +417,7 @@ export function App() {
             >
               <ArrowDownLeft className="h-3.5 w-3.5" />
               <span>Incoming Requests</span>
-              {incomingRequests.length > 0 && (
+              {pendingIncomingCount > 0 && (
                 <span
                   className={`ml-0.5 rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
                     pendingIncomingCount > 0
@@ -425,7 +425,7 @@ export function App() {
                       : "bg-stone-200/90 text-stone-700"
                   }`}
                 >
-                  {incomingRequests.length}
+                  {pendingIncomingCount}
                 </span>
               )}
               {newIncoming > 0 && (
