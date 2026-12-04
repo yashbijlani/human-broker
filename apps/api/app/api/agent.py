@@ -1,4 +1,9 @@
+import asyncio
+import contextlib
+import json
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -117,6 +122,99 @@ async def send_chat_message(
     if engine.pending_compatibility_ids:
         background.add_task(enrich_compatibility, engine.pending_compatibility_ids)
     return result
+
+
+def _sse(event: str, data) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
+
+
+@router.post("/chat/stream")
+async def stream_chat_message(
+    payload: ChatTurnRequest,
+    request: Request,
+    background: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("chat")),
+    __: None = Depends(within_llm_budget),
+):
+    """Same turn as POST /chat, with server-sent stage events while it runs.
+
+    The expensive part is a model call that produces a structured document, so token-level
+    streaming is not available; what the browser needs is proof of progress instead of eight
+    seconds of silence.
+    """
+    req_id = getattr(request.state, "request_id", None)
+    engine = PersonalAgentEngine(db=db, request_id=req_id)
+    queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue()
+
+    async def on_stage(stage: str) -> None:
+        await queue.put(("stage", stage))
+
+    async def run() -> None:
+        try:
+            result = await engine.process_chat_message(
+                user=current_user,
+                content=payload.content,
+                auto_approve_profile=payload.auto_approve_profile,
+                on_stage=on_stage,
+            )
+            await db.commit()
+            if engine.notifications:
+                background.add_task(send_incoming_notifications, engine.notifications)
+            if engine.pending_compatibility_ids:
+                background.add_task(enrich_compatibility, engine.pending_compatibility_ids)
+            await queue.put(("result", result))
+        except AppError as exc:
+            with contextlib.suppress(Exception):
+                await db.rollback()
+            await queue.put(
+                ("error", {"code": exc.code, "message": exc.message, "status": exc.status})
+            )
+        except Exception:
+            with contextlib.suppress(Exception):
+                await db.rollback()
+            await queue.put(
+                (
+                    "error",
+                    {
+                        "code": "chat_failed",
+                        "message": "The agent could not finish that turn. Please try again.",
+                        "status": 500,
+                    },
+                )
+            )
+
+    task = asyncio.create_task(run())
+
+    async def events():
+        yield _sse("stage", {"stage": "thinking"})
+        try:
+            while True:
+                kind, value = await queue.get()
+                if kind == "stage":
+                    yield _sse("stage", {"stage": value})
+                elif kind == "result":
+                    yield _sse("message", value)
+                    break
+                else:
+                    yield _sse("error", value)
+                    break
+        finally:
+            if not task.done():
+                task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.delete("/chat")

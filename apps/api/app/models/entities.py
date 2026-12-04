@@ -38,6 +38,9 @@ class User(UUIDMixin, TimestampMixin, Base):
     # Off means every search comes back as a draft the human sends by hand. The switch exists
     # for people who would rather their agent dispatch as soon as it has good candidates.
     auto_send_outreach: Mapped[bool] = mapped_column(Boolean, default=False)
+    # First-party/operator accounts can exceed the daily outreach ceiling. The ceiling still
+    # protects the model budget and other accounts.
+    unlimited_outreach: Mapped[bool] = mapped_column(Boolean, default=False)
     # Optional contact detail shared only after both sides agree to connect.
     contact_note: Mapped[str | None] = mapped_column(String(240), nullable=True)
     incoming_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

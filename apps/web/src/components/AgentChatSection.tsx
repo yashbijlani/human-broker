@@ -25,6 +25,7 @@ interface AgentChatSectionProps {
   messages: ChatMessageItem[];
   pendingOutreaches: PendingOutreach[];
   sending: boolean;
+  stage?: string | null;
   onSendMessage: (content: string) => Promise<void>;
   onOpenAboutYou: () => void;
   onClearChat: () => Promise<void>;
@@ -45,6 +46,15 @@ const SUGGESTED_PROMPTS = [
 const COMPOSER_MIN_HEIGHT = 40;
 const COMPOSER_MAX_HEIGHT = 160;
 
+const STAGE_LABELS: Record<string, string> = {
+  thinking: "Thinking…",
+  reading: "Reading that…",
+  remembering: "Updating what I know about you…",
+  searching: "Looking through profiles…",
+  ranking: "Choosing the right people…",
+  writing: "Writing…",
+};
+
 export function AgentChatSection({
   agentName,
   agentHandle,
@@ -53,6 +63,7 @@ export function AgentChatSection({
   messages,
   pendingOutreaches,
   sending,
+  stage,
   onSendMessage,
   onOpenAboutYou,
   onClearChat,
@@ -336,8 +347,8 @@ export function AgentChatSection({
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.24s]" />
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.12s]" />
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" />
-                <span className="ml-1.5 font-mono text-[11px] text-stone-400">
-                  {agentHandle} is thinking…
+                <span className="ml-1.5 text-[11px] text-stone-400">
+                  {(stage && STAGE_LABELS[stage]) ?? `${agentHandle} is thinking…`}
                 </span>
               </div>
             </div>

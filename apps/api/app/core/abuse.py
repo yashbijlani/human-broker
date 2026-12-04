@@ -16,6 +16,8 @@ def _since(hours: int) -> datetime:
 
 
 async def enforce_outreach_daily_cap(db: AsyncSession, sender: User) -> None:
+    if sender.unlimited_outreach:
+        return
     cap = get_settings().outreach_daily_cap
     if cap <= 0:
         return

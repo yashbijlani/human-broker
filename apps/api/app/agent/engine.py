@@ -99,7 +99,11 @@ RERANK_MAX_LOADED = 500
 # A human can ask for more introductions than the default, but the request path and prompt
 # stay bounded. The DB daily outreach cap is the separate hard ceiling.
 MAX_REQUESTED_RESULTS = 10
-CANDIDATE_PROFILE_CHARS = 2000
+
+# The ranking call used to send both full profiles: ~26k characters for a ten-person ask, which
+# is why a flash model needed eight seconds. A compact structured view carries the matching
+# signal at a fraction of the tokens.
+CANDIDATE_FIELD_CHARS = 90
 
 # Chat history is a log, not the model's memory (only the last few turns are sent). Keep it
 # bounded so a very long conversation cannot grow the database without limit.
@@ -117,6 +121,82 @@ GREETING_REPLY = (
     "Start wherever is easiest: what you're working on, what you're good at, or who you'd "
     "like to meet."
 )
+
+
+async def _emit_stage(on_stage, stage: str) -> None:
+    """Progress for the streaming UI. A broken listener must never break the turn."""
+    if on_stage is None:
+        return
+    try:
+        await on_stage(stage)
+    except Exception:
+        return
+
+
+def _compact_items(values, limit: int, item_chars: int = CANDIDATE_FIELD_CHARS) -> list[str]:
+    out: list[str] = []
+    for value in (values or [])[:limit]:
+        text = str(value).strip()
+        if text:
+            out.append(text[:item_chars])
+    return out
+
+
+def _profile_summary_snippet(markdown: str, limit: int = 240) -> str:
+    """The prose summary only — enough for nuance, not the whole document."""
+    match = re.search(r"^##\s+Summary\s*$", markdown or "", re.MULTILINE)
+    text = markdown[match.end() :] if match else (markdown or "")
+    following = re.search(r"^##\s+", text, re.MULTILINE)
+    if following:
+        text = text[: following.start()]
+    return " ".join(text.split())[:limit]
+
+
+def _compact_sender(profile: Profile) -> dict:
+    """The matching signal from the sender's profile, without the prose.
+
+    The full Markdown is read by humans and by the wiki; ranking only needs the typed fields.
+    """
+    data = profile.structured_data or {}
+    return {
+        "headline": (profile.headline or "")[:200],
+        "summary": _profile_summary_snippet(profile.profile_markdown, 300),
+        "location": str(data.get("location") or "")[:80],
+        "interests": _compact_items(data.get("interests"), 4),
+        "skills": _compact_items(data.get("skills"), 4),
+        "goals": _compact_items(data.get("goals"), 3),
+        "personality": _compact_items(data.get("personality"), 3),
+        "preferences": _compact_items(data.get("preferences"), 2),
+        "looking_for": _compact_items(data.get("looking_for"), 3),
+    }
+
+
+def _compact_candidate(candidate: dict) -> dict:
+    data = candidate.get("structured") or {}
+    return {
+        "user_id": candidate["user_id"],
+        "display_name": sanitize_untrusted(candidate["display_name"], 80),
+        "headline": sanitize_untrusted(candidate["headline"] or "", 160),
+        "summary": sanitize_untrusted(
+            candidate.get("profile_summary") or "", 240
+        ),
+        "location": str(data.get("location") or "")[:80],
+        "interests": [
+            sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
+            for v in _compact_items(data.get("interests"), 4)
+        ],
+        "skills": [
+            sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
+            for v in _compact_items(data.get("skills"), 4)
+        ],
+        "goals": [
+            sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
+            for v in _compact_items(data.get("goals"), 2)
+        ],
+        "matched_terms": [
+            sanitize_untrusted(v, 40) for v in (candidate.get("matched_terms") or [])[:5]
+        ],
+    }
 
 
 class PersonalAgentEngine:
@@ -361,6 +441,7 @@ class PersonalAgentEngine:
         sender: User,
         sender_profile: Profile,
         criteria: SearchCriteria,
+        on_stage=None,
     ) -> tuple[list[dict], str]:
         """Discovers candidates via a bounded full-text prefilter, then ranks them with the agent."""
         started = time.perf_counter()
@@ -370,6 +451,7 @@ class PersonalAgentEngine:
         blocked_ids = await blocked_recipient_ids(self.db, sender)
         blocked_ids |= await blocked_user_ids(self.db, sender.id)
 
+        await _emit_stage(on_stage, "searching")
         lexical_rows = await self._lexical_recall(query_text, sender.id)
 
         # --- Semantic recall (pgvector), fused with lexical via Reciprocal Rank Fusion ---
@@ -509,6 +591,8 @@ class PersonalAgentEngine:
                     "agent_handle": candidate_user.agent_handle,
                     "headline": cand_profile.headline,
                     "profile_markdown": cand_markdown,
+                    "profile_summary": _profile_summary_snippet(cand_markdown),
+                    "structured": cand_profile.structured_data or {},
                     "heuristic_score": score["heuristic_score"],
                     "matched_terms": score["matched_terms"],
                     "location_match": score["location_match"],
@@ -532,18 +616,8 @@ class PersonalAgentEngine:
             return [], "I searched the network, but there are no other profiles available to match with yet."
 
         gw = self._gateway(sender.id, "evaluate_candidates")
-        candidates_for_prompt = [
-            {
-                **candidate,
-                # Keep the ranking prompt bounded: its size (and latency) must not scale
-                # with how many people the human asked to see.
-                "profile_markdown": wrap_untrusted(
-                    "candidate_profile",
-                    candidate["profile_markdown"][:CANDIDATE_PROFILE_CHARS],
-                ),
-            }
-            for candidate in top_pool
-        ]
+        candidates_for_prompt = [_compact_candidate(candidate) for candidate in top_pool]
+        await _emit_stage(on_stage, "ranking")
         try:
             eval_batch = await gw.structured_output(
                 [
@@ -551,16 +625,20 @@ class PersonalAgentEngine:
                         role="system",
                         content=(
                             "You are the user's personal AI agent on Human Broker. "
-                            "Evaluate the candidate profiles against your user's `profile.md` and search criteria. "
+                            "Match the candidates against your human's structured profile and search "
+                            "criteria. You get compact typed facts, not prose: rank on interests, "
+                            "skills, goals, location and what they are looking for. "
                             f"Rank the best matches (up to {len(top_pool)} candidates) and write a specific, "
                             "grounded `sender_reason` explaining why you selected each person. "
+                            "Keep every reason to one sentence under 240 characters, and "
+                            "`agent_summary_to_user` to one short sentence. "
                             "Address your human directly as `you`.\n\n" + UNTRUSTED_RULES
                         ),
                     ),
                     ChatMessage(
                         role="user",
                         content=(
-                            f"SENDER_PROFILE:\n```markdown\n{sender_profile.profile_markdown}\n```\n\n"
+                            f"SENDER_PROFILE (compact):\n{json.dumps(_compact_sender(sender_profile))}\n\n"
                             f"SEARCH_CRITERIA:\n{criteria.model_dump_json(indent=2)}\n\n"
                             f"CANDIDATES_JSON:\n{json.dumps(candidates_for_prompt)}"
                         ),
@@ -1492,11 +1570,13 @@ class PersonalAgentEngine:
         user: User,
         content: str,
         auto_approve_profile: bool = False,
+        on_stage=None,
     ) -> dict:
         """Main entry point when a human talks to their personal agent."""
         started = time.perf_counter()
         timings: dict[str, float] = {}
         last_stage = started
+        await _emit_stage(on_stage, "thinking")
         profile = await self.ensure_profile(user)
         history = await self.get_conversation_history(user.id, limit=20)
         recent_dicts = [{"role": m.role, "content": m.content} for m in history[-8:]]
@@ -1518,6 +1598,7 @@ class PersonalAgentEngine:
             profile.wiki_log += format_log_entry("approve", "User reviewed and approved profile.md for agent sharing")
 
         # 2. Classify intent
+        await _emit_stage(on_stage, "reading")
         classification = await self._classify_turn(user, content)
         timings["classify_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         last_stage = time.perf_counter()
@@ -1532,6 +1613,7 @@ class PersonalAgentEngine:
             classification.shared_new_personal_info
             or classification.intent == "chat_and_learn"
         ):
+            await _emit_stage(on_stage, "remembering")
             gw = self._gateway(user.id, "wiki_ingest")
             synthesis = await ingest_turn_into_wiki(
                 gateway=gw,
@@ -1633,6 +1715,7 @@ class PersonalAgentEngine:
                 sender=user,
                 sender_profile=profile,
                 criteria=criteria,
+                on_stage=on_stage,
             )
             timings["discover_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
             last_stage = time.perf_counter()
@@ -1734,14 +1817,16 @@ class PersonalAgentEngine:
                 reply_text = ai_res.content
 
         timings["respond_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
+        # This module uses stdlib logging, where `extra=` is invisible and kwargs are a
+        # TypeError. Format the numbers into the message so they survive to Render.
+        stages = " ".join(f"{name}={value}" for name, value in timings.items())
         logger.info(
-            "chat.turn",
-            extra={
-                "intent": classification.intent,
-                "total_ms": round((time.perf_counter() - started) * 1000, 1),
-                **timings,
-            },
+            "chat.turn intent=%s total_ms=%s %s",
+            classification.intent,
+            round((time.perf_counter() - started) * 1000, 1),
+            stages,
         )
+        await _emit_stage(on_stage, "writing")
 
         assistant_msg = AgentMessage(
             user_id=user.id,

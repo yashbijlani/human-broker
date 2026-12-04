@@ -81,12 +81,13 @@ class SenderCandidateMatch(BaseModel):
     candidate_user_id: str
     match_score: int = Field(ge=0, le=100, default=82)
     should_request_intro: bool = True
-    sender_reason: str
+    # A reason is a sentence, not an essay: output length is most of this call's latency.
+    sender_reason: str = Field(max_length=400)
 
 
 class SenderEvaluationBatch(BaseModel):
     selected_matches: list[SenderCandidateMatch] = Field(default_factory=list)
-    agent_summary_to_user: str
+    agent_summary_to_user: str = Field(default="", max_length=280)
 
 
 class CompatibilityEvaluation(BaseModel):

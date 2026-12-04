@@ -11,6 +11,14 @@ const TOKEN_STORAGE_KEY = "human_broker_auth_token";
 // when the SPA is hosted separately from the API.
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
+export interface ChatTurnResponse {
+  user_message: ChatMessageItem;
+  assistant_message: ChatMessageItem;
+  profile_summary: ProfileSummary;
+  profile_approved: boolean;
+  profile_version: number;
+}
+
 export interface UserSummary {
   id: string;
   email: string;
@@ -271,16 +279,71 @@ export const api = {
     }>("/agent/chat"),
 
   sendChatMessage: (content: string, autoApproveProfile = false) =>
-    apiFetch<{
-      user_message: ChatMessageItem;
-      assistant_message: ChatMessageItem;
-      profile_summary: ProfileSummary;
-      profile_approved: boolean;
-      profile_version: number;
-    }>("/agent/chat", {
+    apiFetch<ChatTurnResponse>("/agent/chat", {
       method: "POST",
       body: JSON.stringify({ content, auto_approve_profile: autoApproveProfile }),
     }),
+
+  // Same turn, but the server narrates its stages over SSE so an eight-second model call is
+  // not eight seconds of nothing.
+  sendChatMessageStream: async (
+    content: string,
+    onStage?: (stage: string) => void,
+    autoApproveProfile = false,
+  ): Promise<ChatTurnResponse> => {
+    const localToken = getStoredToken();
+    const token =
+      localToken ?? (isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(`${API_BASE}/api/agent/chat/stream`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ content, auto_approve_profile: autoApproveProfile }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (!res.ok) {
+      const payload = await res.json().catch(() => ({}));
+      const message =
+        payload?.error?.message || payload?.detail || `Request failed (${res.status})`;
+      throw new Error(message);
+    }
+    if (!res.body) throw new Error("Streaming is not available in this browser.");
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let result: ChatTurnResponse | null = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary >= 0) {
+        const frame = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        boundary = buffer.indexOf("\n\n");
+
+        let event = "message";
+        let data = "";
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        }
+        if (!data) continue;
+        const parsed = JSON.parse(data);
+        if (event === "stage") onStage?.(parsed.stage as string);
+        else if (event === "error") throw new Error(parsed.message || "The agent failed.");
+        else if (event === "message") result = parsed as ChatTurnResponse;
+      }
+    }
+
+    if (!result) throw new Error("The agent stopped before answering. Please try again.");
+    return result;
+  },
 
   clearChat: () =>
     apiFetch<{ cleared: number }>("/agent/chat", {

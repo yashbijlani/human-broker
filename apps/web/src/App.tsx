@@ -151,6 +151,7 @@ export function App() {
     [],
   );
   const [sendingChat, setSendingChat] = useState(false);
+  const [chatStage, setChatStage] = useState<string | null>(null);
 
   // Requests state
   const [outgoingRequests, setOutgoingRequests] = useState<
@@ -287,9 +288,10 @@ export function App() {
 
   const handleSendMessage = async (content: string) => {
     setSendingChat(true);
+    setChatStage("thinking");
     setErrorBanner(null);
     try {
-      const res = await api.sendChatMessage(content);
+      const res = await api.sendChatMessageStream(content, setChatStage);
       setMessages((prev) => [...prev, res.user_message, res.assistant_message]);
       setProfileSummary(res.profile_summary);
       setProfileApproved(res.profile_approved);
@@ -315,6 +317,7 @@ export function App() {
       );
     } finally {
       setSendingChat(false);
+      setChatStage(null);
     }
   };
 
@@ -681,6 +684,7 @@ export function App() {
             messages={messages}
             pendingOutreaches={pendingOutreaches}
             sending={sendingChat}
+            stage={chatStage}
             onSendMessage={handleSendMessage}
             onOpenAboutYou={() => setAboutOpen(true)}
             onClearChat={handleClearChat}
