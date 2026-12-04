@@ -28,6 +28,8 @@ router = APIRouter(prefix="/account", tags=["account"])
 class PreferencesPayload(BaseModel):
     notifications_enabled: bool | None = None
     contact_note: str | None = Field(default=None, max_length=240)
+    # Off keeps every search as a draft; on lets the agent send as soon as it has picks.
+    auto_send_outreach: bool | None = None
 
 
 @router.get("/export")
@@ -144,10 +146,13 @@ async def update_account_preferences(
         current_user.notifications_enabled = payload.notifications_enabled
     if payload.contact_note is not None:
         current_user.contact_note = payload.contact_note.strip()[:240] or None
+    if payload.auto_send_outreach is not None:
+        current_user.auto_send_outreach = payload.auto_send_outreach
     await db.commit()
     return {
         "notifications_enabled": current_user.notifications_enabled,
         "contact_note": current_user.contact_note,
+        "auto_send_outreach": current_user.auto_send_outreach,
     }
 
 

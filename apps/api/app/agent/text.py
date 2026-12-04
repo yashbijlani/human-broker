@@ -298,6 +298,11 @@ _RESULT_NOUNS = (
     "introduction",
     "candidates",
     "candidate",
+    "recommendations",
+    "recommendation",
+    "recs",
+    "suggestions",
+    "suggestion",
     "humans",
     "folks",
 )
@@ -317,6 +322,10 @@ def requested_result_count(text: str, *, default: int = 5, cap: int = 10) -> int
     match = re.search(rf"\b(\d{{1,2}})\s+{_RESULT_NOUN_PATTERN}\b", lower)
     if match:
         return max(1, min(int(match.group(1)), cap))
+    # "give me 10" is a count even without a noun.
+    bare = re.search(r"\b(?:give|show|find|send|get)\s+me\s+(\d{1,2})\b", lower)
+    if bare:
+        return max(1, min(int(bare.group(1)), cap))
     for word, value in _NUMBER_WORDS.items():
         if re.search(rf"\b{word}\s+{_RESULT_NOUN_PATTERN}\b", lower):
             return max(1, min(value, cap))
@@ -590,6 +599,51 @@ def is_incoming_decision(text: str) -> bool:
     return any(marker in lower for marker in _INCOMING_DECISION_CONTEXT)
 
 
+# "drop Nadia", "keep only the designers", "send the rest" act on the candidates already
+# picked. The agent must not start a new search when the human is refining an existing draft.
+_DRAFT_OPENING_VERB_RE = re.compile(
+    r"^(?:please\s+)?(drop|remove|skip|exclude|cut|keep|send|filter|shortlist)\b",
+    re.IGNORECASE,
+)
+_DRAFT_VERB_RE = re.compile(
+    r"\b(drop|remove|skip|exclude|cut|keep|only|just|send|filter|shortlist)\b",
+    re.IGNORECASE,
+)
+_DRAFT_CONTEXT = (
+    "them",
+    "those",
+    "these",
+    "picks",
+    "candidates",
+    "shortlist",
+    "the list",
+    "everyone",
+    "all of",
+    "people who",
+    "anyone who",
+    "the rest",
+    "selected",
+)
+
+
+def is_outgoing_draft_instruction(text: str) -> bool:
+    """True when the message refines the draft that is waiting for approval."""
+    lower = (text or "").lower().strip()
+    if not lower:
+        return False
+    # Incoming decisions belong to the other inbox, and a fresh "send an introduction to X"
+    # is a new search, not an edit of the current shortlist.
+    if is_incoming_decision(lower):
+        return False
+    if any(phrase in lower for phrase in ("send a request", "send an introduction", "send introduction")):
+        return False
+    if _DRAFT_OPENING_VERB_RE.match(lower):
+        return True
+    if not _DRAFT_VERB_RE.search(lower):
+        return False
+    return any(marker in lower for marker in _DRAFT_CONTEXT)
+
+
 def is_greeting(user_text: str) -> bool:
     """An opening message: a bare greeting or a question about what the agent is for."""
     stripped = (user_text or "").strip()
@@ -618,7 +672,7 @@ def is_general_question(user_text: str) -> bool:
     return _PERSONAL_CONTEXT_RE.search(text) is None
 
 
-def classify_user_message(user_text: str):
+def classify_user_message(user_text: str, *, has_pending_outreach: bool = False):
     """Fast deterministic intent classification; imported lazily to avoid cycles."""
     from app.agent.protocol import AgentIntentClassification
 
@@ -649,6 +703,13 @@ def classify_user_message(user_text: str):
             intent="manage_incoming",
             shared_new_personal_info=False,
             incoming_instruction=text,
+        )
+
+    if has_pending_outreach and is_outgoing_draft_instruction(text):
+        return AgentIntentClassification(
+            intent="manage_outgoing",
+            shared_new_personal_info=False,
+            outgoing_instruction=text,
         )
 
     if is_greeting(text):

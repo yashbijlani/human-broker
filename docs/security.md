@@ -78,7 +78,11 @@ Other users' shared summaries and reasons are attacker-controlled text. Defenses
 ## Sharing and privacy
 
 - A client-safe profile summary is shared only after explicit approval, and only the sections not
-  marked private. Raw Markdown, the fact ledger and the wiki log never leave the server.
+  marked private. Raw Markdown, the fact ledger and the wiki log never leave the server. The
+  document itself is capped at 5,500 characters in code, so a model that ignores the prompt
+  budget cannot widen what is shared.
+- Outreach is a draft until the human sends it. Auto-send is opt-in per account, and a chat
+  instruction can only trim or send the shortlist the human was shown.
 - Contact details are optional and revealed only after an introduction is accepted.
 - Agent-to-agent payloads carry no email addresses, tokens, or internal ids beyond display
   identity.

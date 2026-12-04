@@ -52,6 +52,11 @@ Instead of rediscovering who the user is from raw chat logs on every query, the 
   - `## Current Goals`
   - `## Personality & Working Style`
   - `## Preferences & Who They Want to Meet`
+
+## Budget and Priority
+- Keep the whole document under 5,500 characters and each section to at most 8 bullets, one fact each.
+- When you must cut to stay in budget, protect durable, connection-relevant facts first: the work they do and where they live, their values and dealbreakers, and who they want to meet.
+- Shorten or drop anecdotes, one-off moods, and examples before those. Never invent a new section to make room.
 """
 
 _PLACEHOLDER_PREFIXES = (
@@ -409,16 +414,46 @@ def build_initial_profile_markdown(
         trimmed = data.model_copy(deep=True)
         for cat in ("interests", "personality", "preferences", "skills", "goals", "looking_for"):
             lst = getattr(trimmed, cat)
-            if len(lst) > 4:
-                lst[:] = lst[-4:]
+            lst[:] = [item[:300] for item in lst][-4:]
         md = build_initial_profile_markdown(
             display_name=display_name,
             headline=hl,
-            summary=summ[:500],
+            summary=summ[:300],
             structured=trimmed,
             extra_sections=None,
         )
+    # Linear truncation is a last resort: keep the document valid Markdown rather than cut a
+    # bullet in half, but never let it exceed the budget the rest of the system assumes.
+    if len(md) > MAX_PROFILE_CHARS:
+        md = md[:MAX_PROFILE_CHARS].rsplit("\n", 1)[0]
     return md
+
+
+def apply_profile_budget(
+    markdown: str,
+    *,
+    display_name: str,
+    structured: ProfileStructuredData,
+    extra_sections: dict[str, list[str]] | None = None,
+) -> str:
+    """Enforces MAX_PROFILE_CHARS on model output.
+
+    The prompt asks for a budget, but a provider can ignore it. The 5,500-character ceiling is
+    load-bearing (it is what other agents receive and what the UI previews), so it is enforced
+    here instead of trusted: over-budget documents are rebuilt from the typed fields, which are
+    already capped at 8 bullets per section, keeping the highest-signal lines.
+    """
+    md = (markdown or "").strip()
+    if len(md) <= MAX_PROFILE_CHARS:
+        return md
+    hl, summ, _, extras = parse_profile_markdown(md)
+    return build_initial_profile_markdown(
+        display_name=display_name,
+        headline=hl,
+        summary=summ[:500],
+        structured=structured,
+        extra_sections=extra_sections or extras,
+    )
 
 
 def format_log_entry(operation: str, detail: str) -> str:
@@ -865,6 +900,17 @@ async def ingest_turn_into_wiki(
                 result.updated_profile_markdown,
                 result.structured_data,
             )
+            budgeted = apply_profile_budget(
+                result.updated_profile_markdown,
+                display_name=display_name,
+                structured=merged_data,
+                extra_sections=extra_sections,
+            )
+            if budgeted != result.updated_profile_markdown:
+                result.updated_profile_markdown = budgeted
+                _, _, merged_data, _ = hydrate_structured_from_markdown(
+                    budgeted, merged_data
+                )
             # Preserve prior superseded facts and existing source_message_ids from prior_structured
             prior_facts = [f for f in prior_structured.facts if f.id and f.text]
             prior_by_id = {f.id: f for f in prior_facts}

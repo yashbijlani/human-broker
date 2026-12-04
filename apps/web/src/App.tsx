@@ -698,6 +698,7 @@ export function App() {
                   pendingOutreaches={pendingOutreaches}
                   totalCount={outgoingTotal}
                   profileSummary={profileSummary}
+                  profileApproved={profileApproved}
                   loading={loadingRequests}
                   hasMore={outgoingNextOffset != null}
                   loadingMore={loadingMore}

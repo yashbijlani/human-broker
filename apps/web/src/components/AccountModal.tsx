@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Download, LogOut, ShieldOff, UserX, X } from "lucide-react";
+import { AlertTriangle, Bell, Download, LogOut, Send, ShieldOff, UserX, X } from "lucide-react";
 import { api, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,8 +12,40 @@ interface AccountModalProps {
   onDeleted: () => void;
 }
 
+function Toggle({
+  checked,
+  onChange,
+  disabled,
+  label,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onChange}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+        checked ? "bg-stone-900" : "bg-stone-300"
+      }`}
+    >
+      <span
+        className="absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all"
+        style={{ left: checked ? "1.125rem" : "0.125rem" }}
+      />
+    </button>
+  );
+}
+
 export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: AccountModalProps) {
   const [notifications, setNotifications] = useState(user.notifications_enabled ?? true);
+  const [autoSend, setAutoSend] = useState(user.auto_send_outreach ?? false);
   const [contactNote, setContactNote] = useState(user.contact_note ?? "");
   const [blocks, setBlocks] = useState<
     Array<{ user_id: string; display_name: string; agent_handle: string }>
@@ -25,6 +57,7 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
 
   useEffect(() => {
     setNotifications(user.notifications_enabled ?? true);
+    setAutoSend(user.auto_send_outreach ?? false);
     setContactNote(user.contact_note ?? "");
     setError(null);
     setNotice(null);
@@ -35,7 +68,7 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
         .then((res) => setBlocks(res.blocks))
         .catch(() => setBlocks([]));
     }
-  }, [open, user.notifications_enabled, user.contact_note]);
+  }, [open, user.notifications_enabled, user.auto_send_outreach, user.contact_note]);
 
   if (!open) return null;
 
@@ -46,6 +79,20 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
     try {
       await api.updatePreferences({ notifications_enabled: next });
       setNotifications(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update preferences");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleAutoSend = async () => {
+    const next = !autoSend;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updatePreferences({ auto_send_outreach: next });
+      setAutoSend(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update preferences");
     } finally {
@@ -173,23 +220,33 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
                 </p>
               </div>
             </div>
-            <button
-              type="button"
+            <Toggle
+              checked={notifications}
+              onChange={toggleNotifications}
               disabled={busy}
-              onClick={toggleNotifications}
-              role="switch"
-              aria-checked={notifications}
-              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-                notifications ? "bg-stone-900" : "bg-stone-300"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${
-                  notifications ? "left-4.5" : "left-0.5"
-                }`}
-                style={{ left: notifications ? "1.125rem" : "0.125rem" }}
-              />
-            </button>
+              label="Email notifications"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
+            <div className="flex items-start gap-2">
+              <Send className="mt-0.5 h-4 w-4 text-stone-500" />
+              <div>
+                <div className="text-xs font-medium text-stone-900">
+                  Send introductions without asking
+                </div>
+                <p className="text-[11px] text-stone-500">
+                  Off: your agent shows you who it picked and waits. On: it sends as soon as
+                  you ask it to find people.
+                </p>
+              </div>
+            </div>
+            <Toggle
+              checked={autoSend}
+              onChange={toggleAutoSend}
+              disabled={busy}
+              label="Send introductions without asking"
+            />
           </div>
 
           <div className="border-t border-stone-100 pt-3">

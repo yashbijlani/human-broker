@@ -35,6 +35,9 @@ class User(UUIDMixin, TimestampMixin, Base):
     is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False)
     incoming_filter_instruction: Mapped[str | None] = mapped_column(Text, nullable=True)
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Off means every search comes back as a draft the human sends by hand. The switch exists
+    # for people who would rather their agent dispatch as soon as it has good candidates.
+    auto_send_outreach: Mapped[bool] = mapped_column(Boolean, default=False)
     # Optional contact detail shared only after both sides agree to connect.
     contact_note: Mapped[str | None] = mapped_column(String(240), nullable=True)
     incoming_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -107,6 +110,11 @@ class AgentMessage(UUIDMixin, Base):
     )
 
 
+# A draft waits for the human, not just for a first profile approval. Existing rows from
+# before that change used the longer name; the migration rewrites them.
+PENDING_OUTREACH_STATUS = "awaiting_approval"
+
+
 class PendingOutreach(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "pending_outreaches"
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -116,7 +124,7 @@ class PendingOutreach(UUIDMixin, TimestampMixin, Base):
     search_criteria: Mapped[dict] = mapped_column(JSONB, default=dict)
     selected_candidates: Mapped[list] = mapped_column(JSONB, default=list)
     status: Mapped[str] = mapped_column(
-        String(40), default="awaiting_profile_approval", index=True
+        String(40), default=PENDING_OUTREACH_STATUS, index=True
     )
 
 

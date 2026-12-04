@@ -7,7 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
 from app.agent.profile_view import build_profile_summary
-from app.agent.wiki import WIKI_SCHEMA_DOCUMENT, format_log_entry, hydrate_structured_from_markdown
+from app.agent.wiki import (
+    WIKI_SCHEMA_DOCUMENT,
+    apply_profile_budget,
+    format_log_entry,
+    hydrate_structured_from_markdown,
+)
 from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -78,8 +83,15 @@ async def update_profile(
     engine = PersonalAgentEngine(db=db)
     profile = await engine.ensure_profile(current_user)
 
-    markdown, derived_headline, structured, _extra = hydrate_structured_from_markdown(
+    markdown, derived_headline, structured, extra = hydrate_structured_from_markdown(
         payload.profile_markdown.strip(), profile.structured_data
+    )
+    # A manual edit must respect the same budget as model output.
+    markdown = apply_profile_budget(
+        markdown,
+        display_name=current_user.display_name,
+        structured=structured,
+        extra_sections=extra,
     )
     profile.profile_markdown = markdown
     profile.structured_data = structured.model_dump()

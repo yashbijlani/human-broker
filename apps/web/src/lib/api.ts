@@ -24,6 +24,7 @@ export interface UserSummary {
   headline: string;
   notifications_enabled?: boolean;
   contact_note?: string | null;
+  auto_send_outreach?: boolean;
   outgoing_count: number;
   incoming_count: number;
   incoming_pending_count: number;
@@ -346,8 +347,13 @@ export const api = {
   updatePreferences: (payload: {
     notifications_enabled?: boolean;
     contact_note?: string | null;
+    auto_send_outreach?: boolean;
   }) =>
-    apiFetch<{ notifications_enabled: boolean; contact_note: string | null }>("/account", {
+    apiFetch<{
+      notifications_enabled: boolean;
+      contact_note: string | null;
+      auto_send_outreach: boolean;
+    }>("/account", {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),

@@ -225,6 +225,15 @@ async def test_two_new_users_signup_and_connect():
             },
         )
         assert find_res.status_code == 200
-        dispatched = find_res.json()["assistant_message"]["metadata"].get("dispatched_requests", [])
-        assert len(dispatched) >= 1
+        meta = find_res.json()["assistant_message"]["metadata"]
+        # Nothing leaves the account until the human sends the draft.
+        assert not meta.get("dispatched_requests")
+        assert meta.get("pending_outreach_id")
+        sent = await client.post(
+            "/api/profile/approve",
+            headers=h1,
+            json={"pending_outreach_id": meta["pending_outreach_id"]},
+        )
+        assert sent.status_code == 200
+        assert sent.json()["dispatched_count"] >= 1
     await engine.dispose()

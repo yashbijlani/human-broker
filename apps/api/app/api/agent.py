@@ -13,7 +13,13 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
-from app.models.entities import AgentMessage, IntroductionRequest, PendingOutreach, User
+from app.models.entities import (
+    PENDING_OUTREACH_STATUS,
+    AgentMessage,
+    IntroductionRequest,
+    PendingOutreach,
+    User,
+)
 from app.services.notifications import send_incoming_notifications
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -38,7 +44,7 @@ async def get_chat_state(
             select(PendingOutreach)
             .where(
                 PendingOutreach.user_id == current_user.id,
-                PendingOutreach.status == "awaiting_profile_approval",
+                PendingOutreach.status == PENDING_OUTREACH_STATUS,
             )
             .order_by(PendingOutreach.created_at.desc())
         )

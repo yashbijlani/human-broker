@@ -61,6 +61,7 @@ async def _serialize_user(db: AsyncSession, user: User) -> dict:
         "profile_version": profile.version if profile else 1,
         "headline": profile.headline if profile else "",
         "notifications_enabled": user.notifications_enabled,
+        "auto_send_outreach": user.auto_send_outreach,
         "outgoing_count": int(outgoing_count),
         "incoming_count": int(incoming_count),
         "incoming_pending_count": int(incoming_pending_count),

@@ -18,6 +18,7 @@ from app.agent.protocol import (
     CompatibilityEvaluation,
     IncomingDecisionSelection,
     IncomingRerankResult,
+    OutgoingDraftSelection,
     SearchCriteria,
     SenderEvaluationBatch,
 )
@@ -68,6 +69,7 @@ from app.core.errors import AppError
 from app.core.moderation import blocked_user_ids
 from app.services.notifications import render_incoming_notification
 from app.models.entities import (
+    PENDING_OUTREACH_STATUS,
     AgentMessage,
     IntroductionRequest,
     PendingOutreach,
@@ -196,12 +198,25 @@ class PersonalAgentEngine:
         return list(reversed(rows))
 
     async def _classify_turn(self, user: User, user_text: str) -> AgentIntentClassification:
-        det = classify_user_message(user_text)
+        # A waiting draft changes what "send them" or "drop Nadia" means: those instructions
+        # edit the shortlist instead of starting a new search.
+        has_draft = bool(
+            await self.db.scalar(
+                select(func.count())
+                .select_from(PendingOutreach)
+                .where(
+                    PendingOutreach.user_id == user.id,
+                    PendingOutreach.status == PENDING_OUTREACH_STATUS,
+                )
+            )
+        )
+        det = classify_user_message(user_text, has_pending_outreach=has_draft)
         # Deterministic labels are authoritative: they are cheap, and re-asking the model
         # would leak an off-topic turn back into the chat_and_learn path.
         if det.intent in {
             "ask_memory",
             "manage_incoming",
+            "manage_outgoing",
             "discover_people",
             "greeting",
             "out_of_scope",
@@ -1099,7 +1114,7 @@ class PersonalAgentEngine:
             return f"{verb} {len(updated)} {noun}{suffix}.", []
         if criterion:
             return f"No pending requests match \"{criterion}\".", []
-        return f"No pending requests matched that instruction.", []
+        return "No pending requests matched that instruction.", []
 
     async def _notify_chat_decision(
         self, user: User, request: IntroductionRequest, accepted: bool
@@ -1133,6 +1148,217 @@ class PersonalAgentEngine:
             )
         except Exception:  # notification failures must never fail the decision
             logger.warning("chat_decision_notification_failed", exc_info=False)
+
+    @staticmethod
+    def _draft_criterion(instruction: str) -> str:
+        text = instruction
+        match = re.search(r"\b(who|that)\b", text, re.IGNORECASE)
+        if match:
+            text = text[match.end() :]
+        stripped = True
+        while stripped:
+            before = text
+            text = re.sub(
+                r"^\s*(?:please\s+)?(?:drop|remove|skip|exclude|cut|keep|only|just|send|"
+                r"dispatch|filter|shortlist)\b",
+                "",
+                text,
+                flags=re.IGNORECASE,
+            )
+            text = re.sub(
+                r"^\s*(?:the|all|of|my|those|these|them|ones|people)\b",
+                "",
+                text,
+                flags=re.IGNORECASE,
+            )
+            stripped = text != before
+        return text.strip(" .,:;-")
+
+    @staticmethod
+    def _draft_named(candidates: list[dict], lower_instruction: str) -> list[dict]:
+        # A full name is unambiguous and wins outright; first names are only used when no
+        # full name matched, so two people called Sam are not dropped by one instruction.
+        full = [
+            c
+            for c in candidates
+            if (c.get("recipient_name") or "").lower().strip()
+            and (c.get("recipient_name") or "").lower().strip() in lower_instruction
+        ]
+        if full:
+            return full
+        hits: list[dict] = []
+        for candidate in candidates:
+            name = (candidate.get("recipient_name") or "").lower().strip()
+            parts = [p for p in re.split(r"\s+", name) if len(p) >= 3]
+            if any(re.search(rf"\b{re.escape(p)}\b", lower_instruction) for p in parts):
+                hits.append(candidate)
+        return hits
+
+    async def _select_draft_matches(
+        self, user: User, candidates: list[dict], instruction: str, *, removing: bool
+    ) -> list[dict]:
+        options = [
+            {
+                "id": str(c.get("recipient_user_id")),
+                "name": c.get("recipient_name"),
+                "headline": c.get("recipient_headline") or "",
+                "reason": (c.get("sender_reason") or "")[:400],
+                "match_score": c.get("match_score"),
+            }
+            for c in candidates
+            if c.get("recipient_user_id")
+        ]
+        gateway = self._gateway(user.id, "draft_filter")
+        result = await gateway.structured_output(
+            [
+                ChatMessage(
+                    role="system",
+                    content=(
+                        "You are refining a shortlist of people the user's agent picked. "
+                        f"Return the ids of the candidates the user means to "
+                        f"{'remove' if removing else 'keep'}. Match only on what they wrote; "
+                        "never invent an id, and return an empty list if nothing fits."
+                    ),
+                ),
+                ChatMessage(
+                    role="user",
+                    content=(
+                        f"Instruction: {sanitize_untrusted(instruction, max_chars=300)}\n\n"
+                        f"Candidates:\n{json.dumps(options)[:6000]}"
+                    ),
+                ),
+            ],
+            OutgoingDraftSelection,
+            model=get_settings().ai_fast_model,
+        )
+        wanted = {str(item) for item in result.matching_candidate_ids}
+        return [c for c in candidates if str(c.get("recipient_user_id")) in wanted]
+
+    async def handle_manage_outgoing(
+        self, *, user: User, profile: Profile, instruction: str
+    ) -> tuple[str, dict]:
+        """Edits or sends the draft that is waiting for approval.
+
+        "drop Nadia", "keep only the designers", "send the rest" all refer to the same
+        shortlist. Sending is the only operation that leaves the account, so it is the only
+        one that requires an approved profile.
+        """
+        draft = await self.db.scalar(
+            select(PendingOutreach)
+            .where(
+                PendingOutreach.user_id == user.id,
+                PendingOutreach.status == PENDING_OUTREACH_STATUS,
+            )
+            .order_by(PendingOutreach.created_at.desc())
+        )
+        if draft is None:
+            return (
+                "You don't have any picks waiting right now. Ask me to find someone first.",
+                {},
+            )
+
+        candidates = list(draft.selected_candidates or [])
+        lower = instruction.lower()
+        send = bool(re.search(r"\b(send|dispatch|release|go ahead|do it)\b", lower))
+        drop = bool(re.search(r"\b(drop|remove|skip|exclude|cut|not)\b", lower))
+        named = self._draft_named(candidates, lower)
+        criterion = self._draft_criterion(instruction)
+
+        if send and not profile.profile_approved:
+            return (
+                "Approve what gets shared first — the summary is right below — and then I'll send.",
+                {
+                    "requires_profile_approval": True,
+                    "pending_outreach_id": str(draft.id),
+                    "matched_candidates": candidates,
+                },
+            )
+
+        chosen: list[dict] | None = None
+        if not send and not drop and not named and not criterion:
+            return (
+                "Tell me who to drop (a name, or something like \"only the designers\").",
+                {},
+            )
+
+        if named and (drop or send):
+            # "send Nadia" (only her) vs "send everyone but Nadia" (the rest).
+            except_style = bool(re.search(r"\b(but|except|without|other than)\b", lower))
+            chosen = (
+                [c for c in candidates if c not in named] if except_style or drop else named
+            )
+        elif named:
+            chosen = named
+        elif criterion:
+            matches = await self._select_draft_matches(
+                user, candidates, instruction, removing=drop
+            )
+            if not matches:
+                return (
+                    f"I couldn't tell which picks you meant by \"{criterion}\". Name them and I'll adjust.",
+                    {},
+                )
+            chosen = (
+                [c for c in candidates if c not in matches] if drop else matches
+            )
+        else:
+            chosen = candidates
+
+        if send:
+            dispatched = await self.prepare_outreach(
+                sender=user,
+                sender_profile=profile,
+                search_intent=draft.search_intent,
+                search_criteria=draft.search_criteria,
+                candidates=chosen or [],
+            )
+            draft.status = "dispatched"
+            await self.db.flush()
+            return (
+                f"Sent {len(dispatched)} introduction request"
+                f"{'' if len(dispatched) == 1 else 's'}.",
+                {
+                    "requires_outreach_approval": False,
+                    "pending_outreach_updated": True,
+                    "dispatched_requests": [
+                        {
+                            "id": str(r.id),
+                            "recipient_name": r.recipient_name,
+                            "recipient_agent_handle": r.recipient_agent_handle,
+                            "sender_reason": r.sender_reason,
+                            "compatibility_score": r.compatibility_score,
+                            "status": r.status,
+                        }
+                        for r in dispatched
+                    ],
+                },
+            )
+
+        if not chosen:
+            await self.db.delete(draft)
+            await self.db.flush()
+            return (
+                "Cleared those picks. Ask me to find someone new whenever you like.",
+                {"pending_outreach_updated": True},
+            )
+
+        removed = len(candidates) - len(chosen)
+        draft.selected_candidates = chosen
+        await self.db.flush()
+        if drop:
+            reply = (
+                f"Dropped {removed}. {len(chosen)} still picked — send whenever you're ready."
+            )
+        else:
+            reply = f"Kept {len(chosen)} of {len(candidates)}. Send whenever you're ready."
+        return (
+            reply,
+            {
+                "pending_outreach_updated": True,
+                "pending_outreach_id": str(draft.id),
+                "matched_candidates": chosen,
+            },
+        )
 
     async def handle_manage_incoming(
         self,
@@ -1388,6 +1614,14 @@ class PersonalAgentEngine:
             assistant_meta["ranked_preview"] = ranked_preview
             assistant_meta["active_filter_instruction"] = user.incoming_filter_instruction
 
+        elif classification.intent == "manage_outgoing":
+            reply_text, decision_meta = await self.handle_manage_outgoing(
+                user=user,
+                profile=profile,
+                instruction=classification.outgoing_instruction or content,
+            )
+            assistant_meta.update(decision_meta)
+
         elif classification.intent == "discover_people":
             # The human's number wins over any default: "recommend me 5 people" returns five.
             requested = requested_result_count(content, cap=MAX_REQUESTED_RESULTS)
@@ -1407,32 +1641,8 @@ class PersonalAgentEngine:
 
             if not candidates:
                 reply_text = match_summary
-            elif not profile.profile_approved:
-                # User has not yet approved their profile.md before their first outgoing request!
-                pending = PendingOutreach(
-                    user_id=user.id,
-                    search_intent=content.strip(),
-                    search_criteria=criteria.model_dump(),
-                    selected_candidates=candidates,
-                    status="awaiting_profile_approval",
-                )
-                self.db.add(pending)
-                await self.db.flush()
-
-                cand_lines = "\n".join(
-                    f"- **{c['recipient_name']}** (`{c['recipient_agent_handle']}`) — {c['match_score']}% match: {c['sender_reason']}"
-                    for c in candidates
-                )
-                reply_text = (
-                    f"{match_summary}\n\n"
-                    f"{cand_lines}\n\n"
-                    "**Before I send your first outgoing request:** please review and approve the summary "
-                    "below. That summary is what recipient agents see when they evaluate compatibility."
-                )
-                assistant_meta["requires_profile_approval"] = True
-                assistant_meta["pending_outreach_id"] = str(pending.id)
-            else:
-                # Profile is already approved: dispatch agent-to-agent introduction requests immediately
+            elif user.auto_send_outreach and profile.profile_approved:
+                # Opted in to hands-off dispatch: the human asked for candidates, not homework.
                 dispatched = await self.prepare_outreach(
                     sender=user,
                     sender_profile=profile,
@@ -1464,6 +1674,29 @@ class PersonalAgentEngine:
                     "will settle in a few seconds."
                 )
                 assistant_meta["dispatched_requests"] = dispatched_summary
+            else:
+                # Default: nothing leaves the account until the human has seen the picks.
+                pending = PendingOutreach(
+                    user_id=user.id,
+                    search_intent=content.strip(),
+                    search_criteria=criteria.model_dump(),
+                    selected_candidates=candidates,
+                    status=PENDING_OUTREACH_STATUS,
+                )
+                self.db.add(pending)
+                await self.db.flush()
+
+                reply_text = (
+                    f"{match_summary}\n\n"
+                    "Nothing has been sent. Review the picks and send when you're ready — "
+                    "or tell me who to drop."
+                )
+                if not profile.profile_approved:
+                    reply_text += " You'll also approve what gets shared the first time."
+                assistant_meta["requires_profile_approval"] = not profile.profile_approved
+                assistant_meta["requires_outreach_approval"] = True
+                assistant_meta["pending_outreach_id"] = str(pending.id)
+                assistant_meta["matched_candidates"] = candidates
 
         else:
             if synthesized_reply:
@@ -1591,7 +1824,7 @@ class PersonalAgentEngine:
 
         query = select(PendingOutreach).where(
             PendingOutreach.user_id == user.id,
-            PendingOutreach.status == "awaiting_profile_approval",
+            PendingOutreach.status == PENDING_OUTREACH_STATUS,
         )
         if pending_outreach_id:
             query = query.where(PendingOutreach.id == pending_outreach_id)

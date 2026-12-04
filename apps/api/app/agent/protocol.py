@@ -42,12 +42,20 @@ class AgentIntentClassification(BaseModel):
         "ask_memory",
         "discover_people",
         "manage_incoming",
+        "manage_outgoing",
         "greeting",
         "out_of_scope",
     ] = "chat_and_learn"
     shared_new_personal_info: bool = False
     search_query: str | None = None
     incoming_instruction: str | None = None
+    outgoing_instruction: str | None = None
+
+
+class OutgoingDraftSelection(BaseModel):
+    """Which candidates in the current draft match a filter instruction."""
+
+    matching_candidate_ids: list[str] = Field(default_factory=list)
 
 
 class WikiSynthesisResult(BaseModel):

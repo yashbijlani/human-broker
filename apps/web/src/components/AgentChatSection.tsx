@@ -272,11 +272,13 @@ export function AgentChatSection({
                   </div>
 
                   {/* First outgoing request: review what is shared, deselect, approve */}
-                  {meta.requires_profile_approval && !profileApproved && (
+                  {meta.pending_outreach_id &&
+                    (meta.matched_candidates?.length ?? 0) > 0 && (
                     <ApprovalCard
                       candidates={meta.matched_candidates ?? []}
                       pendingId={meta.pending_outreach_id ?? ""}
                       summary={profileSummary}
+                      summaryApproved={profileApproved}
                       busy={approving}
                       onApprove={(ids) =>
                         handleApproveClick(meta.pending_outreach_id, ids)

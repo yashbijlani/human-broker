@@ -12,7 +12,12 @@ from app.api.deps import get_current_user, user_rate_limit
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.moderation import blocked_user_ids
-from app.models.entities import IntroductionRequest, PendingOutreach, User
+from app.models.entities import (
+    PENDING_OUTREACH_STATUS,
+    IntroductionRequest,
+    PendingOutreach,
+    User,
+)
 from app.services.notifications import (
     render_connection_notification,
     render_decision_notification,
@@ -156,7 +161,7 @@ async def list_outgoing_requests(
             select(PendingOutreach)
             .where(
                 PendingOutreach.user_id == current_user.id,
-                PendingOutreach.status == "awaiting_profile_approval",
+                PendingOutreach.status == PENDING_OUTREACH_STATUS,
             )
             .order_by(PendingOutreach.created_at.desc())
         )

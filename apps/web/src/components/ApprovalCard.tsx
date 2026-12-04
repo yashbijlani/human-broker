@@ -8,6 +8,7 @@ interface ApprovalCardProps {
   candidates: PendingOutreach["selected_candidates"];
   pendingId: string;
   summary?: SharedProfileSummary | null;
+  summaryApproved?: boolean;
   busy?: boolean;
   onApprove: (selectedRecipientIds: string[]) => void;
   onReviewSummary: () => void;
@@ -17,6 +18,7 @@ export function ApprovalCard({
   candidates,
   pendingId,
   summary,
+  summaryApproved = false,
   busy = false,
   onApprove,
   onReviewSummary,
@@ -51,17 +53,20 @@ export function ApprovalCard({
       <div className="space-y-0.5">
         <div className="flex items-center gap-1.5 text-[13px] font-medium text-stone-900">
           <ShieldAlert className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
-          Before this goes out
+          {summaryApproved ? "Ready when you are" : "Before this goes out"}
         </div>
         <p className="text-[12.5px] leading-relaxed text-stone-600">
-          Your agent shares this summary with the other person&apos;s agent.
-          Uncheck anyone you&apos;d rather skip.
+          {summaryApproved
+            ? "Uncheck anyone you'd rather skip, then send."
+            : "Your agent shares this summary with the other person's agent. Uncheck anyone you'd rather skip."}
         </p>
       </div>
 
-      <div className="max-h-52 overflow-y-auto rounded-xl border border-stone-200/80 bg-white p-4">
-        <ProfileSummaryView summary={summary} compact />
-      </div>
+      {!summaryApproved && (
+        <div className="max-h-52 overflow-y-auto rounded-xl border border-stone-200/80 bg-white p-4">
+          <ProfileSummaryView summary={summary} compact />
+        </div>
+      )}
 
       <div className="space-y-2">
         {candidates.map((candidate) => {

@@ -20,6 +20,7 @@ interface OutgoingRequestsSectionProps {
   pendingOutreaches: PendingOutreach[];
   totalCount: number;
   profileSummary: ProfileSummary | null;
+  profileApproved: boolean;
   loading: boolean;
   hasMore: boolean;
   loadingMore: boolean;
@@ -74,6 +75,7 @@ export function OutgoingRequestsSection({
   pendingOutreaches,
   totalCount,
   profileSummary,
+  profileApproved,
   loading,
   hasMore,
   loadingMore,
@@ -160,6 +162,7 @@ export function OutgoingRequestsSection({
               candidates={pending.selected_candidates}
               pendingId={pending.id}
               summary={profileSummary}
+              summaryApproved={profileApproved}
               busy={approving}
               onApprove={(ids) => handleApprove(pending.id, ids)}
               onReviewSummary={onOpenAboutYou}
