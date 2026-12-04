@@ -152,6 +152,18 @@ def _profile_summary_snippet(markdown: str, limit: int = 240) -> str:
     return " ".join(text.split())[:limit]
 
 
+def _profile_gender(markdown: str) -> str:
+    """A stated gender from `profile.md`; blank when the person never said."""
+    match = re.search(
+        r"^\s*gender\s*:\s*(woman|man|non[\s-]?binary|female|male|other)\b",
+        markdown or "",
+        re.IGNORECASE | re.MULTILINE,
+    )
+    if not match:
+        return ""
+    return re.sub(r"non[\s-]?binary", "non-binary", match.group(1).lower())
+
+
 def _compact_sender(profile: Profile) -> dict:
     """The matching signal from the sender's profile, without the prose.
 
@@ -162,6 +174,7 @@ def _compact_sender(profile: Profile) -> dict:
         "headline": (profile.headline or "")[:200],
         "summary": _profile_summary_snippet(profile.profile_markdown, 300),
         "location": str(data.get("location") or "")[:80],
+        "gender": _profile_gender(profile.profile_markdown),
         "interests": _compact_items(data.get("interests"), 4),
         "skills": _compact_items(data.get("skills"), 4),
         "goals": _compact_items(data.get("goals"), 3),
@@ -181,6 +194,7 @@ def _compact_candidate(candidate: dict) -> dict:
             candidate.get("profile_summary") or "", 240
         ),
         "location": str(data.get("location") or "")[:80],
+        "gender": candidate.get("gender") or "",
         "interests": [
             sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
             for v in _compact_items(data.get("interests"), 4)
@@ -592,6 +606,7 @@ class PersonalAgentEngine:
                     "headline": cand_profile.headline,
                     "profile_markdown": cand_markdown,
                     "profile_summary": _profile_summary_snippet(cand_markdown),
+                    "gender": _profile_gender(cand_markdown),
                     "structured": cand_profile.structured_data or {},
                     "heuristic_score": score["heuristic_score"],
                     "matched_terms": score["matched_terms"],
@@ -627,7 +642,7 @@ class PersonalAgentEngine:
                             "You are the user's personal AI agent on Human Broker. "
                             "Match the candidates against your human's structured profile and search "
                             "criteria. You get compact typed facts, not prose: rank on interests, "
-                            "skills, goals, location and what they are looking for. "
+                            "skills, goals, location, stated gender and what they are looking for. "
                             f"Rank the best matches (up to {len(top_pool)} candidates) and write a specific, "
                             "grounded `sender_reason` explaining why you selected each person. "
                             "Keep every reason to one sentence under 240 characters, and "
@@ -667,6 +682,7 @@ class PersonalAgentEngine:
                         "recipient_name": cand["display_name"],
                         "recipient_agent_handle": cand["agent_handle"],
                         "recipient_headline": cand["headline"],
+                        "recipient_gender": cand.get("gender", ""),
                         "match_score": blend_scores(m.match_score, cand["heuristic_score"], max_delta=15),
                         "sender_reason": m.sender_reason[:600],
                     }
@@ -682,6 +698,7 @@ class PersonalAgentEngine:
                         "recipient_name": cand["display_name"],
                         "recipient_agent_handle": cand["agent_handle"],
                         "recipient_headline": cand["headline"],
+                        "recipient_gender": cand.get("gender", ""),
                         "match_score": cand["heuristic_score"],
                         "sender_reason": (
                             f"Selected {cand['display_name']} ({cand['headline']}) because their profile aligns on "
@@ -746,6 +763,7 @@ class PersonalAgentEngine:
                         "recipient_name": cand["display_name"],
                         "recipient_agent_handle": cand["agent_handle"],
                         "recipient_headline": cand["headline"],
+                        "recipient_gender": cand.get("gender", ""),
                         "match_score": cand["heuristic_score"],
                         "sender_reason": (
                             f"Selected {cand['display_name']} ({cand['headline']}) because "
@@ -1230,7 +1248,10 @@ class PersonalAgentEngine:
     @staticmethod
     def _draft_criterion(instruction: str) -> str:
         text = instruction
-        match = re.search(r"\b(who|that)\b", text, re.IGNORECASE)
+        # "that list" is a reference to the shortlist, not the start of a clause.
+        match = re.search(
+            r"\b(who|that)\s+(?!list\b|this\b|those\b|these\b)", text, re.IGNORECASE
+        )
         if match:
             text = text[match.end() :]
         stripped = True
@@ -1250,6 +1271,21 @@ class PersonalAgentEngine:
                 flags=re.IGNORECASE,
             )
             stripped = text != before
+        # "only women from that list" is about gender, not about the word "list".
+        text = re.sub(
+            r"\b(?:from|in|on|of)\s+(?:that|this|the)\s+"
+            r"(?:list|shortlist|picks?|candidates|ones|people)\b.*$",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
+        text = re.sub(
+            r"\b(?:you|that you)\s+(?:picked|found|showed|listed|selected)\b.*$",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
+        text = re.sub(r"\b(?:from|of)\s+(?:them|those|these)\b.*$", "", text, flags=re.IGNORECASE)
         return text.strip(" .,:;-")
 
     @staticmethod
@@ -1280,6 +1316,7 @@ class PersonalAgentEngine:
                 "id": str(c.get("recipient_user_id")),
                 "name": c.get("recipient_name"),
                 "headline": c.get("recipient_headline") or "",
+                "gender": c.get("recipient_gender") or "",
                 "reason": (c.get("sender_reason") or "")[:400],
                 "match_score": c.get("match_score"),
             }

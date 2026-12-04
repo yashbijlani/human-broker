@@ -423,6 +423,8 @@ HEADLINES = [
     "{title_cap} in {city} | {hobby}, {hobby2}, and a long list of unfinished projects.",
 ]
 
+GENDERS = ["woman", "man", "non-binary"]
+
 SUMMARIES = [
     "{first} works as a {title} in {city} focused on {field}; {pro_interest}. "
     "Outside work: {hobby}, {hobby2}, and {desire}. Personality: {trait}.",
@@ -503,6 +505,9 @@ def build_synthetic_personas(count: int = 100) -> list[dict]:
             hobby=hobby,
             hobby2=hobby2,
         )
+        # Index-derived so adding gender did not shift the persona sequence that
+        # production already seeded.
+        gender = GENDERS[index % len(GENDERS)]
         summary = summary_tpl.format(
             first=first,
             title=title,
@@ -514,6 +519,8 @@ def build_synthetic_personas(count: int = 100) -> list[dict]:
             desire=desire,
             trait=traits[0],
         )
+
+        summary = f"{summary}\n\nGender: {gender}"
 
         structured = ProfileStructuredData(
             skills=skills[:3],

@@ -78,8 +78,17 @@ export function AgentChatSection({
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Opening the chat should put the cursor where the human types, not just show the tab.
+  // Browsers restore form state on reload/back-forward, which shows the previous prompt as if
+  // it were still being typed; clear it explicitly once the page is live.
   useEffect(() => {
+    const clearRestoredDraft = () => {
+      setInput("");
+      if (composerRef.current) composerRef.current.value = "";
+    };
+    clearRestoredDraft();
     composerRef.current?.focus();
+    window.addEventListener("pageshow", clearRestoredDraft);
+    return () => window.removeEventListener("pageshow", clearRestoredDraft);
   }, []);
 
   // A half-armed clear button is a trap: Escape or a few idle seconds disarms it.
@@ -370,6 +379,8 @@ export function AgentChatSection({
               data-testid="chat-composer"
               aria-label="Message your agent"
               rows={1}
+              name="chat-composer"
+              autoComplete="off"
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);

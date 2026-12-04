@@ -46,7 +46,7 @@ Instead of rediscovering who the user is from raw chat logs on every query, the 
 - **Canonical Markdown Sections**:
   - `# <Display Name>`
   - `> <Concise 1-line headline>`
-  - `## Summary`
+  - `## Summary` — end with a `Gender: woman` / `Gender: man` / `Gender: non-binary` line when the person has stated it. Never infer gender from a name; leave the line out when unknown.
   - `## Background & Skills`
   - `## Interests & Curiosity`
   - `## Current Goals`
@@ -860,6 +860,7 @@ async def ingest_turn_into_wiki(
                 "connection preferences, or corrected an earlier fact, set `should_update=true` and produce "
                 "the complete, updated, deduplicated `updated_profile_markdown` and `structured_data`. "
                 "Never repeat duplicate facts, never drop existing unrelated facts, and always overwrite contradicted/outdated facts.\n"
+                "Record a stated gender as a `Gender: …` line at the end of the Summary; never guess it. "
                 "2. Also write a warm, concise conversational reply (2-3 sentences) in `agent_reply` responding directly to the user. "
                 "Address them as `you`; never describe them in the third person or by name. The `profile.md` "
                 "is written about them for other agents — do not mirror its voice."
