@@ -48,6 +48,7 @@ export function App() {
   const [activeFilterInstruction, setActiveFilterInstruction] = useState<string | null>(null);
   const [incomingNextOffset, setIncomingNextOffset] = useState<number | null>(null);
   const [outgoingNextOffset, setOutgoingNextOffset] = useState<number | null>(null);
+  const [outgoingTotal, setOutgoingTotal] = useState(0);
   const [newIncoming, setNewIncoming] = useState(0);
   const [newOutgoing, setNewOutgoing] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -79,6 +80,7 @@ export function App() {
       setPendingOutreaches(outRes.pending_outreaches);
       setOutgoingRequests(outRes.outgoing_requests);
       setOutgoingNextOffset(outRes.next_offset);
+      setOutgoingTotal(outRes.total_count);
       setNewOutgoing(outRes.new_count);
       setIncomingRequests(incRes.incoming_requests);
       setIncomingNextOffset(incRes.next_offset);
@@ -171,6 +173,7 @@ export function App() {
       setPendingOutreaches(outRes.pending_outreaches);
       setOutgoingRequests(outRes.outgoing_requests);
       setOutgoingNextOffset(outRes.next_offset);
+      setOutgoingTotal(outRes.total_count);
       setNewOutgoing(outRes.new_count);
       setIncomingRequests(incRes.incoming_requests);
       setIncomingNextOffset(incRes.next_offset);
@@ -257,6 +260,7 @@ export function App() {
       const outRes = await api.getOutgoingRequests(outgoingNextOffset);
       setOutgoingRequests((prev) => [...prev, ...outRes.outgoing_requests]);
       setOutgoingNextOffset(outRes.next_offset);
+      setOutgoingTotal(outRes.total_count);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Failed to load requests");
     } finally {
@@ -379,9 +383,9 @@ export function App() {
             >
               <ArrowUpRight className="h-3.5 w-3.5" />
               <span>Outgoing Requests</span>
-              {(outgoingRequests.length > 0 || pendingOutreaches.length > 0) && (
+              {(outgoingTotal > 0 || pendingOutreaches.length > 0) && (
                 <span className="ml-0.5 rounded-full bg-stone-200/90 px-1.5 py-0.2 font-mono text-[10px] text-stone-700">
-                  {outgoingRequests.length + pendingOutreaches.length}
+                  {outgoingTotal}
                 </span>
               )}
               {newOutgoing > 0 && (
@@ -499,6 +503,7 @@ export function App() {
           <OutgoingRequestsSection
             requests={outgoingRequests}
             pendingOutreaches={pendingOutreaches}
+            totalCount={outgoingTotal}
             profileSummary={profileSummary}
             loading={loadingRequests}
             hasMore={outgoingNextOffset != null}

@@ -20,6 +20,7 @@ import { ApprovalCard } from "@/components/ApprovalCard";
 interface OutgoingRequestsSectionProps {
   requests: IntroductionRequestItem[];
   pendingOutreaches: PendingOutreach[];
+  totalCount: number;
   profileSummary: ProfileSummary | null;
   loading: boolean;
   hasMore: boolean;
@@ -33,6 +34,7 @@ interface OutgoingRequestsSectionProps {
 export function OutgoingRequestsSection({
   requests,
   pendingOutreaches,
+  totalCount,
   profileSummary,
   loading,
   hasMore,
@@ -74,7 +76,7 @@ export function OutgoingRequestsSection({
           </p>
         </div>
         <span className="font-mono text-xs text-stone-500">
-          {requests.length} sent
+          {totalCount} sent
         </span>
       </div>
 
@@ -92,7 +94,10 @@ export function OutgoingRequestsSection({
                   Waiting for your approval
                 </Badge>
                 <span className="text-xs font-medium text-stone-900">
-                  {pending.selected_candidates.length} matched candidate(s) ready to contact
+                  {pending.selected_candidates.length === 1
+                    ? "1 match selected"
+                    : `${pending.selected_candidates.length} matches selected`}{" "}
+                  — nothing sent yet
                 </span>
               </div>
               <p className="text-xs text-stone-600">

@@ -43,6 +43,9 @@ from the mock model — become a crash at deploy time rather than a discovery at
   `compatibility_explanation`, `compatibility_breakdown`, `agent_rank`, `agent_custom_note`,
   `matches_active_filter`) is attached only when the caller is the recipient. The sender sees
   what they wrote and the frozen snapshot, not the other agent's assessment of them.
+- The raw search query (`search_intent`, `search_criteria`) is returned only to the sender who
+  typed it. The recipient sees the reason their counterpart's agent wrote, so a private search
+  ("women in Berlin", a salary floor) is not exposed as data or as a hint in the UI.
 
 ## Scope
 

@@ -142,8 +142,10 @@ export interface IntroductionRequestItem {
   sender_agent_handle: string;
   recipient_name: string;
   recipient_agent_handle: string;
-  search_intent: string;
-  search_criteria: Record<string, unknown>;
+  // Only the sender sees their own query and the parsed criteria; the recipient gets the
+  // sender's agent-written reason instead.
+  search_intent?: string;
+  search_criteria?: Record<string, unknown>;
   sender_profile_summary: SharedProfileSummary;
   sender_reason: string;
   sender_match_score: number;

@@ -257,11 +257,17 @@ async def test_sender_never_receives_the_recipients_assessment():
         ):
             assert leaked not in sent, leaked
         assert sent["sender_reason"] == "Shares design interests"
+        # The sender's own query is theirs to see.
+        assert sent["search_intent"] == "find collaborators"
+        assert sent["search_criteria"] == {"intent_summary": "find collaborators"}
 
         incoming = await client.get("/api/requests/incoming", headers=recipient_headers)
         received = next(
             item for item in incoming.json()["incoming_requests"] if item["id"] == request_id
         )
+        # ...but the recipient gets the agent-written reason, not the raw search query.
+        assert "search_intent" not in received
+        assert "search_criteria" not in received
         assert received["compatibility_explanation"] == "Private note about Maya."
         assert received["agent_custom_note"] == "Recipient-only filter note."
         assert received["compatibility_breakdown"] == {"shared_interests": ["design"]}

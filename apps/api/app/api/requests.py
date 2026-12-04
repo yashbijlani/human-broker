@@ -46,8 +46,6 @@ def _serialize_request(
         "sender_agent_handle": r.sender_agent_handle,
         "recipient_name": r.recipient_name,
         "recipient_agent_handle": r.recipient_agent_handle,
-        "search_intent": r.search_intent,
-        "search_criteria": r.search_criteria or {},
         "sender_profile_summary": r.sender_profile_summary
         or build_profile_summary(r.sender_profile_md, [], r.sender_name),
         "sender_reason": r.sender_reason,
@@ -58,6 +56,11 @@ def _serialize_request(
         # Only populated for accepted requests, and only for the deciding pair.
         "counterparty_contact": counterparty_contact if r.status == "accepted" else None,
     }
+    if r.sender_id == viewer_id:
+        # The sender's own words and the parsed criteria. A recipient gets the reason their
+        # agent wrote instead: the raw query can carry details the search never meant to share.
+        payload["search_intent"] = r.search_intent
+        payload["search_criteria"] = r.search_criteria or {}
     if r.recipient_id == viewer_id:
         payload.update(
             {
