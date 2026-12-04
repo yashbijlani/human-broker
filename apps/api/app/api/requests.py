@@ -7,7 +7,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
-from app.agent.profile_view import build_profile_summary
+from app.agent.profile_view import build_profile_summary, looking_for_labels
 from app.api.deps import get_current_user, user_rate_limit
 from app.core.database import get_db
 from app.core.errors import AppError
@@ -43,6 +43,9 @@ def _serialize_request(
     own words, but returning the recipient's judgement to them would leak another person's
     notes and let a score be gamed by iterating searches.
     """
+    sender_summary = r.sender_profile_summary or build_profile_summary(
+        r.sender_profile_md, [], r.sender_name
+    )
     payload = {
         "id": str(r.id),
         "sender_id": str(r.sender_id),
@@ -51,8 +54,9 @@ def _serialize_request(
         "sender_agent_handle": r.sender_agent_handle,
         "recipient_name": r.recipient_name,
         "recipient_agent_handle": r.recipient_agent_handle,
-        "sender_profile_summary": r.sender_profile_summary
-        or build_profile_summary(r.sender_profile_md, [], r.sender_name),
+        "sender_profile_summary": sender_summary,
+        # Very short intent labels ("friends", "work"), derived from the shared summary.
+        "sender_looking_for": looking_for_labels(sender_summary),
         "sender_reason": r.sender_reason,
         "sender_match_score": r.sender_match_score,
         "status": r.status,

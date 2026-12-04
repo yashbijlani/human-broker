@@ -417,23 +417,6 @@ export function App() {
     }
   };
 
-  const handleBlock = async (userId: string, displayName: string) => {
-    if (
-      !window.confirm(
-        `Block ${displayName}? They will be removed from your discovery and inbox.`,
-      )
-    ) {
-      return;
-    }
-    setErrorBanner(null);
-    try {
-      await api.blockUser(userId);
-      await loadWorkspaceData();
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to block");
-    }
-  };
-
   const handleSwitchDemoUser = async (email: string) => {
     if (!email || email === user?.email) return;
     setErrorBanner(null);
@@ -718,7 +701,6 @@ export function App() {
                   onLoadMore={loadMoreIncoming}
                   onRespond={handleRespondIncoming}
                   onResetFilter={handleResetIncomingFilter}
-                  onBlock={handleBlock}
                   onReport={(userId, displayName) =>
                     setReportTarget({ userId, displayName })
                   }

@@ -73,3 +73,34 @@ def build_profile_summary(
         "summary": summary,
         "sections": [{"title": s.title, "items": s.items} for s in sections],
     }
+
+# Short, human labels for the "what are they here for" line. The shared summary is free text
+# written for another agent, so this maps the stated wishes onto four plain categories instead
+# of showing the prose.
+_LOOKING_FOR_CATEGORIES: list[tuple[str, tuple[str, ...]]] = [
+    ("dating", ("date", "dating", "romantic", "romance", "partner", "relationship", "girlfriend", "boyfriend", "spouse")),
+    ("friends", ("friend", "social", "community", "hang out", "company", "companionship", "group", "neighbour", "neighbor")),
+    ("work", ("work", "collaborat", "co-found", "cofound", "professional", "colleague", "hire", "startup", "industry", "career", "peer", "project")),
+    ("learning", ("learn", "mentor", "advice", "teach", "guidance", "study", "feedback")),
+]
+
+
+def looking_for_labels(summary: dict | None, *, limit: int = 3) -> list[str]:
+    """Maps a shared summary onto short intents like `["friends", "work"]`."""
+    if not summary:
+        return []
+    texts = [str(summary.get("summary") or "")]
+    for section in summary.get("sections") or []:
+        if isinstance(section, dict):
+            texts.extend(str(item) for item in section.get("items") or [])
+    haystack = " ".join(texts).lower()
+    labels = [
+        label
+        for label, needles in _LOOKING_FOR_CATEGORIES
+        if any(needle in haystack for needle in needles)
+    ]
+    if not labels and haystack.strip():
+        # The profile said *something* about who they want, it just did not use one of the
+        # category words. "Conversation" is the honest generic.
+        labels = ["conversation"]
+    return labels[:limit]

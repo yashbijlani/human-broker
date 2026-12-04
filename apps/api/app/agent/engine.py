@@ -7,7 +7,7 @@ import time
 import uuid
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import case, delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -78,6 +78,11 @@ from app.models.entities import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Both rows of a turn share the transaction timestamp, so `created_at` alone cannot order
+# them. The role tiebreaker puts the human's message before the reply; ids only break ties
+# between identical roles.
+_TURN_ORDER = case((AgentMessage.role == "user", 0), else_=1)
 
 # Shown instead of a model call when a message is outside the agent's two jobs. The reply
 # states both jobs and hands the user a working next step, so a rejection still moves the
@@ -278,14 +283,19 @@ class PersonalAgentEngine:
     async def get_conversation_history(self, user_id: UUID, limit: int = 50) -> list[AgentMessage]:
         """Returns the newest `limit` messages, oldest-first.
 
-        `created_at` is a transaction timestamp, so two rows written together share it; the id
-        tiebreaker keeps the user/assistant pair in a stable order.
+        `created_at` is a transaction timestamp, so the human's message and the reply share
+        it. Ordering by id there was random: a refresh could show the reply above the prompt
+        that caused it. The role tiebreaker restores the real order.
         """
         rows = (
             await self.db.scalars(
                 select(AgentMessage)
                 .where(AgentMessage.user_id == user_id)
-                .order_by(AgentMessage.created_at.desc(), AgentMessage.id.desc())
+                .order_by(
+                    AgentMessage.created_at.desc(),
+                    _TURN_ORDER.desc(),
+                    AgentMessage.id.desc(),
+                )
                 .limit(limit)
             )
         ).all()
@@ -1897,7 +1907,11 @@ class PersonalAgentEngine:
         newest = (
             select(AgentMessage.id)
             .where(AgentMessage.user_id == user.id)
-            .order_by(AgentMessage.created_at.desc(), AgentMessage.id.desc())
+            .order_by(
+                AgentMessage.created_at.desc(),
+                _TURN_ORDER.desc(),
+                AgentMessage.id.desc(),
+            )
             .limit(CHAT_HISTORY_MAX_MESSAGES)
             .subquery()
         )

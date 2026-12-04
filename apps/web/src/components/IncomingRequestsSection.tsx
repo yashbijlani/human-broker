@@ -16,7 +16,6 @@ interface IncomingRequestsSectionProps {
     decision: "accepted" | "declined",
   ) => Promise<void>;
   onResetFilter: () => Promise<void>;
-  onBlock: (userId: string, displayName: string) => void;
   onReport: (userId: string, displayName: string) => void;
 }
 
@@ -72,7 +71,6 @@ export function IncomingRequestsSection({
   onLoadMore,
   onRespond,
   onResetFilter,
-  onBlock,
   onReport,
 }: IncomingRequestsSectionProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -264,14 +262,15 @@ export function IncomingRequestsSection({
                   </button>
                 )}
 
-                <div className="mt-4 border-t border-stone-100 pt-3">
-                  <p className="text-[12px] text-stone-400">
-                    {firstName(req.sender_name)}&apos;s agent wrote
+                {req.sender_looking_for && req.sender_looking_for.length > 0 && (
+                  <p className="mt-4 border-t border-stone-100 pt-3 text-[12.5px] text-stone-500">
+                    {firstName(req.sender_name)} is open to{" "}
+                    <span className="text-stone-700">
+                      {req.sender_looking_for.join(", ")}
+                    </span>
+                    .
                   </p>
-                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-stone-600">
-                    {req.sender_reason}
-                  </p>
-                </div>
+                )}
 
                 {req.status === "accepted" && req.counterparty_contact && (
                   <div className="mt-3 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[13px] text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
@@ -286,22 +285,13 @@ export function IncomingRequestsSection({
 
                 <div className="mt-3 flex items-center justify-between gap-3 text-[12px] text-stone-400">
                   <span>Received {formatWhen(req.created_at)}</span>
-                  <span className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => onReport(req.sender_id, req.sender_name)}
-                      className="underline-offset-4 hover:text-rose-700 hover:underline dark:hover:text-rose-300"
-                    >
-                      Report
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onBlock(req.sender_id, req.sender_name)}
-                      className="underline-offset-4 hover:text-stone-900 hover:underline"
-                    >
-                      Block {firstName(req.sender_name)}
-                    </button>
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onReport(req.sender_id, req.sender_name)}
+                    className="underline-offset-4 hover:text-rose-700 hover:underline dark:hover:text-rose-300"
+                  >
+                    Report
+                  </button>
                 </div>
               </article>
             );

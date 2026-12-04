@@ -156,6 +156,8 @@ export interface IntroductionRequestItem {
   search_intent?: string;
   search_criteria?: Record<string, unknown>;
   sender_profile_summary: SharedProfileSummary;
+  // Short intent labels derived server-side, e.g. ["friends", "work"].
+  sender_looking_for?: string[];
   // What the sender was allowed to see about the recipient, captured at dispatch.
   recipient_profile_summary?: SharedProfileSummary;
   sender_reason: string;
