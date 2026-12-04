@@ -55,7 +55,7 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center px-4 py-12 bg-[#FAF9F6]">
+    <div className="min-h-screen flex flex-col justify-center items-center px-4 py-12 bg-stone-50">
       <div className="w-full max-w-xl space-y-8">
         <div className="space-y-2 text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-600 shadow-sm">
@@ -133,7 +133,7 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
           </div>
 
           {error && (
-            <div className="rounded-md bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-800">
+            <div className="rounded-md bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 px-3 py-2 text-xs text-rose-800 dark:text-rose-300">
               {error}
             </div>
           )}

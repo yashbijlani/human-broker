@@ -84,7 +84,7 @@ export function OutgoingRequestsSection({
       {pendingOutreaches.map((pending) => (
         <Card
           key={pending.id}
-          className="border-amber-200 bg-amber-50/40 p-4 space-y-1"
+          className="border-amber-200 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/40 p-4 space-y-1"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-1">
@@ -180,7 +180,7 @@ export function OutgoingRequestsSection({
                   </div>
                 </div>
 
-                <div className="rounded-md bg-[#FAF9F6] border border-stone-200/70 p-3 space-y-1">
+                <div className="rounded-md bg-stone-50 border border-stone-200/70 p-3 space-y-1">
                   <div className="text-[11px] font-medium uppercase tracking-wider text-stone-400">
                     Why your agent selected {req.recipient_name}
                   </div>
@@ -190,7 +190,7 @@ export function OutgoingRequestsSection({
                 </div>
 
                 {req.status === "accepted" && req.counterparty_contact && (
-                  <div className="rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-900">
+                  <div className="rounded-md border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
                     <span className="font-medium">Connected — reach out: </span>
                     <span className="font-mono">{req.counterparty_contact}</span>
                   </div>

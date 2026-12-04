@@ -10,6 +10,21 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Set the theme before first paint so a reload never flashes the wrong surface.
+      (function () {
+        try {
+          var choice = localStorage.getItem("hb-theme");
+          var dark =
+            choice === "dark" ||
+            (choice !== "light" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+        } catch (error) {
+          /* storage may be unavailable; the light theme is a safe default */
+        }
+      })();
+    </script>
   </head>
   <body class="bg-background text-foreground antialiased selection:bg-stone-900 selection:text-stone-50">
     <div id="root"></div>

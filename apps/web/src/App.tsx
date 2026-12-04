@@ -3,7 +3,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   MessageSquare,
+  Moon,
   Settings2,
+  Sun,
   Terminal,
   Users,
 } from "lucide-react";
@@ -34,6 +36,23 @@ export function App() {
   const [initializing, setInitializing] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SectionTab>("chat");
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("dark")
+      ? "dark"
+      : "light"
+  );
+
+  // The inline script in index.html already applied the stored choice; this keeps React in
+  // sync when the toggle changes it and remembers the choice for the next visit.
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    try {
+      localStorage.setItem("hb-theme", theme);
+    } catch {
+      /* private mode: the class still applies for this page */
+    }
+  }, [theme]);
 
   // A fresh sign-in always lands on the chat, regardless of the tab left behind.
   const userId = user?.id;
@@ -310,7 +329,7 @@ export function App() {
 
   if (initializing) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] text-xs font-mono text-stone-500">
+      <div className="min-h-screen flex items-center justify-center bg-stone-50 text-xs font-mono text-stone-500">
         Initializing Human Broker...
       </div>
     );
@@ -335,7 +354,7 @@ export function App() {
   ).length;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-stone-900">
+    <div className="min-h-screen flex flex-col bg-stone-50 text-stone-900">
       {/* Minimal Top Bar */}
       <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
@@ -366,7 +385,7 @@ export function App() {
               onClick={() => setActiveTab("chat")}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
                 activeTab === "chat"
-                  ? "bg-white text-stone-900 shadow-sm"
+                  ? "bg-white text-stone-900 shadow-sm dark:bg-stone-300 dark:shadow-none"
                   : "text-stone-600 hover:text-stone-900"
               }`}
             >
@@ -383,7 +402,7 @@ export function App() {
               }}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
                 activeTab === "outgoing"
-                  ? "bg-white text-stone-900 shadow-sm"
+                  ? "bg-white text-stone-900 shadow-sm dark:bg-stone-300 dark:shadow-none"
                   : "text-stone-600 hover:text-stone-900"
               }`}
             >
@@ -396,7 +415,7 @@ export function App() {
               )}
               {newOutgoing > 0 && (
                 <span
-                  className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-500"
+                  className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-50 dark:bg-rose-950/400"
                   aria-label={`${newOutgoing} new responses`}
                 />
               )}
@@ -411,7 +430,7 @@ export function App() {
               }}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
                 activeTab === "incoming"
-                  ? "bg-white text-stone-900 shadow-sm"
+                  ? "bg-white text-stone-900 shadow-sm dark:bg-stone-300 dark:shadow-none"
                   : "text-stone-600 hover:text-stone-900"
               }`}
             >
@@ -430,7 +449,7 @@ export function App() {
               )}
               {newIncoming > 0 && (
                 <span
-                  className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-500"
+                  className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rose-50 dark:bg-rose-950/400"
                   aria-label={`${newIncoming} new requests`}
                 />
               )}
@@ -463,6 +482,20 @@ export function App() {
             <Button
               variant="ghost"
               size="sm"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {theme === "dark" ? (
+                <Sun className="h-3.5 w-3.5" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => setAccountOpen(true)}
               title="Account settings"
             >
@@ -476,7 +509,7 @@ export function App() {
       {/* Main Content Area */}
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5">
         {errorBanner && (
-          <div className="mb-4 flex items-center justify-between rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-800">
+          <div className="mb-4 flex items-center justify-between rounded-md border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-300">
             <span>{errorBanner}</span>
             <button
               type="button"

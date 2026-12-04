@@ -216,7 +216,7 @@ export function IncomingRequestsSection({
                 )}
 
                 {/* Your Agent's Compatibility Explanation */}
-                <div className="rounded-md border border-stone-200/90 bg-[#FAF9F6] p-3.5 space-y-2">
+                <div className="rounded-md border border-stone-200/90 bg-stone-50 p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                       Why your agent recommends meeting {req.sender_name}
@@ -276,7 +276,7 @@ export function IncomingRequestsSection({
                 </div>
 
                 {req.status === "accepted" && req.counterparty_contact && (
-                  <div className="rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-900">
+                  <div className="rounded-md border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
                     <span className="font-medium">Connected — reach out: </span>
                     <span className="font-mono">{req.counterparty_contact}</span>
                   </div>
@@ -286,7 +286,7 @@ export function IncomingRequestsSection({
                   <button
                     type="button"
                     onClick={() => onReport(req.sender_id, req.sender_name)}
-                    className="text-[11px] text-stone-400 hover:text-rose-700 underline-offset-2 hover:underline"
+                    className="text-[11px] text-stone-400 hover:text-rose-700 dark:hover:text-rose-300 dark:text-rose-300 underline-offset-2 hover:underline"
                   >
                     Report
                   </button>

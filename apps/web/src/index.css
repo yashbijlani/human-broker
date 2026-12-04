@@ -20,6 +20,51 @@
     --input: 30 12% 86%;
     --ring: 24 10% 14%;
     --radius: 0.625rem;
+
+    --surface: 255 255 255;
+    --stone-50: 250 250 249;
+    --stone-100: 245 245 244;
+    --stone-200: 231 229 228;
+    --stone-300: 214 211 209;
+    --stone-400: 168 162 158;
+    --stone-500: 120 113 108;
+    --stone-600: 87 83 78;
+    --stone-700: 68 64 60;
+    --stone-800: 41 37 36;
+    --stone-900: 28 25 23;
+    --stone-950: 12 10 9;
+  }
+
+  .dark {
+    /* Warm charcoal rather than blue-black: the product is paper and wood, not a terminal. */
+    --background: 24 9% 7%;
+    --foreground: 38 22% 94%;
+    --card: 24 9% 10%;
+    --card-foreground: 38 22% 94%;
+    --primary: 38 22% 94%;
+    --primary-foreground: 24 9% 8%;
+    --secondary: 24 7% 15%;
+    --secondary-foreground: 38 18% 92%;
+    --muted: 24 7% 14%;
+    --muted-foreground: 32 8% 65%;
+    --accent: 24 8% 16%;
+    --accent-foreground: 38 18% 93%;
+    --border: 24 6% 19%;
+    --input: 24 6% 22%;
+    --ring: 38 18% 80%;
+
+    --surface: 27 25 23;
+    --stone-50: 18 17 16;
+    --stone-100: 26 24 23;
+    --stone-200: 43 40 38;
+    --stone-300: 61 57 54;
+    --stone-400: 139 131 125;
+    --stone-500: 168 159 152;
+    --stone-600: 193 184 176;
+    --stone-700: 213 204 196;
+    --stone-800: 228 220 213;
+    --stone-900: 245 239 233;
+    --stone-950: 252 250 247;
   }
 
   * {
@@ -29,6 +74,14 @@
   body {
     @apply bg-background text-foreground font-sans;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 }
 

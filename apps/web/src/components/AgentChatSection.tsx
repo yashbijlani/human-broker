@@ -114,6 +114,8 @@ export function AgentChatSection({
       setConfirmingClear(false);
     } finally {
       setClearing(false);
+      // The confirm button disappears with the transcript; put the cursor back in the composer.
+      composerRef.current?.focus();
     }
   };
 
@@ -122,7 +124,7 @@ export function AgentChatSection({
       {/* Persistent Memory Status Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-lg border border-b-0 border-stone-200/90 bg-white px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs text-stone-600">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <span className="h-2 w-2 rounded-full bg-emerald-50 dark:bg-emerald-950/400" />
           <span className="font-medium text-stone-900">{agentName}</span>
           <span className="font-mono text-[11px] text-stone-400">({agentHandle})</span>
           <span className="text-stone-300">·</span>
@@ -166,7 +168,7 @@ export function AgentChatSection({
       </div>
 
       {/* Chat Stream */}
-      <div className="flex-1 overflow-y-auto border-x border-stone-200/90 bg-[#FAF9F6]/60 px-4 py-5 space-y-4">
+      <div className="flex-1 overflow-y-auto border-x border-stone-200/90 bg-stone-50/60 px-4 py-5 space-y-4">
         {messages.map((msg) => {
           const isUser = msg.role === "user";
           const meta = msg.metadata || {};
@@ -192,7 +194,7 @@ export function AgentChatSection({
               <div
                 className={`max-w-2xl rounded-lg px-4 py-3 text-sm ${
                   isUser
-                    ? "bg-stone-900 text-stone-50"
+                    ? "bg-stone-900 text-stone-50 dark:bg-stone-300 dark:text-stone-950"
                     : "bg-white border border-stone-200/90 text-stone-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
                 }`}
               >

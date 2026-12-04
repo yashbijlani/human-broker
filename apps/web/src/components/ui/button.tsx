@@ -12,7 +12,7 @@ const buttonVariants = cva(
         outline: "border border-stone-200 bg-white text-stone-800 hover:bg-stone-50 hover:text-stone-950",
         ghost: "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
         success: "bg-emerald-900 text-emerald-50 hover:bg-emerald-800",
-        danger: "border border-rose-200 bg-rose-50/70 text-rose-800 hover:bg-rose-100",
+        danger: "border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60",
       },
       size: {
         default: "h-8 px-3.5 py-1.5",

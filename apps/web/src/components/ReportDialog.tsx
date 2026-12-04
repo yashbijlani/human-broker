@@ -40,7 +40,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 backdrop-blur-[1px] p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-[1px] p-4">
       <div className="w-full max-w-md rounded-lg border border-stone-200 bg-white shadow-xl">
         <div className="flex items-start justify-between border-b border-stone-200 px-5 py-3.5 bg-stone-50/70">
           <div className="flex items-center gap-2">
@@ -63,7 +63,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
 
         {sent ? (
           <div className="p-5 space-y-3">
-            <div className="rounded bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
+            <div className="rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
               Report submitted. Thank you — it helps keep introductions safe.
             </div>
             <div className="flex justify-end">
@@ -76,7 +76,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
           <>
             <div className="p-5 space-y-3">
               {error && (
-                <div className="rounded bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-800">
+                <div className="rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 px-3 py-2 text-xs text-rose-800 dark:text-rose-300">
                   {error}
                 </div>
               )}

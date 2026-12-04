@@ -113,7 +113,7 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 backdrop-blur-[1px] p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-[1px] p-4">
       <div className="w-full max-w-md rounded-lg border border-stone-200 bg-white shadow-xl">
         <div className="flex items-start justify-between border-b border-stone-200 px-5 py-3.5 bg-stone-50/70">
           <div>
@@ -133,12 +133,12 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
 
         <div className="space-y-4 p-5">
           {error && (
-            <div className="rounded bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-800">
+            <div className="rounded bg-rose-50 border border-rose-200 dark:border-rose-900/70 px-3 py-2 text-xs text-rose-800">
               {error}
             </div>
           )}
           {notice && (
-            <div className="rounded bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
+            <div className="rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
               {notice}
             </div>
           )}
@@ -236,12 +236,12 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
             )}
           </div>
 
-          <div className="rounded-md border border-rose-200 bg-rose-50/50 p-3.5 space-y-2">
+          <div className="rounded-md border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/40 p-3.5 space-y-2">
             <div className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 text-rose-700" />
               <div>
-                <div className="text-xs font-medium text-rose-900">Delete account</div>
-                <p className="text-[11px] text-rose-800/80">
+                <div className="text-xs font-medium text-rose-900 dark:text-rose-200">Delete account</div>
+                <p className="text-[11px] text-rose-800/80 dark:text-rose-300/90">
                   Permanently removes your profile, conversations and requests. Type DELETE to confirm.
                 </p>
               </div>

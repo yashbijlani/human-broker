@@ -25,7 +25,7 @@ export function AboutYouModal({ open, summary, approved, onClose }: AboutYouModa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 backdrop-blur-[1px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-[1px] p-4"
       onClick={onClose}
     >
       <div
@@ -55,7 +55,7 @@ export function AboutYouModal({ open, summary, approved, onClose }: AboutYouModa
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">
-          <div className="rounded-md border border-stone-200 bg-[#FAF9F6] p-4">
+          <div className="rounded-md border border-stone-200 bg-stone-50 p-4">
             <ProfileSummaryView summary={summary} />
           </div>
           <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
