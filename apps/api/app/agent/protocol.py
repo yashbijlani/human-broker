@@ -66,7 +66,7 @@ class SearchCriteria(BaseModel):
     desired_interests: list[str] = Field(default_factory=list)
     desired_goals: list[str] = Field(default_factory=list)
     preferences: list[str] = Field(default_factory=list)
-    max_results: int = 3
+    max_results: int = 5
 
 
 class SenderCandidateMatch(BaseModel):

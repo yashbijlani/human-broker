@@ -279,6 +279,11 @@ export const api = {
       body: JSON.stringify({ content, auto_approve_profile: autoApproveProfile }),
     }),
 
+  clearChat: () =>
+    apiFetch<{ cleared: number }>("/agent/chat", {
+      method: "DELETE",
+    }),
+
   getProfile: () => apiFetch<ProfileSummary>("/profile"),
 
   approveProfile: (pendingOutreachId?: string, selectedRecipientIds?: string[]) =>

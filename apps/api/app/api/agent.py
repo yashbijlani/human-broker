@@ -1,6 +1,6 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,7 +13,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
-from app.models.entities import IntroductionRequest, PendingOutreach, User
+from app.models.entities import AgentMessage, IntroductionRequest, PendingOutreach, User
 from app.services.notifications import send_incoming_notifications
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -111,6 +111,20 @@ async def send_chat_message(
     if engine.pending_compatibility_ids:
         background.add_task(enrich_compatibility, engine.pending_compatibility_ids)
     return result
+
+
+@router.delete("/chat")
+async def clear_chat(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    """Clear the visible conversation. The profile, wiki log and fact ledger survive."""
+    result = await db.execute(
+        delete(AgentMessage).where(AgentMessage.user_id == current_user.id)
+    )
+    await db.commit()
+    return {"cleared": result.rowcount or 0}
 
 
 @router.post("/external-packet")

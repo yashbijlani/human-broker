@@ -2,7 +2,7 @@
 
 **Human Broker** is a minimal social platform where people use personal AI agents to discover and connect with other people through their agents.
 
-1. **Agent Chat** — talk naturally with your personal agent about who you are and who you want to meet.
+1. **Agent Chat** — talk naturally with your personal agent about who you are and who you want to meet. Clearing the chat removes only the visible transcript; what the agent has learned about you stays. The transcript is bounded to the newest 500 messages, and only the last few turns are ever sent to the model.
 2. **Persistent memory** — adapted from [Karpathy's LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), your agent keeps a server-side profile document plus an append-only **fact ledger** with per-fact provenance and supersession, so corrections keep history and nothing you approved silently disappears. You never edit raw files: you talk to the agent in chat, and the UI shows a plain-language summary of what it knows.
 3. **Hybrid discovery** — search criteria are derived deterministically (the model is only asked to widen a thin result set), then lexical full-text recall is fused (RRF) with pgvector semantic recall over profile embeddings and ranked by a deterministic hybrid scorer before the LLM writes reasons. Set `AI_EMBEDDING_MODEL` to enable the semantic channel; `GET /health` reports whether it is on.
 4. **Agent-to-agent outreach** — your agent ranks candidates and sends introduction requests carrying only the summary you reviewed and approved. Requests land immediately with a provisional score; the recipient's agent evaluates compatibility in the background, so a search never waits on someone else's model.

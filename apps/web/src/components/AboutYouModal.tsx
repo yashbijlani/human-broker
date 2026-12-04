@@ -1,5 +1,5 @@
 import React from "react";
-import { Eye, ShieldCheck, X } from "lucide-react";
+import { Eye, X } from "lucide-react";
 import { type ProfileSummary } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,14 +24,7 @@ export function AboutYouModal({ open, summary, approved, onClose }: AboutYouModa
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-stone-900">What your agent knows</h2>
-                {approved ? (
-                  <Badge variant="accepted">
-                    <ShieldCheck className="h-3 w-3" />
-                    Shared when you reach out
-                  </Badge>
-                ) : (
-                  <Badge variant="pending">Not yet approved</Badge>
-                )}
+                {!approved && <Badge variant="pending">Not yet approved</Badge>}
               </div>
               <p className="text-[11px] text-stone-500 mt-0.5">
                 {summary.display_name} · updated through your conversations

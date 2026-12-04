@@ -273,7 +273,61 @@ def extract_normalized_terms(text: str) -> set[str]:
     return terms
 
 
-def build_search_criteria(query_text: str, *, max_results: int = 3):
+_NUMBER_WORDS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+}
+
+_RESULT_NOUNS = (
+    "people",
+    "person",
+    "persons",
+    "matches",
+    "match",
+    "connections",
+    "connection",
+    "introductions",
+    "introduction",
+    "candidates",
+    "candidate",
+    "humans",
+    "folks",
+)
+_RESULT_NOUN_PATTERN = r"(?:" + "|".join(_RESULT_NOUNS) + r")"
+
+
+def requested_result_count(text: str, *, default: int = 5, cap: int = 10) -> int:
+    """How many introductions the human actually asked for.
+
+    "recommend me 5 people" must produce five, not a fixed two. Digits and number words are
+    both accepted; anything outside 1..cap is clamped rather than trusted.
+    """
+    lower = (text or "").lower()
+    if not lower.strip():
+        return default
+
+    match = re.search(rf"\b(\d{{1,2}})\s+{_RESULT_NOUN_PATTERN}\b", lower)
+    if match:
+        return max(1, min(int(match.group(1)), cap))
+    for word, value in _NUMBER_WORDS.items():
+        if re.search(rf"\b{word}\s+{_RESULT_NOUN_PATTERN}\b", lower):
+            return max(1, min(value, cap))
+    if re.search(rf"\b(?:a\s+)?couple\s+(?:of\s+)?{_RESULT_NOUN_PATTERN}\b", lower):
+        return 2
+    if re.search(rf"\ba\s+few\s+{_RESULT_NOUN_PATTERN}\b", lower):
+        return 3
+    return default
+
+
+def build_search_criteria(query_text: str, *, max_results: int = 5):
     """Deterministic criteria for the common case: no model round trip.
 
     The query is already keyword-rich, and the scorer ranks on the raw sentence anyway. The
@@ -503,6 +557,14 @@ _PERSONAL_CONTEXT_RE = re.compile(
     re.IGNORECASE,
 )
 
+# "recommend me five people" is a discovery request; "recommend a book" is not.
+_RECOMMEND_PEOPLE_RE = re.compile(
+    r"\b(recommend|suggest|set me up with|match me with)\b.{0,40}?\b"
+    r"(people|person|someone|somebody|matches?|connections?|introductions?|candidates?|"
+    r"friends?|humans?|folks|dates?|partners?)\b",
+    re.IGNORECASE,
+)
+
 
 def is_greeting(user_text: str) -> bool:
     """An opening message: a bare greeting or a question about what the agent is for."""
@@ -594,8 +656,16 @@ def classify_user_message(user_text: str):
             "find an ",
             "meet someone",
             "meet people",
+            "who would you recommend",
+            "who do you recommend",
+            "anyone you'd recommend",
+            "anyone you recommend",
         )
     )
+    # Recommendation asks only count when they are about people: "recommend a book" is not
+    # a discovery turn.
+    if not is_discovery and _RECOMMEND_PEOPLE_RE.search(lower):
+        is_discovery = True
     shared_info = any(
         phrase in lower
         for phrase in (

@@ -6,7 +6,7 @@ import time
 import uuid
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -49,6 +49,7 @@ from app.agent.text import (
     extract_keywords,
     extract_normalized_terms,
     prepare_scoring_context,
+    requested_result_count,
     score_candidate_profile,
 )
 from app.ai.provider import AIProvider, ChatMessage
@@ -89,6 +90,15 @@ OUT_OF_SCOPE_REPLY = (
 RERANK_MAX_REQUESTS = 25
 RERANK_PROFILE_CHARS = 2000
 RERANK_MAX_LOADED = 500
+
+# A human can ask for more introductions than the default, but the request path and prompt
+# stay bounded. The DB daily outreach cap is the separate hard ceiling.
+MAX_REQUESTED_RESULTS = 10
+CANDIDATE_PROFILE_CHARS = 2000
+
+# Chat history is a log, not the model's memory (only the last few turns are sent). Keep it
+# bounded so a very long conversation cannot grow the database without limit.
+CHAT_HISTORY_MAX_MESSAGES = 500
 
 GREETING_REPLY = (
     "Hello. I keep a private profile of what matters about you, and I use it to find people "
@@ -245,6 +255,11 @@ class PersonalAgentEngine:
             )
             if not criteria.keywords:
                 criteria.keywords = extract_keywords(query_text)[:8]
+            criteria.max_results = requested_result_count(
+                query_text,
+                default=criteria.max_results or 5,
+                cap=MAX_REQUESTED_RESULTS,
+            )
             return criteria
         except Exception:
             kws = extract_keywords(query_text)[:8]
@@ -255,7 +270,9 @@ class PersonalAgentEngine:
                 desired_interests=kws[:4],
                 desired_goals=["meaningful connection"],
                 preferences=[],
-                max_results=3,
+                max_results=requested_result_count(
+                    query_text, cap=MAX_REQUESTED_RESULTS
+                ),
             )
 
     @staticmethod
@@ -484,7 +501,8 @@ class PersonalAgentEngine:
         # Prefer candidates not already requested, or fall back to top candidates if all were requested
         fresh_candidates = [c for c in scored_candidates if not c["already_requested"]]
         pool = fresh_candidates if fresh_candidates else scored_candidates
-        top_pool = pool[: max(1, min(criteria.max_results, 2))]
+        limit = max(1, min(criteria.max_results, MAX_REQUESTED_RESULTS))
+        top_pool = pool[:limit]
 
         if not top_pool:
             return [], "I searched the network, but there are no other profiles available to match with yet."
@@ -493,8 +511,11 @@ class PersonalAgentEngine:
         candidates_for_prompt = [
             {
                 **candidate,
+                # Keep the ranking prompt bounded: its size (and latency) must not scale
+                # with how many people the human asked to see.
                 "profile_markdown": wrap_untrusted(
-                    "candidate_profile", candidate["profile_markdown"]
+                    "candidate_profile",
+                    candidate["profile_markdown"][:CANDIDATE_PROFILE_CHARS],
                 ),
             }
             for candidate in top_pool
@@ -507,8 +528,9 @@ class PersonalAgentEngine:
                         content=(
                             "You are the user's personal AI agent on Human Broker. "
                             "Evaluate the candidate profiles against your user's `profile.md` and search criteria. "
-                            "Rank the best matches (up to 2-3 candidates) and write a specific, grounded `sender_reason` "
-                            "explaining why you selected each person.\n\n" + UNTRUSTED_RULES
+                            f"Rank the best matches (up to {len(top_pool)} candidates) and write a specific, "
+                            "grounded `sender_reason` explaining why you selected each person. "
+                            "Address your human directly as `you`.\n\n" + UNTRUSTED_RULES
                         ),
                     ),
                     ChatMessage(
@@ -534,7 +556,9 @@ class PersonalAgentEngine:
             if not m.should_request_intro:
                 continue
             cand = by_id.get(str(m.candidate_user_id))
-            if cand:
+            if cand and all(
+                s["recipient_user_id"] != cand["user_id"] for s in selected
+            ):
                 selected.append(
                     {
                         "recipient_user_id": cand["user_id"],
@@ -547,8 +571,8 @@ class PersonalAgentEngine:
                 )
 
         if not selected:
-            # Ensure top candidate(s) from pool are included with grounded reasons
-            for cand in top_pool[:2]:
+            # Ensure the ranked pool is offered with grounded reasons, not just two fallbacks.
+            for cand in top_pool:
                 terms_str = ", ".join(cand["matched_terms"][:4]) or "aligned interests and complementary goals"
                 selected.append(
                     {
@@ -587,6 +611,48 @@ class PersonalAgentEngine:
                 }
             )
             selected.sort(key=lambda x: x["match_score"], reverse=True)
+
+        # The strongest lexical match may have been added after the model's shortlist;
+        # trim back to the requested number without dropping it.
+        while len(selected) > limit:
+            droppable = [
+                s
+                for s in selected
+                if s["recipient_user_id"] != top_pool[0]["user_id"]
+            ]
+            if not droppable:
+                break
+            selected.remove(min(droppable, key=lambda s: s["match_score"]))
+
+        # A human who asks for five people should get five when the pool has them, even if
+        # the model returned a shorter shortlist. Fill from the remaining ranked pool.
+        if len(selected) < limit:
+            chosen_ids = {s["recipient_user_id"] for s in selected}
+            for cand in sorted(
+                top_pool, key=lambda c: c["heuristic_score"], reverse=True
+            ):
+                if len(selected) >= limit:
+                    break
+                if cand["user_id"] in chosen_ids:
+                    continue
+                terms_str = ", ".join(cand["matched_terms"][:4]) or (
+                    "aligned interests and complementary goals"
+                )
+                selected.append(
+                    {
+                        "recipient_user_id": cand["user_id"],
+                        "recipient_name": cand["display_name"],
+                        "recipient_agent_handle": cand["agent_handle"],
+                        "recipient_headline": cand["headline"],
+                        "match_score": cand["heuristic_score"],
+                        "sender_reason": (
+                            f"Selected {cand['display_name']} ({cand['headline']}) because "
+                            f"their profile aligns on {terms_str} and complements your goals."
+                        ),
+                    }
+                )
+                chosen_ids.add(cand["user_id"])
+        selected.sort(key=lambda x: x["match_score"], reverse=True)
 
         summary = eval_batch.agent_summary_to_user or (
             "I searched the network and ranked the strongest matches for your criteria: "
@@ -983,6 +1049,9 @@ class PersonalAgentEngine:
         auto_approve_profile: bool = False,
     ) -> dict:
         """Main entry point when a human talks to their personal agent."""
+        started = time.perf_counter()
+        timings: dict[str, float] = {}
+        last_stage = started
         profile = await self.ensure_profile(user)
         history = await self.get_conversation_history(user.id, limit=20)
         recent_dicts = [{"role": m.role, "content": m.content} for m in history[-8:]]
@@ -1005,6 +1074,8 @@ class PersonalAgentEngine:
 
         # 2. Classify intent
         classification = await self._classify_turn(user, content)
+        timings["classify_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
+        last_stage = time.perf_counter()
 
         # 3. Update persistent LLM Wiki (`profile.md`) if user shared meaningful personal info / preferences
         wiki_updated = False
@@ -1039,6 +1110,9 @@ class PersonalAgentEngine:
                 self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
                 await self.db.flush()
                 await self.refresh_embedding(user.id, profile)
+
+        timings["ingest_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
+        last_stage = time.perf_counter()
 
         # 4. Execute intent-specific agent behavior
         reply_text = ""
@@ -1095,12 +1169,19 @@ class PersonalAgentEngine:
             assistant_meta["active_filter_instruction"] = user.incoming_filter_instruction
 
         elif classification.intent == "discover_people":
-            criteria = build_search_criteria(classification.search_query or content)
+            # The human's number wins over any default: "recommend me 5 people" returns five.
+            requested = requested_result_count(content, cap=MAX_REQUESTED_RESULTS)
+            criteria = build_search_criteria(
+                classification.search_query or content, max_results=requested
+            )
+            criteria.max_results = requested
             candidates, match_summary = await self.discover_and_rank_candidates(
                 sender=user,
                 sender_profile=profile,
                 criteria=criteria,
             )
+            timings["discover_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
+            last_stage = time.perf_counter()
             assistant_meta["search_criteria"] = criteria.model_dump()
             assistant_meta["matched_candidates"] = candidates
 
@@ -1172,6 +1253,9 @@ class PersonalAgentEngine:
                 gw = self._gateway(user.id, "agent_chat_reply")
                 sys_prompt = (
                     f"You are {user.agent_name} (`{user.agent_handle}`), the personal AI agent for {user.display_name} on Human Broker.\n"
+                    "Address your human directly as `you` — never describe them in the third person "
+                    "or refer to them by name when speaking to them. The `profile.md` below is written "
+                    "about them for other agents; do not copy its voice.\n"
                     "Your role:\n"
                     "1. Learn about your human through natural conversation and maintain their `profile.md` knowledge base.\n"
                     "2. Help them discover and connect with compatible people by reaching out to other users' agents.\n"
@@ -1190,6 +1274,16 @@ class PersonalAgentEngine:
                 ai_res = await gw.chat(chat_msgs)
                 reply_text = ai_res.content
 
+        timings["respond_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
+        logger.info(
+            "chat.turn",
+            extra={
+                "intent": classification.intent,
+                "total_ms": round((time.perf_counter() - started) * 1000, 1),
+                **timings,
+            },
+        )
+
         assistant_msg = AgentMessage(
             user_id=user.id,
             role="assistant",
@@ -1199,6 +1293,21 @@ class PersonalAgentEngine:
         self.db.add(assistant_msg)
         await self.db.flush()
         self.wiki_store.append_raw_message(user.id, "assistant", reply_text)
+
+        # Retain the newest N messages only. One statement; the chat GET never needs more.
+        newest = (
+            select(AgentMessage.id)
+            .where(AgentMessage.user_id == user.id)
+            .order_by(AgentMessage.created_at.desc(), AgentMessage.id.desc())
+            .limit(CHAT_HISTORY_MAX_MESSAGES)
+            .subquery()
+        )
+        await self.db.execute(
+            delete(AgentMessage).where(
+                AgentMessage.user_id == user.id,
+                AgentMessage.id.not_in(select(newest.c.id)),
+            )
+        )
 
         return {
             "user_message": {

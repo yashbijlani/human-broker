@@ -1,19 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  ArrowUpRight,
-  BookOpen,
-  CheckCircle2,
-  FileText,
-  Send,
-  ShieldAlert,
-  Sparkles,
-} from "lucide-react";
+import { ArrowUpRight, BookOpen, Send, Sparkles, Trash2 } from "lucide-react";
 import {
   type ChatMessageItem,
   type PendingOutreach,
   type ProfileSummary,
 } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { MarkdownView } from "@/components/ui/markdown-view";
@@ -29,6 +20,7 @@ interface AgentChatSectionProps {
   sending: boolean;
   onSendMessage: (content: string) => Promise<void>;
   onOpenAboutYou: () => void;
+  onClearChat: () => Promise<void>;
   onQuickApproveAndSend: (
     pendingOutreachId?: string,
     selectedRecipientIds?: string[]
@@ -53,11 +45,13 @@ export function AgentChatSection({
   sending,
   onSendMessage,
   onOpenAboutYou,
+  onClearChat,
   onQuickApproveAndSend,
   onNavigateTab,
 }: AgentChatSectionProps) {
   const [input, setInput] = useState("");
   const [approving, setApproving] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -91,6 +85,20 @@ export function AgentChatSection({
     }
   };
 
+  const handleClearClick = async () => {
+    if (clearing || sending || messages.length === 0) return;
+    const confirmed = window.confirm(
+      "Clear this conversation? Your agent keeps what it has learned about you."
+    );
+    if (!confirmed) return;
+    setClearing(true);
+    try {
+      await onClearChat();
+    } finally {
+      setClearing(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-[calc(100vh-7.5rem)] max-h-[820px]">
       {/* Persistent Memory Status Strip */}
@@ -100,29 +108,28 @@ export function AgentChatSection({
           <span className="font-medium text-stone-900">{agentName}</span>
           <span className="font-mono text-[11px] text-stone-400">({agentHandle})</span>
           <span className="text-stone-300">·</span>
-          <span className="inline-flex items-center gap-1 text-stone-500">
+          <button
+            type="button"
+            onClick={onOpenAboutYou}
+            className="inline-flex items-center gap-1 text-stone-500 underline-offset-2 transition-colors hover:text-stone-900 hover:underline"
+          >
             <BookOpen className="h-3.5 w-3.5" />
             What your agent knows
-          </span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          {profileApproved ? (
-            <Badge variant="accepted">
-              <CheckCircle2 className="h-3 w-3" />
-              Shared when you reach out
-            </Badge>
-          ) : (
-            <Badge variant="pending">
-              <ShieldAlert className="h-3 w-3" />
-              Review before your first request
-            </Badge>
-          )}
-          <Button variant="outline" size="sm" onClick={onOpenAboutYou}>
-            <FileText className="h-3 w-3" />
-            See what your agent knows
+        {messages.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleClearClick()}
+            disabled={clearing || sending}
+            className="text-stone-500 hover:text-stone-900"
+          >
+            <Trash2 className="h-3 w-3" />
+            Clear chat
           </Button>
-        </div>
+        )}
       </div>
 
       {/* Chat Stream */}

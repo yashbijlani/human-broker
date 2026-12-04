@@ -825,7 +825,9 @@ async def ingest_turn_into_wiki(
                 "connection preferences, or corrected an earlier fact, set `should_update=true` and produce "
                 "the complete, updated, deduplicated `updated_profile_markdown` and `structured_data`. "
                 "Never repeat duplicate facts, never drop existing unrelated facts, and always overwrite contradicted/outdated facts.\n"
-                "2. Also write a warm, concise conversational reply (2-3 sentences) in `agent_reply` responding directly to the user."
+                "2. Also write a warm, concise conversational reply (2-3 sentences) in `agent_reply` responding directly to the user. "
+                "Address them as `you`; never describe them in the third person or by name. The `profile.md` "
+                "is written about them for other agents — do not mirror its voice."
             ),
         ),
         ChatMessage(

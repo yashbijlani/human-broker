@@ -183,6 +183,16 @@ export function App() {
     }
   };
 
+  const handleClearChat = async () => {
+    setErrorBanner(null);
+    try {
+      await api.clearChat();
+      setMessages([]);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Could not clear the chat");
+    }
+  };
+
   const handleQuickApproveAndSend = async (
     pendingOutreachId?: string,
     selectedRecipientIds?: string[]
@@ -479,6 +489,7 @@ export function App() {
             sending={sendingChat}
             onSendMessage={handleSendMessage}
             onOpenAboutYou={() => setAboutOpen(true)}
+            onClearChat={handleClearChat}
             onQuickApproveAndSend={handleQuickApproveAndSend}
             onNavigateTab={setActiveTab}
           />

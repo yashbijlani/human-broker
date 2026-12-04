@@ -67,7 +67,7 @@ def test_build_search_criteria_is_deterministic():
     assert "musicians" in criteria.keywords
     assert criteria.desired_skills == []
     assert criteria.desired_interests == []
-    assert criteria.max_results == 3
+    assert criteria.max_results == 5
 
 
 def test_music_domain_is_recognised_and_boosted():
