@@ -111,7 +111,7 @@ export function AgentChatSection({
           <button
             type="button"
             onClick={onOpenAboutYou}
-            className="inline-flex items-center gap-1 text-stone-500 underline-offset-2 transition-colors hover:text-stone-900 hover:underline"
+            className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-0.5 text-stone-500 transition-colors hover:border-stone-200 hover:bg-stone-50 hover:text-stone-900"
           >
             <BookOpen className="h-3.5 w-3.5" />
             What your agent knows

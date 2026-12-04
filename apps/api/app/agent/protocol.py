@@ -99,7 +99,12 @@ class IncomingRerankItem(BaseModel):
 
 
 class IncomingRerankResult(BaseModel):
-    summary_response: str
+    summary_response: str = Field(
+        description=(
+            "Direct answer to the human in at most 3 sentences: lead with why / what changed, "
+            "then one supporting detail. No profile recaps or commentary on missing information."
+        )
+    )
     active_filter_label: str
     ranked_items: list[IncomingRerankItem] = Field(default_factory=list)
 

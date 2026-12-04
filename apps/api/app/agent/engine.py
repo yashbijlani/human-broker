@@ -990,7 +990,11 @@ class PersonalAgentEngine:
                         "Your human owner instructed you to filter, summarize, or re-rank their incoming introduction requests. "
                         "Evaluate ALL incoming requests against their instruction and their `profile.md`. "
                         "IMPORTANT: Never discard or hide any request—assign every request a `new_rank` (1..N), "
-                        "mark `matches_preference` true/false, and provide a short `custom_note`.\n\n"
+                        "mark `matches_preference` true/false, and provide a short `custom_note`.\n"
+                        "`summary_response` must answer the human directly in at most 3 sentences: first "
+                        "sentence answers why / what changed, then at most one supporting detail. Do not "
+                        "restate profiles, list candidates they can already see, or comment on gaps in "
+                        "their profile unless they asked about gaps.\n\n"
                         + UNTRUSTED_RULES
                     ),
                 ),
@@ -1260,7 +1264,11 @@ class PersonalAgentEngine:
                     "1. Learn about your human through natural conversation and maintain their `profile.md` knowledge base.\n"
                     "2. Help them discover and connect with compatible people by reaching out to other users' agents.\n"
                     "3. Evaluate and rank incoming introduction requests from other agents.\n"
-                    "Keep your response warm, concise (2-4 sentences), and grounded in their `profile.md`.\n\n"
+                    "Answer the question that was actually asked, in the first sentence. Lead with the "
+                    "direct answer, then add at most one supporting detail. Keep it to 1-3 short sentences "
+                    "unless they explicitly ask for a list or a fuller explanation. Do not restate their "
+                    "profile, do not describe the profile's sections, and do not add notes about missing "
+                    "information unless they asked about it.\n\n"
                     f"Current `profile.md`:\n```markdown\n{profile.profile_markdown}\n```"
                 )
                 if wiki_updated:

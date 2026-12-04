@@ -2,8 +2,6 @@ import React, { useState } from "react";
 import {
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Filter,
   Inbox,
@@ -16,7 +14,6 @@ import { type IntroductionRequestItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
 interface IncomingRequestsSectionProps {
   requests: IntroductionRequestItem[];
@@ -43,9 +40,6 @@ export function IncomingRequestsSection({
   onBlock,
   onReport,
 }: IncomingRequestsSectionProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(
-    requests[0]?.id ?? null
-  );
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const handleDecision = async (
@@ -114,7 +108,6 @@ export function IncomingRequestsSection({
       ) : (
         <div className="space-y-3.5">
           {requests.map((req, idx) => {
-            const isExpanded = expandedId === req.id;
             const breakdown = req.compatibility_breakdown || {};
             const rankNum = idx + 1;
 
@@ -269,7 +262,6 @@ export function IncomingRequestsSection({
                   </p>
                 </div>
 
-                {/* Footer & expandable shared summary */}
                 <div className="flex items-center justify-between border-t border-stone-100 pt-2.5 text-[11px] text-stone-400">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3" />
@@ -281,33 +273,7 @@ export function IncomingRequestsSection({
                       minute: "2-digit",
                     })}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(isExpanded ? null : req.id)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-stone-700 hover:text-stone-950"
-                  >
-                    {isExpanded ? (
-                      <>
-                        Hide what {req.sender_name} shared{" "}
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      </>
-                    ) : (
-                      <>
-                        See what {req.sender_name} shared{" "}
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      </>
-                    )}
-                  </button>
                 </div>
-
-                {isExpanded && (
-                  <div className="rounded-md border border-stone-200 bg-stone-50/70 p-4">
-                    <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-stone-500">
-                      What {req.sender_name} shared via {req.sender_agent_handle}
-                    </div>
-                    <ProfileSummaryView summary={req.sender_profile_summary} compact />
-                  </div>
-                )}
 
                 {req.status === "accepted" && req.counterparty_contact && (
                   <div className="rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-900">
