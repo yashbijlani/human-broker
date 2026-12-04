@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Eye, ShieldAlert } from "lucide-react";
 import { type PendingOutreach, type SharedProfileSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
 interface ApprovalCardProps {
@@ -42,50 +41,55 @@ export function ApprovalCard({
   }, [candidates, pendingId]);
 
   const toggle = (id: string) => {
-    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setSelected((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
   };
 
   return (
-    <Card className="mt-3.5 border-amber-200 bg-amber-50/50 dark:bg-amber-950/40 p-3.5 space-y-3">
+    <div className="mt-4 space-y-3 border-t border-amber-200/70 pt-4 dark:border-amber-900/50">
       <div className="space-y-0.5">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-950 dark:text-amber-100">
+        <div className="flex items-center gap-1.5 text-[13px] font-medium text-stone-900">
           <ShieldAlert className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
-          Review what gets shared before sending
+          Before this goes out
         </div>
-        <p className="text-xs text-amber-900/80 dark:text-amber-200/90 leading-relaxed">
-          The other person&apos;s agent sees this summary of you. Uncheck anyone you
-          don&apos;t want to contact.
+        <p className="text-[12.5px] leading-relaxed text-stone-600">
+          Your agent shares this summary with the other person&apos;s agent.
+          Uncheck anyone you&apos;d rather skip.
         </p>
       </div>
 
-      <div className="max-h-52 overflow-y-auto rounded border border-amber-200/80 dark:border-amber-900/60 bg-white p-3">
+      <div className="max-h-52 overflow-y-auto rounded-xl border border-stone-200/80 bg-white p-4">
         <ProfileSummaryView summary={summary} compact />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         {candidates.map((candidate) => {
           const checked = selected.includes(candidate.recipient_user_id);
           return (
             <label
               key={candidate.recipient_user_id}
-              className="flex items-start gap-2 rounded border border-amber-200/70 bg-white px-2.5 py-2 text-xs cursor-pointer"
+              className={`flex cursor-pointer items-start gap-2.5 rounded-xl border border-stone-200/80 bg-white px-3.5 py-3 text-[13px] transition-opacity ${
+                checked ? "" : "opacity-60"
+              }`}
             >
               <input
                 type="checkbox"
                 checked={checked}
                 onChange={() => toggle(candidate.recipient_user_id)}
-                className="mt-0.5 h-3.5 w-3.5 accent-stone-900"
+                className="mt-1 h-3.5 w-3.5 accent-stone-900"
                 aria-label={`Send to ${candidate.recipient_name}`}
               />
-              <span className={checked ? "" : "opacity-50"}>
-                <span className="font-medium text-stone-900">{candidate.recipient_name}</span>{" "}
-                <span className="font-mono text-[11px] text-stone-400">
-                  ({candidate.recipient_agent_handle})
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-medium text-stone-900">
+                    {candidate.recipient_name}
+                  </span>
+                  <span className="text-[11.5px] text-stone-500">
+                    {Math.round(candidate.match_score)}% match
+                  </span>
                 </span>
-                <span className="float-right font-mono text-[11px] text-stone-500">
-                  {candidate.match_score}%
-                </span>
-                <span className="block mt-0.5 text-stone-600 leading-relaxed">
+                <span className="mt-1 block leading-relaxed text-stone-600">
                   {candidate.sender_reason}
                 </span>
               </span>
@@ -103,14 +107,14 @@ export function ApprovalCard({
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           {busy
-            ? "Sending..."
-            : `Approve & send ${selected.length} request${selected.length === 1 ? "" : "s"}`}
+            ? "Sending…"
+            : `Send ${selected.length} introduction${selected.length === 1 ? "" : "s"}`}
         </Button>
         <Button variant="outline" size="sm" onClick={onReviewSummary}>
           <Eye className="h-3 w-3" />
-          See full summary
+          See the full summary
         </Button>
       </div>
-    </Card>
+    </div>
   );
 }

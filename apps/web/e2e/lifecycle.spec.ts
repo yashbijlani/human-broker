@@ -18,7 +18,7 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
   await composer.press("Enter");
 
   const approve = page.getByRole("button", {
-    name: /Approve & send/i,
+    name: /Send \d+ introduction/i,
   });
   await expect(approve).toBeVisible({ timeout: 120_000 });
   await approve.click();
@@ -34,10 +34,10 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
     .filter({ hasText: "Maya Lin" })
     .first();
   await expect(mayaCard).toBeVisible({ timeout: 60_000 });
-  await expect(mayaCard.getByText(/% Compatibility/)).toBeVisible();
+  await expect(mayaCard.getByText(/% match/)).toBeVisible();
 
-  await mayaCard.getByRole("button", { name: /^Accept$/ }).click();
-  await expect(mayaCard.getByText("Accepted").first()).toBeVisible();
+  await mayaCard.getByRole("button", { name: /Introduce us/ }).click();
+  await expect(mayaCard.getByText("You said yes").first()).toBeVisible();
 
   // Back to Maya: the outgoing request reflects the decision.
   await page.getByLabel("Switch user account").selectOption("maya@humanbroker.dev");
@@ -48,5 +48,5 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
     .filter({ hasText: "Julian Vance" })
     .first();
   await expect(julianCard).toBeVisible({ timeout: 60_000 });
-  await expect(julianCard.getByText("Accepted").first()).toBeVisible();
+  await expect(julianCard.getByText("They said yes").first()).toBeVisible();
 });

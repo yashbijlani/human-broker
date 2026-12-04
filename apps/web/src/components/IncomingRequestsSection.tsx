@@ -1,19 +1,7 @@
 import React, { useState } from "react";
-import {
-  Check,
-  CheckCircle2,
-  Clock,
-  Filter,
-  Inbox,
-  RotateCcw,
-  Sparkles,
-  X,
-  XCircle,
-} from "lucide-react";
+import { Check, Inbox, X } from "lucide-react";
 import { type IntroductionRequestItem } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 
 interface IncomingRequestsSectionProps {
   requests: IntroductionRequestItem[];
@@ -30,6 +18,49 @@ interface IncomingRequestsSectionProps {
   onBlock: (userId: string, displayName: string) => void;
   onReport: (userId: string, displayName: string) => void;
 }
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function firstName(name: string): string {
+  return name.split(/\s+/)[0] ?? name;
+}
+
+// The evaluator often opens with a label like "High technical synergy (92%):" — the score
+// is already in the header, so the sentence reads better without it.
+function humanizeExplanation(text: string): string {
+  return text.replace(/^[^:()]{2,80}\(\s*\d{1,3}\s*%\)\s*:\s*/, "");
+}
+
+function formatWhen(iso: string): string {
+  return new Date(iso).toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+const statusStyles: Record<string, string> = {
+  pending:
+    "bg-amber-50 text-amber-800 ring-amber-200/70 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900/60",
+  accepted:
+    "bg-emerald-50 text-emerald-800 ring-emerald-200/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900/60",
+  declined:
+    "bg-stone-100 text-stone-600 ring-stone-200/80 dark:text-stone-400 dark:ring-stone-200/20",
+};
+
+const statusLabels: Record<string, string> = {
+  pending: "Waiting for your reply",
+  accepted: "You said yes",
+  declined: "You passed",
+};
 
 export function IncomingRequestsSection({
   requests,
@@ -59,261 +90,224 @@ export function IncomingRequestsSection({
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-xs font-mono text-stone-400">
-        Evaluating and ranking incoming requests...
+      <div className="py-20 text-center text-sm text-stone-500">
+        One moment — your agent is reading these…
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-stone-900">
-            Incoming Introduction Requests
+          <h2 className="text-lg font-semibold tracking-tight text-stone-900">
+            Introductions for you
           </h2>
-          <p className="text-xs text-stone-500">
-            All requests received from other agents, ranked by your agent&apos;s
-            compatibility evaluation. Lower-ranked requests are never hidden.
+          <p className="mt-0.5 text-[13px] text-stone-500">
+            People whose agent thought you two should meet. Nothing is hidden.
           </p>
         </div>
-        <span className="shrink-0 pt-0.5 font-mono text-xs text-stone-500">
-          {requests.length} total · all shown
-        </span>
+        {requests.length > 0 && (
+          <span className="hidden shrink-0 text-[13px] text-stone-500 sm:inline">
+            {requests.length} {requests.length === 1 ? "person" : "people"}
+          </span>
+        )}
       </div>
 
       {activeFilterInstruction && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-300 bg-stone-100/80 px-3.5 py-2.5 text-xs">
-          <div className="flex items-center gap-2 text-stone-800">
-            <Filter className="h-3.5 w-3.5 text-stone-700" />
-            <span>
-              Ranked by your chat instruction:{" "}
-              <strong className="font-medium">
-                &ldquo;{activeFilterInstruction}&rdquo;
-              </strong>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200/80 bg-stone-50 px-4 py-3">
+          <p className="text-[13px] text-stone-600">
+            Your agent reordered these after you said{" "}
+            <span className="text-stone-900">
+              &ldquo;{activeFilterInstruction}&rdquo;
             </span>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
+            .
+          </p>
+          <button
+            type="button"
             onClick={() => void onResetFilter()}
+            className="text-[12.5px] font-medium text-stone-600 underline-offset-4 hover:text-stone-900 hover:underline"
           >
-            <RotateCcw className="h-3 w-3" />
-            Reset to default ranking
-          </Button>
+            Back to the usual order
+          </button>
         </div>
       )}
 
       {requests.length === 0 ? (
-        <Card className="p-10 text-center space-y-2.5 bg-white">
-          <Inbox className="h-6 w-6 text-stone-400 mx-auto" />
-          <h3 className="text-sm font-medium text-stone-900">
-            No incoming introduction requests yet
+        <div className="rounded-2xl border border-stone-200/80 bg-white px-6 py-16 text-center">
+          <Inbox className="mx-auto h-6 w-6 text-stone-400" />
+          <h3 className="mt-3 text-[15px] font-medium text-stone-900">
+            No one has written to you yet
           </h3>
-          <p className="text-xs text-stone-500 max-w-md mx-auto leading-relaxed">
-            When another user&apos;s agent initiates an introduction request,
-            your agent evaluates compatibility against what it knows about you
-            and ranks it here.
+          <p className="mx-auto mt-1 max-w-sm text-[13px] leading-relaxed text-stone-500">
+            When someone&apos;s agent thinks you two would get along, their
+            introduction shows up here for you to accept or pass on.
           </p>
-        </Card>
+        </div>
       ) : (
-        <div className="space-y-3.5">
-          {requests.map((req, idx) => {
+        <div className="space-y-4">
+          {requests.map((req) => {
             const breakdown = req.compatibility_breakdown || {};
-            const rankNum = idx + 1;
+            const shared = breakdown.shared_interests ?? [];
+            const complementary = breakdown.complementary_skills ?? [];
+            const headline = req.sender_profile_summary?.headline;
+            const busy = busyId === req.id;
 
             return (
-              <Card
+              <article
                 key={req.id}
                 data-testid="incoming-request-card"
-                className={`p-5 space-y-3.5 transition-all bg-white ${
-                  !req.matches_active_filter ? "opacity-80" : ""
+                className={`rounded-2xl border border-stone-200/80 bg-white p-5 transition-colors hover:border-stone-300/90 ${
+                  req.status === "declined" ? "opacity-80" : ""
                 }`}
               >
-                {/* Top Row: Rank, Compatibility Score, Sender & Status */}
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded bg-stone-100 px-2 py-0.5 font-mono text-xs font-semibold text-stone-800 border border-stone-200">
-                        #{rankNum} Recommendation
-                      </span>
-                      <Badge variant="score">
-                        {req.compatibility_score}% Compatibility
-                      </Badge>
-                      {req.compatibility_status === "provisional" && (
-                        <Badge variant="pending">assessing…</Badge>
-                      )}
-                      {activeFilterInstruction && req.matches_active_filter && (
-                        <Badge variant="accepted">
-                          <Sparkles className="h-2.5 w-2.5" />
-                          Matches chat preference
-                        </Badge>
-                      )}
+                  <div className="flex min-w-0 items-start gap-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[13px] font-medium text-stone-700 dark:bg-stone-200/60 dark:text-stone-900">
+                      {initials(req.sender_name)}
                     </div>
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <h3 className="text-base font-semibold text-stone-900">
+                    <div className="min-w-0">
+                      <h3 className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-stone-900">
                         {req.sender_name}
+                        <span className="text-[12px] font-normal text-stone-500">
+                          {Math.round(req.compatibility_score ?? 0)}% match
+                        </span>
                       </h3>
-                      <span className="font-mono text-xs text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded">
-                        via {req.sender_agent_handle}
-                      </span>
+                      {headline && (
+                        <p className="mt-0.5 line-clamp-2 text-[13px] text-stone-500">
+                          {headline}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  {/* Manual Human Decision Controls */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     {req.status === "pending" ? (
                       <>
                         <Button
                           variant="success"
                           size="sm"
-                          disabled={busyId === req.id}
+                          disabled={busy}
                           onClick={() => handleDecision(req.id, "accepted")}
                         >
                           <Check className="h-3.5 w-3.5" />
-                          Accept
+                          Introduce us
                         </Button>
                         <Button
-                          variant="danger"
+                          variant="outline"
                           size="sm"
-                          disabled={busyId === req.id}
+                          disabled={busy}
                           onClick={() => handleDecision(req.id, "declined")}
                         >
                           <X className="h-3.5 w-3.5" />
-                          Decline
+                          No thanks
                         </Button>
                       </>
-                    ) : req.status === "accepted" ? (
-                      <div className="flex items-center gap-2">
-                        <Badge variant="accepted">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Accepted
-                        </Badge>
-                        <button
-                          type="button"
-                          disabled={busyId === req.id}
-                          onClick={() => handleDecision(req.id, "declined")}
-                          className="text-[11px] text-stone-400 hover:text-stone-700 underline"
-                        >
-                          Change to Decline
-                        </button>
-                      </div>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <Badge variant="declined">
-                          <XCircle className="h-3 w-3" />
-                          Declined
-                        </Badge>
+                      <>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset ${
+                            statusStyles[req.status]
+                          }`}
+                        >
+                          {statusLabels[req.status]}
+                        </span>
                         <button
                           type="button"
-                          disabled={busyId === req.id}
-                          onClick={() => handleDecision(req.id, "accepted")}
-                          className="text-[11px] text-stone-400 hover:text-stone-700 underline"
+                          disabled={busy}
+                          onClick={() =>
+                            handleDecision(
+                              req.id,
+                              req.status === "accepted"
+                                ? "declined"
+                                : "accepted",
+                            )
+                          }
+                          className="text-[12px] text-stone-400 underline-offset-4 hover:text-stone-700 hover:underline"
                         >
-                          Change to Accept
+                          {req.status === "accepted"
+                            ? "Change to no"
+                            : "Actually, introduce us"}
                         </button>
-                      </div>
+                      </>
                     )}
                   </div>
                 </div>
 
-                {/* Custom Chat Filter Note if active */}
                 {req.agent_custom_note && (
-                  <div className="rounded border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
-                    <span className="font-medium text-stone-900">
-                      Agent Filter Note:{" "}
-                    </span>
+                  <p className="mt-3 text-[12.5px] italic leading-relaxed text-stone-500">
                     {req.agent_custom_note}
-                  </div>
+                  </p>
                 )}
 
-                {/* Your Agent's Compatibility Explanation */}
-                <div className="rounded-md border border-stone-200/90 bg-stone-50 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-                      Why your agent recommends meeting {req.sender_name}
-                    </span>
-                    <span className="font-mono text-[11px] text-stone-400">
-                      {req.compatibility_status === "provisional"
-                        ? "assessing now…"
-                        : `evaluated by ${req.recipient_agent_handle}`}
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-stone-800 leading-relaxed">
-                    {req.compatibility_explanation}
+                <p className="mt-3 text-[14px] leading-relaxed text-stone-800">
+                  {req.compatibility_status === "provisional"
+                    ? "Your agent is still sizing this one up."
+                    : humanizeExplanation(req.compatibility_explanation ?? "")}
+                </p>
+
+                {(shared.length > 0 || complementary.length > 0) && (
+                  <p className="mt-2 text-[12.5px] leading-relaxed text-stone-500">
+                    {shared.length > 0 && (
+                      <>
+                        <span className="text-stone-400">In common:</span>{" "}
+                        {shared.join(", ")}
+                      </>
+                    )}
+                    {shared.length > 0 && complementary.length > 0 && (
+                      <span className="px-1.5 text-stone-300">·</span>
+                    )}
+                    {complementary.length > 0 && (
+                      <>
+                        <span className="text-stone-400">
+                          Different strengths:
+                        </span>{" "}
+                        {complementary.join(", ")}
+                      </>
+                    )}
                   </p>
+                )}
 
-                  {/* Breakdown Tags */}
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {breakdown.shared_interests?.map((item) => (
-                      <span
-                        key={`int-${item}`}
-                        className="rounded bg-white border border-stone-200/80 px-2 py-0.5 text-[11px] text-stone-600"
-                      >
-                        Shared: {item}
-                      </span>
-                    ))}
-                    {breakdown.complementary_skills?.map((item) => (
-                      <span
-                        key={`skill-${item}`}
-                        className="rounded bg-white border border-stone-200/80 px-2 py-0.5 text-[11px] text-stone-600"
-                      >
-                        Complementary: {item}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Why Sender's Agent Selected You */}
-                <div className="space-y-1 px-0.5">
-                  <div className="text-[11px] font-medium text-stone-400 uppercase tracking-wider">
-                    Why {req.sender_agent_handle} reached out
-                  </div>
-                  <p className="text-xs text-stone-600 leading-relaxed">
+                <div className="mt-4 border-t border-stone-100 pt-3">
+                  <p className="text-[12px] text-stone-400">
+                    {firstName(req.sender_name)}&apos;s agent wrote
+                  </p>
+                  <p className="mt-1 text-[13px] leading-relaxed text-stone-600">
                     {req.sender_reason}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-stone-100 pt-2.5 text-[11px] text-stone-400">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    Received{" "}
-                    {new Date(req.created_at).toLocaleString([], {
-                      month: "short",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
-                </div>
-
                 {req.status === "accepted" && req.counterparty_contact && (
-                  <div className="rounded-md border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
-                    <span className="font-medium">Connected — reach out: </span>
-                    <span className="font-mono">
+                  <div className="mt-3 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[13px] text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    <span className="text-emerald-700 dark:text-emerald-300">
+                      You&apos;re connected — say hello at{" "}
+                    </span>
+                    <span className="font-medium">
                       {req.counterparty_contact}
                     </span>
                   </div>
                 )}
 
-                <div className="flex items-center justify-end gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onReport(req.sender_id, req.sender_name)}
-                    className="text-[11px] text-stone-400 hover:text-rose-700 dark:hover:text-rose-300 dark:text-rose-300 underline-offset-2 hover:underline"
-                  >
-                    Report
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onBlock(req.sender_id, req.sender_name)}
-                    className="text-[11px] text-stone-400 hover:text-stone-900 underline-offset-2 hover:underline"
-                  >
-                    Block {req.sender_name}
-                  </button>
+                <div className="mt-3 flex items-center justify-between gap-3 text-[12px] text-stone-400">
+                  <span>Received {formatWhen(req.created_at)}</span>
+                  <span className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onReport(req.sender_id, req.sender_name)}
+                      className="underline-offset-4 hover:text-rose-700 hover:underline dark:hover:text-rose-300"
+                    >
+                      Report
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onBlock(req.sender_id, req.sender_name)}
+                      className="underline-offset-4 hover:text-stone-900 hover:underline"
+                    >
+                      Block {firstName(req.sender_name)}
+                    </button>
+                  </span>
                 </div>
-              </Card>
+              </article>
             );
           })}
         </div>
@@ -327,7 +321,7 @@ export function IncomingRequestsSection({
             onClick={onLoadMore}
             disabled={loadingMore}
           >
-            {loadingMore ? "Loading..." : "Load older requests"}
+            {loadingMore ? "Loading…" : "Show older introductions"}
           </Button>
         </div>
       )}

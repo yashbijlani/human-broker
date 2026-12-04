@@ -14,17 +14,19 @@ export function ProfileSummaryView({
   return (
     <div className={compact ? "space-y-2" : "space-y-3.5"}>
       {summary.headline && (
-        <p className="text-[13px] italic text-stone-600">{summary.headline}</p>
+        <p className="text-[13px] italic text-stone-500">{summary.headline}</p>
       )}
       {summary.summary && (
-        <p className="text-[13px] leading-relaxed text-stone-800">{summary.summary}</p>
+        <p className="text-[13px] leading-relaxed text-stone-800">
+          {summary.summary}
+        </p>
       )}
       {sections.map((section) => (
         <div key={section.title}>
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+          <div className="mb-1 text-[12px] font-semibold text-stone-500">
             {section.title}
           </div>
-          <ul className="space-y-1 pl-4 list-disc text-[13px] leading-relaxed text-stone-800">
+          <ul className="list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-stone-700 marker:text-stone-300">
             {section.items.map((item) => (
               <li key={item}>{item}</li>
             ))}
