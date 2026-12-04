@@ -9,7 +9,11 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, func, select
 
 from app.agent.engine import CHAT_HISTORY_MAX_MESSAGES, GREETING_REPLY, PersonalAgentEngine
-from app.agent.protocol import SenderCandidateMatch, SenderEvaluationBatch
+from app.agent.protocol import (
+    IncomingDecisionSelection,
+    SenderCandidateMatch,
+    SenderEvaluationBatch,
+)
 from app.agent.text import (
     build_search_criteria,
     classify_user_message,
@@ -19,7 +23,7 @@ from app.api.deps import provision_user_records
 from app.core.database import SessionLocal, engine as db_engine
 from app.core.security import create_token
 from app.main import app
-from app.models.entities import AgentMessage, Profile, User
+from app.models.entities import AgentMessage, IntroductionRequest, Profile, User
 
 
 def test_requested_result_count_reads_digits_and_words():
@@ -300,3 +304,140 @@ async def test_long_chat_is_pruned_to_the_newest_messages(monkeypatch):
 
 def test_chat_history_constant_is_sane():
     assert CHAT_HISTORY_MAX_MESSAGES >= 100
+
+
+def test_approval_phrasing_is_an_incoming_instruction():
+    assert classify_user_message("approve Cleo's request").intent == "manage_incoming"
+    assert (
+        classify_user_message("out of my requests approve everyone who likes electronic music").intent
+        == "manage_incoming"
+    )
+    assert classify_user_message("reject the hypothesis that jazz is dead").intent != "manage_incoming"
+
+
+def _request_row(sender, recipient, name, profile_md, reason):
+    return IntroductionRequest(
+        sender_id=sender.id,
+        recipient_id=recipient.id,
+        sender_name=name,
+        sender_agent_handle=f"{name.split()[0].lower()}-agent",
+        recipient_name=recipient.display_name,
+        recipient_agent_handle=recipient.agent_handle,
+        search_intent="find people",
+        search_criteria={},
+        sender_profile_md=profile_md,
+        sender_reason=reason,
+        sender_match_score=80,
+        compatibility_score=80,
+        compatibility_explanation="Shared interests.",
+        compatibility_breakdown={},
+        matches_active_filter=True,
+        compatibility_status="evaluated",
+        status="pending",
+    )
+
+
+@pytest.mark.asyncio
+async def test_chat_approves_a_named_request_once():
+    await db_engine.dispose()
+    suffix = uuid.uuid4().hex[:8]
+    async with SessionLocal() as db:
+        recipient = await provision_user_records(
+            db, f"decision-rec-{suffix}@test.local", "Decision Recipient", password_hash="x"
+        )
+        cleo = await provision_user_records(
+            db, f"decision-cleo-{suffix}@test.local", "Cleo Ellery", password_hash="x"
+        )
+        ivo = await provision_user_records(
+            db, f"decision-ivo-{suffix}@test.local", "Ivo Ashby", password_hash="x"
+        )
+        cleo_req = _request_row(cleo, recipient, "Cleo Ellery", "# Cleo\n", "Craft overlap")
+        ivo_req = _request_row(ivo, recipient, "Ivo Ashby", "# Ivo\n", "Tango overlap")
+        db.add_all([cleo_req, ivo_req])
+        await db.commit()
+        profile = await db.scalar(select(Profile).where(Profile.user_id == recipient.id))
+
+        engine = PersonalAgentEngine(db=db)
+        reply, preview = await engine.handle_manage_incoming(
+            recipient, profile, "approve Cleo's request"
+        )
+        await db.commit()
+        assert reply == "Approved Cleo Ellery."
+        assert preview == []
+        assert cleo_req.status == "accepted"
+        assert ivo_req.status == "pending"
+
+        again, _ = await engine.handle_manage_incoming(recipient, profile, "approve Cleo's request")
+        assert "No pending requests match" in again
+        assert cleo_req.status == "accepted"
+
+        ids = [recipient.id, cleo.id, ivo.id]
+        await db.execute(delete(IntroductionRequest).where(IntroductionRequest.recipient_id == recipient.id))
+        await db.execute(delete(AgentMessage).where(AgentMessage.user_id.in_(ids)))
+        await db.commit()
+        for person_id in ids:
+            person = await db.get(User, person_id)
+            if person is not None:
+                await db.delete(person)
+        await db.commit()
+
+
+class _DecisionGateway:
+    def __init__(self, request_id):
+        self.request_id = request_id
+
+    async def structured_output(self, _messages, _schema, **_kwargs):
+        return IncomingDecisionSelection(matching_request_ids=[self.request_id])
+
+
+@pytest.mark.asyncio
+async def test_chat_approves_everyone_matching_a_criterion():
+    await db_engine.dispose()
+    suffix = uuid.uuid4().hex[:8]
+    async with SessionLocal() as db:
+        recipient = await provision_user_records(
+            db, f"bulk-rec-{suffix}@test.local", "Bulk Recipient", password_hash="x"
+        )
+        fan = await provision_user_records(
+            db, f"bulk-fan-{suffix}@test.local", "Electronic Fan", password_hash="x"
+        )
+        potter = await provision_user_records(
+            db, f"bulk-potter-{suffix}@test.local", "Ceramics Fan", password_hash="x"
+        )
+        fan_req = _request_row(
+            fan,
+            recipient,
+            "Electronic Fan",
+            "# Electronic Fan\nLoves electronic music and modular synths.\n",
+            "Both into electronic music.",
+        )
+        potter_req = _request_row(
+            potter,
+            recipient,
+            "Ceramics Fan",
+            "# Ceramics Fan\nLoves wheel-thrown pottery.\n",
+            "Both into craft.",
+        )
+        db.add_all([fan_req, potter_req])
+        await db.commit()
+        profile = await db.scalar(select(Profile).where(Profile.user_id == recipient.id))
+
+        engine = PersonalAgentEngine(db=db)
+        engine._gateway = lambda _uid, _op: _DecisionGateway(str(fan_req.id))
+        reply, _ = await engine.handle_manage_incoming(
+            recipient, profile, "approve everyone who likes electronic music"
+        )
+        await db.commit()
+        assert reply == 'Approved 1 request matching "likes electronic music".'
+        assert fan_req.status == "accepted"
+        assert potter_req.status == "pending"
+
+        ids = [recipient.id, fan.id, potter.id]
+        await db.execute(delete(IntroductionRequest).where(IntroductionRequest.recipient_id == recipient.id))
+        await db.execute(delete(AgentMessage).where(AgentMessage.user_id.in_(ids)))
+        await db.commit()
+        for person_id in ids:
+            person = await db.get(User, person_id)
+            if person is not None:
+                await db.delete(person)
+        await db.commit()

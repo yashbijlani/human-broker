@@ -101,12 +101,21 @@ class IncomingRerankItem(BaseModel):
 class IncomingRerankResult(BaseModel):
     summary_response: str = Field(
         description=(
-            "Direct answer to the human in at most 3 sentences: lead with why / what changed, "
-            "then one supporting detail. No profile recaps or commentary on missing information."
+            "Direct answer in 1–2 short sentences: first sentence answers why / what changed, "
+            "then at most one fact. No preamble, no restating the question, no profile recaps."
         )
     )
     active_filter_label: str
     ranked_items: list[IncomingRerankItem] = Field(default_factory=list)
+
+
+class IncomingDecisionSelection(BaseModel):
+    matching_request_ids: list[str] = Field(
+        default_factory=list,
+        description=(
+            "IDs of the pending requests whose sender matches the criterion. Empty if none do."
+        ),
+    )
 
 
 class AgentIntroductionPacket(BaseModel):

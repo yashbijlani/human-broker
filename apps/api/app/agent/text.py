@@ -565,6 +565,30 @@ _RECOMMEND_PEOPLE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# "approve Cleo's request", "decline everyone who likes electronic music".
+_INCOMING_DECISION_RE = re.compile(
+    r"\b(approve|accept|decline|reject|say yes to|say no to|pass on)\b",
+    re.IGNORECASE,
+)
+_INCOMING_DECISION_CONTEXT = (
+    "request",
+    "intro",
+    "everyone",
+    "everybody",
+    "all my",
+    "all of",
+    "those who",
+    "people who",
+    "anyone who",
+)
+
+
+def is_incoming_decision(text: str) -> bool:
+    lower = (text or "").lower()
+    if not _INCOMING_DECISION_RE.search(lower):
+        return False
+    return any(marker in lower for marker in _INCOMING_DECISION_CONTEXT)
+
 
 def is_greeting(user_text: str) -> bool:
     """An opening message: a bare greeting or a question about what the agent is for."""
@@ -620,7 +644,7 @@ def classify_user_message(user_text: str):
     if any(w in lower for w in ("incoming", "inbox", "requests i received", "received requests")) or (
         any(w in lower for w in ("rank", "filter", "summarize", "sort", "prioritize"))
         and "request" in lower
-    ):
+    ) or is_incoming_decision(text):
         return AgentIntentClassification(
             intent="manage_incoming",
             shared_new_personal_info=False,

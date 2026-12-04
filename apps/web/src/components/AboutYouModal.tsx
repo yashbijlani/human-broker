@@ -1,8 +1,7 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Eye, X } from "lucide-react";
 import { type ProfileSummary } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
 interface AboutYouModalProps {
@@ -13,11 +12,26 @@ interface AboutYouModalProps {
 }
 
 export function AboutYouModal({ open, summary, approved, onClose }: AboutYouModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open || !summary) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 backdrop-blur-[1px] p-4">
-      <div className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-lg border border-stone-200 bg-white shadow-xl overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 backdrop-blur-[1px] p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-lg border border-stone-200 bg-white shadow-xl overflow-hidden"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="flex items-start justify-between border-b border-stone-200 px-5 py-3.5 bg-stone-50/70">
           <div className="flex items-center gap-2.5">
             <Eye className="h-4 w-4 text-stone-700" />
@@ -50,11 +64,6 @@ export function AboutYouModal({ open, summary, approved, onClose }: AboutYouModa
           </p>
         </div>
 
-        <div className="flex justify-end border-t border-stone-200 px-5 py-3 bg-stone-50">
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Done
-          </Button>
-        </div>
       </div>
     </div>
   );

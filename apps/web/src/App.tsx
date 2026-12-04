@@ -35,6 +35,12 @@ export function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SectionTab>("chat");
 
+  // A fresh sign-in always lands on the chat, regardless of the tab left behind.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) setActiveTab("chat");
+  }, [userId]);
+
   // Agent Chat & profile-summary state
   const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
   const [profileApproved, setProfileApproved] = useState(false);

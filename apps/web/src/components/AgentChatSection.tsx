@@ -52,6 +52,7 @@ export function AgentChatSection({
   const [input, setInput] = useState("");
   const [approving, setApproving] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -87,13 +88,10 @@ export function AgentChatSection({
 
   const handleClearClick = async () => {
     if (clearing || sending || messages.length === 0) return;
-    const confirmed = window.confirm(
-      "Clear this conversation? Your agent keeps what it has learned about you."
-    );
-    if (!confirmed) return;
     setClearing(true);
     try {
       await onClearChat();
+      setConfirmingClear(false);
     } finally {
       setClearing(false);
     }
@@ -118,17 +116,42 @@ export function AgentChatSection({
           </button>
         </div>
 
-        {messages.length > 0 && (
+        {messages.length > 0 && !confirmingClear && (
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => void handleClearClick()}
+            onClick={() => setConfirmingClear(true)}
             disabled={clearing || sending}
             className="text-stone-500 hover:text-stone-900"
           >
             <Trash2 className="h-3 w-3" />
             Clear chat
           </Button>
+        )}
+        {confirmingClear && (
+          <div className="flex items-center gap-2 rounded-md border border-stone-200 bg-stone-50 px-2 py-1">
+            <span className="text-[11px] text-stone-600">
+              Clear this conversation? Your agent keeps what it learned.
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmingClear(false)}
+              disabled={clearing}
+              className="h-6 px-2 text-[11px] text-stone-500 hover:text-stone-900"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleClearClick()}
+              disabled={clearing}
+              className="h-6 px-2 text-[11px]"
+            >
+              {clearing ? "Clearing…" : "Clear"}
+            </Button>
+          </div>
         )}
       </div>
 

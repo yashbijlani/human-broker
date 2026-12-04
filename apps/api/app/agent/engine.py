@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import asyncio
 import json
 import logging
 import re
@@ -6,7 +7,7 @@ import time
 import uuid
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -15,6 +16,7 @@ from app.agent.protocol import (
     AgentIntentClassification,
     AgentIntroductionPacket,
     CompatibilityEvaluation,
+    IncomingDecisionSelection,
     IncomingRerankResult,
     SearchCriteria,
     SenderEvaluationBatch,
@@ -48,6 +50,7 @@ from app.agent.text import (
     classify_user_message,
     extract_keywords,
     extract_normalized_terms,
+    is_incoming_decision,
     prepare_scoring_context,
     requested_result_count,
     score_candidate_profile,
@@ -99,6 +102,12 @@ CANDIDATE_PROFILE_CHARS = 2000
 # Chat history is a log, not the model's memory (only the last few turns are sent). Keep it
 # bounded so a very long conversation cannot grow the database without limit.
 CHAT_HISTORY_MAX_MESSAGES = 500
+
+# "approve Cleo's request", "decline everyone who likes electronic music".
+INCOMING_DECISION_RE = re.compile(
+    r"\b(say yes to|say no to|approve|accept|decline|reject|pass on)\b", re.IGNORECASE
+)
+ACCEPT_VERBS = frozenset({"approve", "accept", "say yes to"})
 
 GREETING_REPLY = (
     "Hello. I keep a private profile of what matters about you, and I use it to find people "
@@ -925,6 +934,206 @@ class PersonalAgentEngine:
         )
         return dispatched
 
+    def _parse_incoming_decision(self, instruction: str) -> tuple[str, str] | None:
+        if not is_incoming_decision(instruction):
+            return None
+        match = INCOMING_DECISION_RE.search(instruction)
+        if not match:
+            return None
+        verb = match.group(1).lower()
+        decision = "accepted" if verb in ACCEPT_VERBS else "declined"
+        return decision, instruction[match.end() :].strip(" .,:;-")
+
+    @staticmethod
+    def _sender_named(sender_name: str, lower_instruction: str) -> bool:
+        name = (sender_name or "").lower().strip()
+        if not name:
+            return False
+        if name in lower_instruction:
+            return True
+        first = name.split()[0]
+        return len(first) >= 3 and re.search(rf"\b{re.escape(first)}\b", lower_instruction) is not None
+
+    @staticmethod
+    def _criterion_text(target: str) -> str:
+        match = re.search(r"\b(who|that)\b", target, re.IGNORECASE)
+        text = target[match.end() :] if match else target
+        text = re.sub(
+            r"^\s*(everyone|everybody|anyone|all(?:\s+of)?(?:\s+my)?(?:\s+\d+)?\s+requests?|"
+            r"the\s+requests?|requests?)\b",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
+        return text.strip(" .,:;-")
+
+    async def _apply_incoming_decision(
+        self,
+        user: User,
+        instruction: str,
+        decision: tuple[str, str],
+        incoming: list[IntroductionRequest],
+    ) -> tuple[str, list[dict]]:
+        """Accepts or declines from chat, including "approve everyone who ...".
+
+        Mirrors the API's compare-and-set so a stale click or a repeated instruction can never
+        re-decide a request. Bulk email is deliberately not sent: one instruction could
+        otherwise notify hundreds of senders.
+        """
+        status, target = decision
+        accepted = status == "accepted"
+        pending = [r for r in incoming if r.status == "pending"]
+        if not pending:
+            return "There are no pending requests to act on.", []
+
+        lower = instruction.lower()
+        bulk = bool(re.search(r"\b(everyone|everybody|anyone|people|those|all)\b", lower))
+        named = [] if bulk else [r for r in pending if self._sender_named(r.sender_name, lower)]
+        criterion = "" if named else self._criterion_text(target)
+        chosen: list[IntroductionRequest]
+
+        if named:
+            chosen = named[:1]
+        elif not bulk and not re.search(r"\b(who|that)\b", target, re.IGNORECASE):
+            # A specific name that is no longer pending: answer without spending a model call.
+            return f"No pending requests match \"{target}\".", []
+        else:
+            pool = pending
+            terms = {term for term in extract_normalized_terms(criterion) if len(term) >= 3}
+            if terms:
+                lexical = [
+                    r
+                    for r in pending
+                    if any(
+                        term
+                        in " ".join(
+                            filter(
+                                None,
+                                [
+                                    r.sender_profile_md or "",
+                                    r.sender_reason or "",
+                                    r.compatibility_explanation or "",
+                                ],
+                            )
+                        ).lower()
+                        for term in terms
+                    )
+                ]
+                if lexical:
+                    pool = lexical
+            if not criterion:
+                chosen = pool
+            else:
+                prompt_rows = [
+                    {
+                        "id": str(r.id),
+                        "sender_name": r.sender_name,
+                        "sender_reason": wrap_untrusted("sender_reason", r.sender_reason, 600),
+                        "sender_profile_md": wrap_untrusted(
+                            "sender_profile", r.sender_profile_md, RERANK_PROFILE_CHARS
+                        ),
+                        "compatibility_explanation": (r.compatibility_explanation or "")[:800],
+                    }
+                    for r in pool[:RERANK_MAX_REQUESTS]
+                ]
+                gw = self._gateway(user.id, "decide_incoming")
+                selection = await gw.structured_output(
+                    [
+                        ChatMessage(
+                            role="system",
+                            content=(
+                                f"You are {user.agent_name}, agent for {user.display_name}. "
+                                "Select every pending introduction request whose sender clearly "
+                                "satisfies the criterion. Use only the IDs provided. Return an "
+                                "empty list when none qualify.\n\n" + UNTRUSTED_RULES
+                            ),
+                        ),
+                        ChatMessage(
+                            role="user",
+                            content=(
+                                f"CRITERION: {criterion}\n\n"
+                                f"REQUESTS_JSON:\n{json.dumps(prompt_rows)}"
+                            ),
+                        ),
+                    ],
+                    IncomingDecisionSelection,
+                )
+                valid = {str(r.id) for r in pool}
+                chosen = [
+                    r
+                    for r in pool
+                    if str(r.id) in {str(item) for item in selection.matching_request_ids}
+                    and str(r.id) in valid
+                ]
+
+        now = datetime.now(timezone.utc)
+        updated: list[IntroductionRequest] = []
+        for req in pending:
+            if req not in chosen:
+                continue
+            result = await self.db.execute(
+                update(IntroductionRequest)
+                .where(
+                    IntroductionRequest.id == req.id,
+                    IntroductionRequest.recipient_id == user.id,
+                    IntroductionRequest.status == "pending",
+                )
+                .values(status=status, responded_at=now)
+                .execution_options(synchronize_session=False)
+            )
+            if result.rowcount:
+                req.status = status
+                req.responded_at = now
+                updated.append(req)
+        await self.db.flush()
+
+        if len(updated) == 1:
+            await self._notify_chat_decision(user, updated[0], accepted)
+
+        verb = "Approved" if accepted else "Declined"
+        if named and len(updated) == 1:
+            return f"{verb} {updated[0].sender_name}.", []
+        if updated:
+            noun = "request" if len(updated) == 1 else "requests"
+            suffix = f" matching \"{criterion}\"" if criterion else ""
+            return f"{verb} {len(updated)} {noun}{suffix}.", []
+        if criterion:
+            return f"No pending requests match \"{criterion}\".", []
+        return f"No pending requests matched that instruction.", []
+
+    async def _notify_chat_decision(
+        self, user: User, request: IntroductionRequest, accepted: bool
+    ) -> None:
+        try:
+            sender = await self.db.get(User, request.sender_id)
+            if not sender or not sender.notifications_enabled:
+                return
+            from app.services.notifications import (
+                render_decision_notification,
+                send_incoming_notifications,
+            )
+
+            subject, body = render_decision_notification(
+                sender_name=sender.display_name,
+                recipient_name=user.display_name,
+                accepted=accepted,
+                recipient_contact=None,
+            )
+            asyncio.create_task(
+                send_incoming_notifications(
+                    [
+                        {
+                            "to": sender.email,
+                            "subject": subject,
+                            "body": body,
+                            "user_id": sender.id,
+                        }
+                    ]
+                )
+            )
+        except Exception:  # notification failures must never fail the decision
+            logger.warning("chat_decision_notification_failed", exc_info=False)
+
     async def handle_manage_incoming(
         self,
         user: User,
@@ -962,6 +1171,10 @@ class PersonalAgentEngine:
                 [],
             )
 
+        decision = self._parse_incoming_decision(instruction)
+        if decision is not None:
+            return await self._apply_incoming_decision(user, instruction, decision, incoming)
+
         # Only the first page goes to the model; everything after it keeps a deterministic
         # rank below the page, so no request is ever hidden.
         serialized = [
@@ -991,10 +1204,12 @@ class PersonalAgentEngine:
                         "Evaluate ALL incoming requests against their instruction and their `profile.md`. "
                         "IMPORTANT: Never discard or hide any request—assign every request a `new_rank` (1..N), "
                         "mark `matches_preference` true/false, and provide a short `custom_note`.\n"
-                        "`summary_response` must answer the human directly in at most 3 sentences: first "
-                        "sentence answers why / what changed, then at most one supporting detail. Do not "
-                        "restate profiles, list candidates they can already see, or comment on gaps in "
-                        "their profile unless they asked about gaps.\n\n"
+                        "`summary_response` answers the human in 1–2 short sentences. The first "
+                        "sentence answers the question directly: no preamble, no \"They sent these "
+                        "because\", no restating the question. Add at most one fact (the ranking "
+                        "reason or the change); never add a second, redundant sentence. Do not "
+                        "restate profiles, list candidates they can already see, or comment on "
+                        "gaps in their profile unless they asked about gaps.\n\n"
                         + UNTRUSTED_RULES
                     ),
                 ),
@@ -1168,7 +1383,8 @@ class PersonalAgentEngine:
                 instruction=classification.incoming_instruction or content,
             )
             reply_text = summary_reply
-            assistant_meta["incoming_reordered"] = True
+            # A decision has no ranking to preview; the reply alone is the outcome.
+            assistant_meta["incoming_reordered"] = bool(ranked_preview)
             assistant_meta["ranked_preview"] = ranked_preview
             assistant_meta["active_filter_instruction"] = user.incoming_filter_instruction
 
@@ -1265,10 +1481,12 @@ class PersonalAgentEngine:
                     "2. Help them discover and connect with compatible people by reaching out to other users' agents.\n"
                     "3. Evaluate and rank incoming introduction requests from other agents.\n"
                     "Answer the question that was actually asked, in the first sentence. Lead with the "
-                    "direct answer, then add at most one supporting detail. Keep it to 1-3 short sentences "
-                    "unless they explicitly ask for a list or a fuller explanation. Do not restate their "
-                    "profile, do not describe the profile's sections, and do not add notes about missing "
-                    "information unless they asked about it.\n\n"
+                    "direct answer, then add at most one supporting detail. Keep it to 1-2 short sentences "
+                    "unless they explicitly ask for a list or a fuller explanation. Never open with a "
+                    "preamble such as \"They sent these because\" or restate the question, and never add a "
+                    "second sentence that repeats the first. Do not restate their profile, do not describe "
+                    "the profile's sections, and do not add notes about missing information unless they "
+                    "asked about it.\n\n"
                     f"Current `profile.md`:\n```markdown\n{profile.profile_markdown}\n```"
                 )
                 if wiki_updated:
