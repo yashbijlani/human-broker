@@ -52,7 +52,7 @@ export function MessagesSection({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const threadRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const selected = conversations.find((item) => item.id === selectedId) ?? null;
@@ -92,8 +92,11 @@ export function MessagesSection({
     }
   }, [liveEvent, selectedId, onRefresh]);
 
+  // Move the thread, not the page: scrolling the document drops the phone keyboard.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    const el = threadRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
   const send = async () => {
@@ -115,7 +118,7 @@ export function MessagesSection({
       setError(err instanceof Error ? err.message : "Could not send that message");
     } finally {
       setSending(false);
-      composerRef.current?.focus();
+      composerRef.current?.focus({ preventScroll: true });
     }
   };
 
@@ -243,7 +246,10 @@ export function MessagesSection({
               )}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
+            <div
+              ref={threadRef}
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-5"
+            >
               <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
                 {loadingThread ? (
                   <p className="text-center text-[13px] text-stone-500">Opening…</p>
@@ -285,7 +291,6 @@ export function MessagesSection({
                     </div>
                   ))
                 )}
-                <div ref={endRef} />
               </div>
             </div>
 
