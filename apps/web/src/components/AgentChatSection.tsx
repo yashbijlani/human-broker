@@ -74,8 +74,10 @@ export function AgentChatSection({
   const [approving, setApproving] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const streamRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  // Follow new messages only while the reader is already at the newest one.
+  const stickToBottom = useRef(true);
 
   // Opening the chat should put the cursor where the human types, not just show the tab.
   // Browsers restore form state on reload/back-forward, which shows the previous prompt as if
@@ -86,7 +88,10 @@ export function AgentChatSection({
       if (composerRef.current) composerRef.current.value = "";
     };
     clearRestoredDraft();
-    composerRef.current?.focus();
+    // A phone should not raise the keyboard just because the tab was opened.
+    if (!window.matchMedia("(pointer: coarse)").matches) {
+      composerRef.current?.focus({ preventScroll: true });
+    }
     window.addEventListener("pageshow", clearRestoredDraft);
     return () => window.removeEventListener("pageshow", clearRestoredDraft);
   }, []);
@@ -105,9 +110,20 @@ export function AgentChatSection({
     };
   }, [confirmingClear]);
 
+  // Keep the newest message in view by moving the transcript, never the page: a programmatic
+  // document scroll is what drops the phone keyboard mid-conversation.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, sending]);
+    const el = streamRef.current;
+    if (!el || !stickToBottom.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [messages.length, sending, stage]);
+
+  const handleStreamScroll = () => {
+    const el = streamRef.current;
+    if (!el) return;
+    stickToBottom.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
 
   const resizeComposer = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -126,12 +142,14 @@ export function AgentChatSection({
     if (!trimmed || sending) return;
     setInput("");
     resetComposerHeight();
+    // A message the human just wrote is always worth following.
+    stickToBottom.current = true;
     try {
       await onSendMessage(trimmed);
     } finally {
       // Keep the caret where the human types. Blurring here closes the phone keyboard and
-      // forces a second tap before the next message.
-      composerRef.current?.focus();
+      // forces a second tap before the next message. `preventScroll` keeps the page still.
+      composerRef.current?.focus({ preventScroll: true });
     }
   };
 
@@ -170,7 +188,7 @@ export function AgentChatSection({
     } finally {
       setClearing(false);
       // The confirm button disappears with the transcript; put the cursor back in the composer.
-      composerRef.current?.focus();
+      composerRef.current?.focus({ preventScroll: true });
     }
   };
 
@@ -234,7 +252,11 @@ export function AgentChatSection({
       </div>
 
       {/* Transcript: a centered reading column, not a boxed widget. */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={streamRef}
+        onScroll={handleStreamScroll}
+        className="min-h-0 flex-1 overflow-y-auto"
+      >
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
           {messages.length === 0 && !sending && (
             <div className="mx-auto flex w-full max-w-xl flex-col items-center py-14 text-center">
@@ -370,7 +392,6 @@ export function AgentChatSection({
             </div>
           )}
 
-          <div ref={bottomRef} />
         </div>
       </div>
 
