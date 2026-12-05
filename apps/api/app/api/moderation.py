@@ -26,6 +26,7 @@ class ReportRequest(BaseModel):
     subject_user_id: UUID
     reason: str = Field(max_length=80)
     details: str = Field(default="", max_length=4000)
+    message_id: UUID | None = None
 
 
 @router.get("/blocks")
@@ -69,7 +70,12 @@ async def submit_report(
     _: None = Depends(user_rate_limit("respond")),
 ):
     report = await create_report(
-        db, current_user, payload.subject_user_id, payload.reason, payload.details
+        db,
+        current_user,
+        payload.subject_user_id,
+        payload.reason,
+        payload.details,
+        payload.message_id,
     )
     await db.commit()
     return {"report_id": str(report.id), "status": report.status}

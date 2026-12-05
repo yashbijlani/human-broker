@@ -17,6 +17,9 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,13 +34,27 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
     try {
       const res =
         mode === "signup"
-          ? await api.signup(email, password, displayName)
+          ? await api.signup(email, password, displayName, dateOfBirth, acceptTerms)
           : await api.login(email, password);
       onAuthenticated(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleForgot = async () => {
+    if (!email.trim()) {
+      setError("Enter your email first, then tap forgot password.");
+      return;
+    }
+    setError(null);
+    try {
+      await api.forgotPassword(email.trim());
+      setResetNotice("If that address has an account, a reset link is on its way.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send the reset email");
     }
   };
 
@@ -201,12 +218,48 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
               <Input
                 type="password"
                 required
-                minLength={6}
-                placeholder="••••••••"
+                minLength={10}
+                placeholder="At least 10 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+            {mode === "signup" && (
+              <>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-stone-700">
+                    Date of birth
+                  </label>
+                  <Input
+                    type="date"
+                    required
+                    max={new Date().toISOString().slice(0, 10)}
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                  />
+                </div>
+                <label className="flex items-start gap-2 text-[12px] leading-relaxed text-stone-600">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 accent-stone-900"
+                  />
+                  <span>
+                    I am 18 or older and agree to the{" "}
+                    <a className="underline" href="/terms">
+                      terms
+                    </a>{" "}
+                    and{" "}
+                    <a className="underline" href="/privacy">
+                      privacy policy
+                    </a>
+                    .
+                  </span>
+                </label>
+              </>
+            )}
             <Button type="submit" className="w-full h-9" disabled={loading}>
               {loading
                 ? "Connecting to agent..."
@@ -215,6 +268,20 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
                   : "Create Account & Initialize Agent"}
             </Button>
           </form>
+          {mode === "login" && (
+            <div className="mt-3 text-center text-[12px] text-stone-500">
+              <button
+                type="button"
+                onClick={() => void handleForgot()}
+                className="underline underline-offset-4 hover:text-stone-900"
+              >
+                Forgot password?
+              </button>
+              {resetNotice && (
+                <p className="mt-2 text-stone-600">{resetNotice}</p>
+              )}
+            </div>
+          )}
         </Card>
       </div>
     </div>

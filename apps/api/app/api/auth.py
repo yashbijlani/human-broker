@@ -1,6 +1,7 @@
 import secrets
+from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, BackgroundTasks, Depends, Header
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +17,12 @@ from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.security import create_token, hash_password, verify_password
 from app.models.entities import IntroductionRequest, Profile, User
+from app.services.account_email import (
+    consume_token,
+    issue_token,
+    send_password_reset_email,
+    send_verification_email,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -24,6 +31,12 @@ class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
     display_name: str = Field(min_length=1, max_length=100)
+    date_of_birth: date
+    accept_terms: bool = False
+
+
+class AgeAttestationRequest(BaseModel):
+    date_of_birth: date
 
 
 class LoginRequest(BaseModel):
@@ -33,6 +46,24 @@ class LoginRequest(BaseModel):
 
 class DemoLoginRequest(BaseModel):
     email: str = Field(max_length=320)
+
+
+class TokenPayload(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=10, max_length=128)
+
+
+def _is_adult(dob: date) -> bool:
+    today = date.today()
+    return (today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))) >= 18
 
 
 async def _serialize_user(db: AsyncSession, user: User) -> dict:
@@ -62,6 +93,8 @@ async def _serialize_user(db: AsyncSession, user: User) -> dict:
         "headline": profile.headline if profile else "",
         "notifications_enabled": user.notifications_enabled,
         "auto_send_outreach": user.auto_send_outreach,
+        "email_verified": user.email_verified_at is not None,
+        "needs_age_attestation": user.adult_attested_at is None,
         "outgoing_count": int(outgoing_count),
         "incoming_count": int(incoming_count),
         "incoming_pending_count": int(incoming_pending_count),
@@ -71,10 +104,15 @@ async def _serialize_user(db: AsyncSession, user: User) -> dict:
 @router.post("/signup")
 async def signup(
     payload: SignupRequest,
+    background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     _: None = Depends(ip_rate_limit("auth")),
     __: None = Depends(signup_ip_cap()),
 ):
+    if not payload.accept_terms:
+        raise AppError(400, "terms_required", "Accept the terms to create an account.")
+    if not _is_adult(payload.date_of_birth):
+        raise AppError(403, "underage", "You must be 18 or older to use Human Broker.")
     normalized_email = payload.email.lower().strip()
     existing = await db.scalar(select(User).where(User.email == normalized_email))
     if existing:
@@ -87,7 +125,11 @@ async def signup(
         password_hash=hash_password(payload.password),
         is_demo=False,
     )
+    user.date_of_birth = payload.date_of_birth
+    user.adult_attested_at = datetime.now(timezone.utc)
+    raw_token = await issue_token(db, user.id, "verify_email", 24 * 60)
     await db.commit()
+    background.add_task(send_verification_email, user, raw_token)
     user_data = await _serialize_user(db, user)
     return {
         "token": create_token(user.id, email=user.email),
@@ -111,6 +153,83 @@ async def login(
         "token": create_token(user.id, email=user.email),
         "user": user_data,
     }
+
+
+@router.post("/verify/email")
+async def resend_verification(
+    background: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(ip_rate_limit("auth")),
+):
+    if current_user.email_verified_at is not None:
+        return {"status": "already_verified"}
+    raw = await issue_token(db, current_user.id, "verify_email", 24 * 60)
+    await db.commit()
+    background.add_task(send_verification_email, current_user, raw)
+    return {"status": "sent"}
+
+
+@router.post("/verify/email/confirm")
+async def confirm_email(
+    payload: TokenPayload,
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(ip_rate_limit("auth")),
+):
+    token = await consume_token(db, payload.token, "verify_email")
+    user = await db.get(User, token.user_id)
+    if not user:
+        raise AppError(400, "invalid_token", "That link is invalid or has expired.")
+    user.email_verified_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {"status": "verified"}
+
+
+@router.post("/password/forgot")
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(ip_rate_limit("auth")),
+):
+    user = await db.scalar(
+        select(User).where(User.email == payload.email.lower().strip())
+    )
+    # Same answer either way: whether an address is registered is not public.
+    if user and user.password_hash:
+        raw = await issue_token(db, user.id, "reset_password", 30)
+        await db.commit()
+        background.add_task(send_password_reset_email, user, raw)
+    return {"status": "sent"}
+
+
+@router.post("/password/reset")
+async def reset_password(
+    payload: ResetPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(ip_rate_limit("auth")),
+):
+    token = await consume_token(db, payload.token, "reset_password")
+    user = await db.get(User, token.user_id)
+    if not user:
+        raise AppError(400, "invalid_token", "That link is invalid or has expired.")
+    user.password_hash = hash_password(payload.password)
+    await db.commit()
+    return {"status": "reset"}
+
+
+@router.post("/age-attestation")
+async def attest_age(
+    payload: AgeAttestationRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not _is_adult(payload.date_of_birth):
+        raise AppError(403, "underage", "You must be 18 or older to use Human Broker.")
+    current_user.date_of_birth = payload.date_of_birth
+    current_user.adult_attested_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {"status": "confirmed"}
 
 
 @router.get("/me")

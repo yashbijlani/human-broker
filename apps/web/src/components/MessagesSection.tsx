@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, MessagesSquare } from "lucide-react";
+import { ArrowLeft, ArrowUp, Flag, MessagesSquare, ShieldOff } from "lucide-react";
 
 import {
   api,
@@ -17,6 +17,7 @@ interface MessagesSectionProps {
     sender: { id: string; display_name: string };
   } | null;
   onRefresh: () => void;
+  onReport: (messageId: string, senderName: string) => void;
 }
 
 function initials(name: string): string {
@@ -42,6 +43,7 @@ export function MessagesSection({
   loading,
   liveEvent,
   onRefresh,
+  onReport,
 }: MessagesSectionProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ConversationMessageItem[]>([]);
@@ -49,6 +51,7 @@ export function MessagesSection({
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -108,6 +111,26 @@ export function MessagesSection({
       composerRef.current?.focus();
     }
   };
+
+  const blockPerson = async (personId: string) => {
+    if (
+      !window.confirm(
+        "Block this person? The thread closes and neither of you can reach the other again.",
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      await api.blockUser(personId);
+      setBlockedIds((prev) => [...prev, personId]);
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not block this person");
+    }
+  };
+
+  const blocked = selected ? blockedIds.includes(selected.person.id) : false;
 
   return (
     <div className="flex h-full min-h-0">
@@ -192,7 +215,7 @@ export function MessagesSection({
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-100 text-[11px] font-medium text-stone-700">
                 {initials(selected.person.display_name)}
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium">
                   {selected.person.display_name}
                 </p>
@@ -202,6 +225,15 @@ export function MessagesSection({
                     : `@${selected.person.agent_handle}`}
                 </p>
               </div>
+              {!blockedIds.includes(selected.person.id) && (
+                <button
+                  type="button"
+                  onClick={() => void blockPerson(selected.person.id)}
+                  className="shrink-0 rounded-md px-2 py-1 text-[11.5px] text-stone-500 transition-colors hover:bg-stone-100 hover:text-rose-700 dark:hover:bg-stone-200/20 dark:hover:text-rose-300"
+                >
+                  Block
+                </button>
+              )}
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
@@ -217,7 +249,9 @@ export function MessagesSection({
                     <div
                       key={message.id}
                       data-testid="direct-message"
-                      className={`flex ${message.mine ? "justify-end" : "justify-start"}`}
+                      className={`group flex items-center gap-2 ${
+                        message.mine ? "justify-end" : "justify-start"
+                      }`}
                     >
                       <div
                         className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[13.5px] leading-relaxed ${
@@ -228,6 +262,19 @@ export function MessagesSection({
                       >
                         {message.body}
                       </div>
+                      {!message.mine && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onReport(message.id, selected.person.display_name)
+                          }
+                          aria-label="Report message"
+                          title="Report this message"
+                          className="rounded-md p-1 text-stone-400 opacity-0 transition-opacity hover:bg-stone-100 hover:text-stone-700 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-stone-200/20"
+                        >
+                          <Flag className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   ))
                 )}
@@ -241,6 +288,14 @@ export function MessagesSection({
               </p>
             )}
 
+            {blocked ? (
+              <div className="shrink-0 px-4 pb-4 pt-1">
+                <p className="mx-auto flex w-full max-w-2xl items-center gap-2 rounded-xl border border-stone-200 bg-stone-100 px-4 py-3 text-[12.5px] text-stone-600">
+                  <ShieldOff className="h-4 w-4 shrink-0" />
+                  You blocked this person. The thread is closed.
+                </p>
+              </div>
+            ) : (
             <div className="shrink-0 px-4 pb-4 pt-1">
               <form
                 onSubmit={(event) => {
@@ -276,6 +331,7 @@ export function MessagesSection({
                 </Button>
               </form>
             </div>
+            )}
           </>
         )}
       </div>

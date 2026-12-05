@@ -13,7 +13,7 @@ const REASONS = [
 ] as const;
 
 interface ReportDialogProps {
-  target: { userId: string; displayName: string } | null;
+  target: { userId: string; displayName: string; messageId?: string } | null;
   onClose: () => void;
 }
 
@@ -30,7 +30,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
     setBusy(true);
     setError(null);
     try {
-      await api.reportUser(target.userId, reason, details);
+      await api.reportUser(target.userId, reason, details, target.messageId);
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Report failed");
@@ -46,7 +46,9 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
           <div className="flex items-center gap-2">
             <Flag className="h-4 w-4 text-stone-700" />
             <div>
-              <h2 className="text-sm font-semibold text-stone-900">Report {target.displayName}</h2>
+              <h2 className="text-sm font-semibold text-stone-900">
+                {target.messageId ? "Report this message" : `Report ${target.displayName}`}
+              </h2>
               <p className="text-[11px] text-stone-500">
                 Reports are reviewed by the operator. The person is not notified.
               </p>

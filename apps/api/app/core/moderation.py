@@ -105,7 +105,12 @@ async def list_blocks(db: AsyncSession, blocker: User) -> list[dict]:
 
 
 async def create_report(
-    db: AsyncSession, reporter: User, subject_id: UUID, reason: str, details: str
+    db: AsyncSession,
+    reporter: User,
+    subject_id: UUID,
+    reason: str,
+    details: str,
+    message_id: UUID | None = None,
 ) -> Report:
     if subject_id == reporter.id:
         raise AppError(400, "cannot_report_self", "You cannot report yourself.")
@@ -118,11 +123,21 @@ async def create_report(
     if not await db.get(User, subject_id):
         raise AppError(404, "user_not_found", "That person no longer exists.")
 
+    snapshot = ""
+    if message_id:
+        from app.models.entities import ConversationMessage
+
+        message = await db.get(ConversationMessage, message_id)
+        if message and message.sender_id == subject_id:
+            snapshot = message.body[:4000]
+
     report = Report(
         reporter_id=reporter.id,
         subject_user_id=subject_id,
         reason=reason,
         details=details.strip()[:4000],
+        message_id=message_id if snapshot else None,
+        body_snapshot=snapshot,
         status="open",
     )
     db.add(report)

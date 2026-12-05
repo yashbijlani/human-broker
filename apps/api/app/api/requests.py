@@ -18,6 +18,7 @@ from app.models.entities import (
     PendingOutreach,
     User,
 )
+from app.services.account_email import require_adult, require_verified
 from app.services.conversations import ensure_conversation
 from app.services.notifications import (
     render_connection_notification,
@@ -286,6 +287,9 @@ async def respond_to_incoming_request(
 ):
     if payload.decision not in {"accepted", "declined"}:
         raise AppError(400, "invalid_decision", "Decision must be 'accepted' or 'declined'.")
+    if payload.decision == "accepted":
+        require_verified(current_user)
+        require_adult(current_user)
 
     req = await db.get(IntroductionRequest, request_id)
     if not req or req.recipient_id != current_user.id:

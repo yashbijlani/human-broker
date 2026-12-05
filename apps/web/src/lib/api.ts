@@ -50,6 +50,8 @@ export interface UserSummary {
   agent_name: string;
   agent_handle: string;
   is_demo: boolean;
+  email_verified?: boolean;
+  needs_age_attestation?: boolean;
   incoming_filter_instruction: string | null;
   profile_approved: boolean;
   profile_version: number;
@@ -280,14 +282,53 @@ export const api = {
     return res;
   },
 
-  signup: async (email: string, password: string, displayName: string) => {
+  signup: async (
+    email: string,
+    password: string,
+    displayName: string,
+    dateOfBirth: string,
+    acceptTerms: boolean,
+  ) => {
     const res = await apiFetch<{ token: string; user: UserSummary }>("/auth/signup", {
       method: "POST",
-      body: JSON.stringify({ email, password, display_name: displayName }),
+      body: JSON.stringify({
+        email,
+        password,
+        display_name: displayName,
+        date_of_birth: dateOfBirth,
+        accept_terms: acceptTerms,
+      }),
     });
     setStoredToken(res.token);
     return res;
   },
+
+  resendVerification: () =>
+    apiFetch<{ status: string }>("/auth/verify/email", { method: "POST" }),
+
+  confirmEmail: (token: string) =>
+    apiFetch<{ status: string }>("/auth/verify/email/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
+
+  forgotPassword: (email: string) =>
+    apiFetch<{ status: string }>("/auth/password/forgot", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (token: string, password: string) =>
+    apiFetch<{ status: string }>("/auth/password/reset", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    }),
+
+  attestAge: (dateOfBirth: string) =>
+    apiFetch<{ status: string }>("/auth/age-attestation", {
+      method: "POST",
+      body: JSON.stringify({ date_of_birth: dateOfBirth }),
+    }),
 
   logout: async () => {
     await signOutSupabase();
@@ -538,13 +579,19 @@ export const api = {
   unblockUser: (userId: string) =>
     apiFetch<{ unblocked: string }>(`/blocks/${userId}`, { method: "DELETE" }),
 
-  reportUser: (subjectUserId: string, reason: string, details: string) =>
+  reportUser: (
+    subjectUserId: string,
+    reason: string,
+    details: string,
+    messageId?: string,
+  ) =>
     apiFetch<{ report_id: string; status: string }>("/reports", {
       method: "POST",
       body: JSON.stringify({
         subject_user_id: subjectUserId,
         reason,
         details,
+        message_id: messageId,
       }),
     }),
 };

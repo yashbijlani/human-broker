@@ -31,6 +31,8 @@ import { AccountModal } from "@/components/AccountModal";
 import { AuthGate } from "@/components/AuthGate";
 import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
 import { MessagesSection } from "@/components/MessagesSection";
+import { PrivacyPage, TermsPage } from "@/components/LegalPages";
+import { AgeAttestationDialog, ResetPasswordDialog } from "@/components/SecurityDialogs";
 import { OutgoingRequestsSection } from "@/components/OutgoingRequestsSection";
 import { AboutYouModal } from "@/components/AboutYouModal";
 import { ReportDialog } from "@/components/ReportDialog";
@@ -115,6 +117,10 @@ function IconNavButton({
 }
 
 export function App() {
+  const path = typeof window !== "undefined" ? window.location.pathname : "/";
+  if (path === "/terms") return <TermsPage />;
+  if (path === "/privacy") return <PrivacyPage />;
+
   const [user, setUser] = useState<UserSummary | null>(null);
   const [demoUsers, setDemoUsers] = useState<DemoUserOption[]>([]);
   const [initializing, setInitializing] = useState(true);
@@ -138,6 +144,24 @@ export function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reset = params.get("reset");
+    const verify = params.get("verify");
+    if (!reset && !verify) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    if (reset) {
+      setResetToken(reset);
+      return;
+    }
+    if (verify) {
+      api
+        .confirmEmail(verify)
+        .then(() => setVerifyNotice("Email confirmed."))
+        .catch(() => setVerifyNotice("That confirmation link is invalid or expired."));
+    }
+  }, []);
+
   // A fresh sign-in always lands on the chat, regardless of the tab left behind.
   const userId = user?.id;
   useEffect(() => {
@@ -155,6 +179,8 @@ export function App() {
   );
   const [sendingChat, setSendingChat] = useState(false);
   const [chatStage, setChatStage] = useState<string | null>(null);
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
 
   // Human-to-human threads
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -187,6 +213,7 @@ export function App() {
   const [reportTarget, setReportTarget] = useState<{
     userId: string;
     displayName: string;
+    messageId?: string;
   } | null>(null);
   const [loadingRequests, setLoadingRequests] = useState(false);
 
@@ -703,6 +730,26 @@ export function App() {
           </div>
         </header>
 
+        {user && user.email_verified === false && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <span>
+              Confirm your email before you can reach out to anyone.
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                void api
+                  .resendVerification()
+                  .then(() => setVerifyNotice("Verification email sent."))
+                  .catch(() => setVerifyNotice("Could not send the email."))
+              }
+              className="shrink-0 font-medium underline underline-offset-2"
+            >
+              Resend
+            </button>
+          </div>
+        )}
+
         {errorBanner && (
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-300">
             <span>{errorBanner}</span>
@@ -742,6 +789,18 @@ export function App() {
                 loading={loadingRequests}
                 liveEvent={liveMessage}
                 onRefresh={() => void loadWorkspaceData()}
+                onReport={(messageId, senderName) => {
+                  const person = conversations
+                    .map((item) => item.person)
+                    .find((p) => p.display_name === senderName);
+                  if (person) {
+                    setReportTarget({
+                      userId: person.id,
+                      displayName: person.display_name,
+                      messageId,
+                    });
+                  }
+                }}
               />
             </div>
           </div>
@@ -782,6 +841,25 @@ export function App() {
           </div>
         )}
       </div>
+
+      {resetToken && (
+        <ResetPasswordDialog token={resetToken} onClose={() => setResetToken(null)} />
+      )}
+      {user?.needs_age_attestation && (
+        <AgeAttestationDialog onConfirmed={() => void loadWorkspaceData()} />
+      )}
+      {verifyNotice && (
+        <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-stone-900 px-4 py-2 text-[12px] text-stone-50">
+          {verifyNotice}
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() => setVerifyNotice(null)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <AboutYouModal
         open={aboutOpen}

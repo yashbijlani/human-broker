@@ -16,6 +16,11 @@
 - Deletion writes a tombstone (`deleted_identities`: subject plus a SHA-256 email fingerprint,
   never the address). A still-valid Supabase session for a deleted account gets
   `401 account_deleted` instead of being re-provisioned.
+- Local accounts must confirm their mailbox (single-use, hashed, 24h token) before they
+  can send or accept an introduction; Supabase identities arrive verified. Password reset
+  uses a 30-minute single-use token and never reveals whether an address exists.
+- Signup requires a date of birth and records an 18+ attestation; Google accounts are asked
+  once on first sign-in. The date is used for the gate only and is never shared.
 - Every data access is filtered by the authenticated user id. RLS policies exist for
   owner-scoped tables as defense in depth; the API itself uses a service role. Alembic
   revision `0008_security_hardening` and the `supabase/migrations` SQL mirror enable the same
@@ -33,7 +38,8 @@ from the mock model — become a crash at deploy time rather than a discovery at
 
 - Incoming requests are readable and actionable only by their recipient.
 - Outgoing requests are readable only by their sender.
-- Blocks are one-directional to create, symmetric in effect, and enforced on every path that
+- Blocks are one-directional to create, symmetric in effect, close the conversation, and hide
+  the pair from each other's lists. They are enforced on every path that
   can create a request — including the agent-to-agent packet endpoint, which never passes
   through dispatch.
 - `DELETE /api/account` and `GET /api/account/export` operate only on the caller.
@@ -59,6 +65,8 @@ that are declined, and declining is cheap.
 - Ambiguous turns go to the model classifier, which may also answer `out_of_scope`.
 - Rejection requires positive evidence of a general request. A terse self-description
   ("backend engineer, modular synths") is never turned away for lack of personal markers.
+- Reports can quote a specific message; the text is frozen into the report row so later
+  deletion cannot erase the evidence.
 - The last gate is on persistence, not conversation: an ingest that reports `should_update`
   without adding a fact is discarded, so `profile.md` — the artifact other agents read — cannot
   be polluted by an off-topic turn. Rejected turns are still stored as messages and answered.

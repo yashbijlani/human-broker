@@ -5,6 +5,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     Computed,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -43,6 +44,15 @@ class User(UUIDMixin, TimestampMixin, Base):
     unlimited_outreach: Mapped[bool] = mapped_column(Boolean, default=False)
     # Optional contact detail shared only after both sides agree to connect.
     contact_note: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    # Age assurance: self-attested date of birth, checked at signup.
+    date_of_birth: Mapped[datetime | None] = mapped_column(Date, nullable=True)
+    adult_attested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Local accounts must confirm their mailbox before they can reach anyone.
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     incoming_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     outgoing_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Supabase's `sub` for accounts that authenticate through Supabase Auth. Local accounts
@@ -188,6 +198,11 @@ class Report(UUIDMixin, TimestampMixin, Base):
     )
     reason: Mapped[str] = mapped_column(String(80))
     details: Mapped[str] = mapped_column(Text, default="")
+    # Optional message context, frozen at report time so evidence survives.
+    message_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversation_messages.id", ondelete="SET NULL"), nullable=True
+    )
+    body_snapshot: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(30), default="open", index=True)
 
 
@@ -277,4 +292,23 @@ class ConversationMessage(UUIDMixin, Base):
     )
     seen_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+class EmailToken(UUIDMixin, Base):
+    """Single-use tokens for mailbox verification and password reset.
+
+    Only a SHA-256 of the token is stored, so a database read cannot be replayed as a link.
+    """
+
+    __tablename__ = "email_tokens"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    purpose: Mapped[str] = mapped_column(String(20), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )

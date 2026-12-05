@@ -140,10 +140,11 @@ async def list_conversations(
         ).all()
     )
 
+    blocked = await blocked_user_ids(db, current_user.id)
     items = []
     for row in rows:
         other = people.get(_other_id(row, current_user.id))
-        if not other:
+        if not other or UUID(other["id"]) in blocked:
             continue
         items.append(
             {

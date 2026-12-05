@@ -1,5 +1,6 @@
 import hashlib
 import re
+from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
 
 import httpx
@@ -124,6 +125,16 @@ async def provision_user_records(
         agent_handle=handle,
         is_demo=is_demo,
         auth_subject=auth_subject,
+        # Dev/test accounts skip the mailbox and age steps; production signup does not.
+        **(
+            {
+                "email_verified_at": datetime.now(timezone.utc),
+                "adult_attested_at": datetime.now(timezone.utc),
+                "date_of_birth": date(1990, 1, 1),
+            }
+            if get_settings().debug
+            else {}
+        ),
     )
     db.add(user)
     await db.flush()
@@ -274,6 +285,9 @@ async def _resolve_external_identity(
         user_id=subject,
         auth_subject=subject_str,
     )
+    if user.email_verified_at is None and email:
+        # Supabase only issues this path for a confirmed identity.
+        user.email_verified_at = datetime.now(timezone.utc)
     await db.commit()
     return user
 

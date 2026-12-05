@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -228,6 +228,9 @@ async def seed_demo_data(db: AsyncSession) -> None:
             agent_name=spec["agent_name"],
             agent_handle=spec["agent_handle"],
             is_demo=True,
+            email_verified_at=datetime.now(timezone.utc),
+            date_of_birth=date(1990, 1, 1),
+            adult_attested_at=datetime.now(timezone.utc),
         )
         db.add(user)
         await db.flush()
@@ -436,6 +439,9 @@ async def seed_synthetic_profiles(db: AsyncSession, count: int = 100) -> None:
             agent_handle=spec["agent_handle"],
             is_demo=True,
             is_synthetic=True,
+            email_verified_at=datetime.now(timezone.utc),
+            date_of_birth=date(1990, 1, 1),
+            adult_attested_at=datetime.now(timezone.utc),
         )
         db.add(user)
         await db.flush()

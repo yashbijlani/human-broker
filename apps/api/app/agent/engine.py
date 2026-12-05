@@ -929,6 +929,13 @@ class PersonalAgentEngine:
             intent_relevance=sanitize_untrusted(packet.sender_reason, max_chars=300),
         )
 
+    @staticmethod
+    def _require_sendable(user: User) -> None:
+        from app.services.account_email import require_adult, require_verified
+
+        require_verified(user)
+        require_adult(user)
+
     async def prepare_outreach(
         self,
         sender: User,
@@ -942,6 +949,7 @@ class PersonalAgentEngine:
         The recipient's agent evaluates compatibility afterwards (`enrich_compatibility`), so a
         search never blocks on other users' model calls.
         """
+        self._require_sendable(sender)
         started = time.perf_counter()
         dispatched: list[IntroductionRequest] = []
         # Both fields travel to another human's agent and are stored on their request row.
@@ -1406,6 +1414,8 @@ class PersonalAgentEngine:
         named = self._draft_named(candidates, lower)
         criterion = self._draft_criterion(instruction)
 
+        if send:
+            self._require_sendable(user)
         if send and not profile.profile_approved:
             return (
                 "Approve what gets shared first — the summary is right below — and then I'll send.",
@@ -1960,6 +1970,7 @@ class PersonalAgentEngine:
         selected_recipient_ids: list[UUID] | None = None,
     ) -> dict:
         """Marks the user's profile.md as reviewed & approved, and dispatches any pending first-time outreach requests."""
+        self._require_sendable(user)
         profile = await self.ensure_profile(user)
         if updated_markdown and updated_markdown.strip():
             profile.profile_markdown = updated_markdown.strip()

@@ -177,6 +177,8 @@ async def test_two_new_users_signup_and_connect():
                 "email": f"claire.{suffix}@example.com",
                 "password": "secure-password-1",
                 "display_name": "Claire Zhang",
+                "date_of_birth": "1990-01-01",
+                "accept_terms": True,
             },
         )
         assert r1.status_code == 200
@@ -189,6 +191,8 @@ async def test_two_new_users_signup_and_connect():
                 "email": f"devon.{suffix}@example.com",
                 "password": "secure-password-2",
                 "display_name": "Devon Brooks",
+                "date_of_birth": "1990-01-01",
+                "accept_terms": True,
             },
         )
         assert r2.status_code == 200

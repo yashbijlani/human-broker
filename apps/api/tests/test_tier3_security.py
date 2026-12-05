@@ -169,7 +169,13 @@ async def test_deleted_account_is_not_reprovisioned_by_supabase():
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
         signup = await client.post(
             "/api/auth/signup",
-            json={"email": email, "password": "correct-horse", "display_name": "Gone Person"},
+            json={
+                "email": email,
+                "password": "correct-horse",
+                "display_name": "Gone Person",
+                "date_of_birth": "1990-01-01",
+                "accept_terms": True,
+            },
         )
         assert signup.status_code == 200, signup.text
         token = signup.json()["token"]
@@ -294,7 +300,13 @@ async def test_tombstone_does_not_lock_out_a_re_registered_account():
     async with AsyncClient(transport=transport, base_url="http://test", timeout=60.0) as client:
         first = await client.post(
             "/api/auth/signup",
-            json={"email": email, "password": "correct-horse", "display_name": "First Person"},
+            json={
+                "email": email,
+                "password": "correct-horse",
+                "display_name": "First Person",
+                "date_of_birth": "1990-01-01",
+                "accept_terms": True,
+            },
         )
         assert first.status_code == 200, first.text
         deleted = await client.delete(
@@ -306,7 +318,13 @@ async def test_tombstone_does_not_lock_out_a_re_registered_account():
 
         second = await client.post(
             "/api/auth/signup",
-            json={"email": email, "password": "battery-staple", "display_name": "Second Person"},
+            json={
+                "email": email,
+                "password": "battery-staple",
+                "display_name": "Second Person",
+                "date_of_birth": "1990-01-01",
+                "accept_terms": True,
+            },
         )
         assert second.status_code == 200, second.text
         new_id = uuid.UUID(second.json()["user"]["id"])

@@ -87,6 +87,8 @@ async def test_account_export_and_deletion():
                 "email": f"export.{suffix}@example.com",
                 "password": "a-long-enough-password",
                 "display_name": "Export Tester",
+                "date_of_birth": "1990-01-01",
+                "accept_terms": True,
             },
         )
         assert signup.status_code == 200
