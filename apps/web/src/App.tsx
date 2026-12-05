@@ -556,7 +556,7 @@ export function App() {
   return (
     <div className="flex h-dvh overflow-hidden bg-white text-stone-900">
       {/* Desktop rail: navigation lives here, the conversation owns the rest of the page. */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-200/80 bg-stone-50 md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-200/80 bg-stone-200/60 md:flex">
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-stone-200/60 px-4">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-stone-50">
             <Terminal className="h-3.5 w-3.5" />
@@ -786,7 +786,7 @@ export function App() {
         )}
 
         {activeTab === "messages" && (
-          <div className="min-h-0 flex-1 bg-stone-50/60">
+          <div className="min-h-0 flex-1 bg-white">
             <div className="h-full w-full">
               <MessagesSection
                 conversations={conversations}

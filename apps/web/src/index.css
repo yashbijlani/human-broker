@@ -5,30 +5,30 @@
 @layer base {
   :root {
     /* Warm paper, not white: a peach-tinted off-white keeps a long reading session calm. */
-    --background: 35 32% 97%;
+    --background: 34 38% 96.5%;
     --foreground: 24 12% 11%;
-    --card: 34 34% 98.5%;
+    --card: 33 38% 98%;
     --card-foreground: 24 12% 11%;
     --primary: 24 12% 12%;
     --primary-foreground: 38 30% 97%;
-    --secondary: 33 26% 93%;
+    --secondary: 32 30% 92.5%;
     --secondary-foreground: 24 12% 15%;
-    --muted: 33 24% 93%;
+    --muted: 32 28% 92.5%;
     --muted-foreground: 26 9% 42%;
-    --accent: 33 26% 92%;
+    --accent: 32 30% 91.5%;
     --accent-foreground: 24 12% 13%;
-    --border: 30 18% 86%;
+    --border: 29 22% 85%;
     --input: 30 18% 84%;
     --ring: 24 12% 15%;
     --radius: 0.625rem;
 
-    --surface: 253 250 245;
-    --stone-50: 252 249 244;
-    --stone-100: 247 242 234;
-    --stone-200: 236 228 217;
-    --stone-300: 219 209 196;
-    --stone-400: 155 141 126;
-    --stone-500: 124 112 100;
+    --surface: 252 248 241;
+    --stone-50: 251 246 238;
+    --stone-100: 245 237 226;
+    --stone-200: 233 222 208;
+    --stone-300: 215 201 185;
+    --stone-400: 134 120 106;
+    --stone-500: 108 96 85;
     --stone-600: 89 80 71;
     --stone-700: 69 62 55;
     --stone-800: 42 38 34;
