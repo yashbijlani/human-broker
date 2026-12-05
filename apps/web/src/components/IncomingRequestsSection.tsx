@@ -6,7 +6,6 @@ import { PersonProfileModal } from "@/components/PersonProfileModal";
 
 interface IncomingRequestsSectionProps {
   requests: IntroductionRequestItem[];
-  activeFilterInstruction: string | null;
   loading: boolean;
   hasMore: boolean;
   loadingMore: boolean;
@@ -15,7 +14,6 @@ interface IncomingRequestsSectionProps {
     requestId: string,
     decision: "accepted" | "declined",
   ) => Promise<void>;
-  onResetFilter: () => Promise<void>;
   onReport: (userId: string, displayName: string) => void;
 }
 
@@ -64,13 +62,11 @@ const statusLabels: Record<string, string> = {
 
 export function IncomingRequestsSection({
   requests,
-  activeFilterInstruction,
   loading,
   hasMore,
   loadingMore,
   onLoadMore,
   onRespond,
-  onResetFilter,
   onReport,
 }: IncomingRequestsSectionProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -115,25 +111,6 @@ export function IncomingRequestsSection({
           </span>
         )}
       </div>
-
-      {activeFilterInstruction && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200/80 bg-stone-50 px-4 py-3">
-          <p className="text-[13px] text-stone-600">
-            Your agent reordered these after you said{" "}
-            <span className="text-stone-900">
-              &ldquo;{activeFilterInstruction}&rdquo;
-            </span>
-            .
-          </p>
-          <button
-            type="button"
-            onClick={() => void onResetFilter()}
-            className="text-[12.5px] font-medium text-stone-600 underline-offset-4 hover:text-stone-900 hover:underline"
-          >
-            Back to the usual order
-          </button>
-        </div>
-      )}
 
       {requests.length === 0 ? (
         <div className="rounded-2xl border border-stone-200/80 bg-white px-6 py-16 text-center">

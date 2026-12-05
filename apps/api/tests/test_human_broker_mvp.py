@@ -155,6 +155,13 @@ async def test_two_demo_users_full_agent_to_agent_lifecycle():
         assert r_accept.status_code == 200
         assert r_accept.json()["request"]["status"] == "accepted"
 
+        # A match leaves the inbox; the conversation replaces it.
+        r_incoming_after_accept = await client.get(
+            "/api/requests/incoming", headers=julian_headers
+        )
+        remaining_ids = [r["id"] for r in r_incoming_after_accept.json()["incoming_requests"]]
+        assert maya_incoming["id"] not in remaining_ids
+
         # 11. Maya sees her outgoing request to Julian is now Accepted
         r_maya_out_after = await client.get("/api/requests/outgoing", headers=maya_headers)
         updated_out = next(

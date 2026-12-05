@@ -211,13 +211,17 @@ async def list_incoming_requests(
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("read")),
 ):
-    """All incoming requests, sorted by the agent's ranking. Never silently discards anyone.
+    """Incoming requests still awaiting a decision, sorted by the agent's ranking.
 
-    Requests from users you explicitly blocked are excluded; they remain listed under
-    Blocked people in Account.
+    Accepted introductions move to Messages, where the conversation lives; declining keeps
+    the card so the decision stays visible. Requests from users you explicitly blocked are
+    excluded; they remain listed under Blocked people in Account.
     """
     blocked = await blocked_user_ids(db, current_user.id)
-    filters = [IntroductionRequest.recipient_id == current_user.id]
+    filters = [
+        IntroductionRequest.recipient_id == current_user.id,
+        IntroductionRequest.status != "accepted",
+    ]
     if blocked:
         filters.append(IntroductionRequest.sender_id.notin_(blocked))
 

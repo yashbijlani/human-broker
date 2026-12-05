@@ -158,12 +158,15 @@ export function AgentChatSection({
     resetComposerHeight();
     // A message the human just wrote is always worth following.
     stickToBottom.current = true;
+    // On a phone the turn ends when you send: drop the keyboard so the reply is readable.
+    // Re-focusing it afterwards (or keeping it) made it flicker shut and open again.
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    if (coarse) composerRef.current?.blur();
     try {
       await onSendMessage(trimmed);
     } finally {
-      // Keep the caret where the human types. Blurring here closes the phone keyboard and
-      // forces a second tap before the next message. `preventScroll` keeps the page still.
-      composerRef.current?.focus({ preventScroll: true });
+      // Desktop keeps the caret where the human types; `preventScroll` keeps the page still.
+      if (!coarse) composerRef.current?.focus({ preventScroll: true });
     }
   };
 

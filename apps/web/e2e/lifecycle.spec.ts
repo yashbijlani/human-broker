@@ -36,7 +36,8 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
   await expect(mayaCard).toBeVisible({ timeout: 60_000 });
 
   await mayaCard.getByRole("button", { name: /Introduce us/ }).click();
-  await expect(mayaCard.getByText("You said yes").first()).toBeVisible();
+  // A matched person leaves the inbox; the thread takes over.
+  await expect(mayaCard).toHaveCount(0, { timeout: 60_000 });
 
   // Back to Maya: the outgoing request reflects the decision.
   await page.getByLabel("Switch user account").selectOption("maya@humanbroker.dev");

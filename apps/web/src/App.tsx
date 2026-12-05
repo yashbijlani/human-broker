@@ -286,9 +286,6 @@ export function App() {
   const [incomingRequests, setIncomingRequests] = useState<
     IntroductionRequestItem[]
   >([]);
-  const [activeFilterInstruction, setActiveFilterInstruction] = useState<
-    string | null
-  >(null);
   const [incomingNextOffset, setIncomingNextOffset] = useState<number | null>(
     null,
   );
@@ -334,7 +331,6 @@ export function App() {
       setIncomingRequests(incRes.incoming_requests);
       setIncomingNextOffset(incRes.next_offset);
       setNewIncoming(incRes.new_count);
-      setActiveFilterInstruction(incRes.active_filter_instruction);
       setConversations(convRes.conversations);
     } catch (err) {
       setErrorBanner(
@@ -475,7 +471,6 @@ export function App() {
       setIncomingRequests(incRes.incoming_requests);
       setIncomingNextOffset(incRes.next_offset);
       setNewIncoming(incRes.new_count);
-      setActiveFilterInstruction(incRes.active_filter_instruction);
       setConversations(convRes.conversations);
     } catch (err) {
       setErrorBanner(
@@ -523,8 +518,11 @@ export function App() {
     setErrorBanner(null);
     try {
       const res = await api.respondToRequest(requestId, decision);
+      // A match leaves the inbox: you two talk in Messages from here.
       setIncomingRequests((prev) =>
-        prev.map((r) => (r.id === requestId ? res.request : r)),
+        decision === "accepted"
+          ? prev.filter((r) => r.id !== requestId)
+          : prev.map((r) => (r.id === requestId ? res.request : r)),
       );
       const [meRes, convRes] = await Promise.all([
         api.me(),
@@ -535,21 +533,6 @@ export function App() {
     } catch (err) {
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to update request",
-      );
-    }
-  };
-
-  const handleResetIncomingFilter = async () => {
-    setErrorBanner(null);
-    try {
-      await api.resetIncomingFilter();
-      const incRes = await api.getIncomingRequests();
-      setIncomingRequests(incRes.incoming_requests);
-      setIncomingNextOffset(incRes.next_offset);
-      setActiveFilterInstruction(incRes.active_filter_instruction);
-    } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : "Failed to reset filter",
       );
     }
   };
@@ -911,13 +894,11 @@ export function App() {
               {activeTab === "incoming" && (
                 <IncomingRequestsSection
                   requests={incomingRequests}
-                  activeFilterInstruction={activeFilterInstruction}
                   loading={loadingRequests}
                   hasMore={incomingNextOffset != null}
                   loadingMore={loadingMore}
                   onLoadMore={loadMoreIncoming}
                   onRespond={handleRespondIncoming}
-                  onResetFilter={handleResetIncomingFilter}
                   onReport={(userId, displayName) =>
                     setReportTarget({ userId, displayName })
                   }

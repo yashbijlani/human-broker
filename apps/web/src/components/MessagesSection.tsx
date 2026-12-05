@@ -366,6 +366,9 @@ export function MessagesSection({
                   disabled={sending || !body.trim()}
                   aria-label="Send message"
                   className="h-8 w-8 rounded-full p-0"
+                  // A button takes focus on tap, which blurs the textarea and closes the
+                  // keyboard mid-conversation. Keep the caret in the message box.
+                  onPointerDown={(event) => event.preventDefault()}
                 >
                   <ArrowUp className="h-4 w-4" />
                 </Button>
