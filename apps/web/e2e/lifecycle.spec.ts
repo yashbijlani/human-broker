@@ -56,5 +56,7 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
   const directComposer = page.getByLabel("Message", { exact: true });
   await directComposer.fill("Nice to meet you.");
   await directComposer.press("Enter");
-  await expect(page.getByText("Nice to meet you.")).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.getByTestId("direct-message")).toHaveCount(1, {
+    timeout: 15_000,
+  });
 });

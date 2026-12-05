@@ -216,6 +216,7 @@ export function MessagesSection({
                   messages.map((message) => (
                     <div
                       key={message.id}
+                      data-testid="direct-message"
                       className={`flex ${message.mine ? "justify-end" : "justify-start"}`}
                     >
                       <div
