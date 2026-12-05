@@ -48,4 +48,13 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
     .first();
   await expect(julianCard).toBeVisible({ timeout: 60_000 });
   await expect(julianCard.getByText("They said yes").first()).toBeVisible();
+
+  // The yes opened a thread; a message appears exactly once even though the SSE echo and
+  // the POST response both carry the same row.
+  await nav.getByRole("button", { name: /^Messages$/i }).click();
+  await page.getByRole("button", { name: /Julian Vance/i }).click();
+  const directComposer = page.getByLabel("Message", { exact: true });
+  await directComposer.fill("Nice to meet you.");
+  await directComposer.press("Enter");
+  await expect(page.getByText("Nice to meet you.")).toHaveCount(1, { timeout: 15_000 });
 });

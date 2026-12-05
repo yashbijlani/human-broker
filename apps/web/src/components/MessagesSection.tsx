@@ -93,7 +93,12 @@ export function MessagesSection({
     setError(null);
     try {
       const res = await api.sendConversationMessage(selectedId, text);
-      setMessages((prev) => [...prev, res.message]);
+      // The SSE echo can beat this response, so the row may already be on screen.
+      setMessages((prev) =>
+        prev.some((message) => message.id === res.message.id)
+          ? prev
+          : [...prev, res.message],
+      );
       setBody("");
       onRefresh();
     } catch (err) {
