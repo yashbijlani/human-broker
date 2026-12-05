@@ -1218,6 +1218,11 @@ class PersonalAgentEngine:
                 req.status = status
                 req.responded_at = now
                 updated.append(req)
+        if accepted and updated:
+            from app.services.conversations import ensure_conversation
+
+            for req in updated:
+                await ensure_conversation(self.db, req)
         await self.db.flush()
 
         if len(updated) == 1:

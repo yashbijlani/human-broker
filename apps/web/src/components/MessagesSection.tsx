@@ -1,0 +1,278 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowUp, MessagesSquare } from "lucide-react";
+
+import {
+  api,
+  type ConversationItem,
+  type ConversationMessageItem,
+} from "@/lib/api";
+import { Button } from "@/components/ui/button";
+
+interface MessagesSectionProps {
+  conversations: ConversationItem[];
+  loading: boolean;
+  liveEvent: {
+    conversation_id: string;
+    message: ConversationMessageItem;
+    sender: { id: string; display_name: string };
+  } | null;
+  onRefresh: () => void;
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function formatWhen(iso: string): string {
+  const at = new Date(iso);
+  const now = new Date();
+  const sameDay = at.toDateString() === now.toDateString();
+  return sameDay
+    ? at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : at.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+export function MessagesSection({
+  conversations,
+  loading,
+  liveEvent,
+  onRefresh,
+}: MessagesSectionProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ConversationMessageItem[]>([]);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [body, setBody] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const selected = conversations.find((item) => item.id === selectedId) ?? null;
+
+  const openThread = useCallback(
+    async (id: string) => {
+      setSelectedId(id);
+      setLoadingThread(true);
+      setError(null);
+      try {
+        const res = await api.getConversationMessages(id);
+        setMessages(res.messages);
+        onRefresh();
+        window.setTimeout(() => composerRef.current?.focus(), 0);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not open the conversation");
+      } finally {
+        setLoadingThread(false);
+      }
+    },
+    [onRefresh],
+  );
+
+  useEffect(() => {
+    if (!liveEvent || liveEvent.conversation_id !== selectedId) return;
+    setMessages((prev) =>
+      prev.some((m) => m.id === liveEvent.message.id)
+        ? prev
+        : [...prev, liveEvent.message],
+    );
+  }, [liveEvent, selectedId]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length]);
+
+  const send = async () => {
+    const text = body.trim();
+    if (!text || !selectedId || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      const res = await api.sendConversationMessage(selectedId, text);
+      setMessages((prev) => [...prev, res.message]);
+      setBody("");
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send that message");
+    } finally {
+      setSending(false);
+      composerRef.current?.focus();
+    }
+  };
+
+  return (
+    <div className="flex h-full min-h-0">
+      <div
+        className={`w-full shrink-0 overflow-y-auto border-r border-stone-200/80 md:w-72 ${
+          selected ? "hidden md:block" : "block"
+        }`}
+      >
+        <div className="px-4 py-4">
+          <h2 className="text-[15px] font-semibold tracking-tight">Messages</h2>
+          <p className="mt-0.5 text-[12px] text-stone-500">
+            People you agreed to meet.
+          </p>
+        </div>
+        {loading && conversations.length === 0 ? (
+          <p className="px-4 py-6 text-[13px] text-stone-500">Loading…</p>
+        ) : conversations.length === 0 ? (
+          <div className="mx-4 rounded-xl border border-stone-200/80 bg-white p-5 text-center">
+            <MessagesSquare className="mx-auto h-5 w-5 text-stone-300" />
+            <p className="mt-2 text-[13px] font-medium text-stone-900">
+              No conversations yet
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-stone-500">
+              When someone says yes to your agent, the thread opens here.
+            </p>
+          </div>
+        ) : (
+          <ul className="pb-2">
+            {conversations.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => void openThread(item.id)}
+                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-stone-100/70 ${
+                    item.id === selectedId ? "bg-stone-100/80" : ""
+                  }`}
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[12px] font-medium text-stone-700">
+                    {initials(item.person.display_name)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[13px] font-medium text-stone-900">
+                        {item.person.display_name}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-stone-400">
+                        {formatWhen(item.last_message_at)}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-[12px] text-stone-500">
+                      {item.last_message || "Say hello"}
+                    </span>
+                  </span>
+                  {item.unread > 0 && (
+                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-stone-900" />
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className={`min-w-0 flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`}>
+        {!selected ? (
+          <div className="flex h-full items-center justify-center px-6 text-center">
+            <p className="text-[13px] text-stone-500">
+              Pick a person to start talking.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200/70 px-3">
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                aria-label="Back to conversations"
+                className="rounded-md p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 md:hidden"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-100 text-[11px] font-medium text-stone-700">
+                {initials(selected.person.display_name)}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-medium">
+                  {selected.person.display_name}
+                </p>
+                <p className="truncate text-[11px] text-stone-500">
+                  {selected.person.is_synthetic
+                    ? "Demo profile — nobody is reading this"
+                    : `@${selected.person.agent_handle}`}
+                </p>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
+              <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+                {loadingThread ? (
+                  <p className="text-center text-[13px] text-stone-500">Opening…</p>
+                ) : messages.length === 0 ? (
+                  <p className="text-center text-[13px] text-stone-500">
+                    You both said yes. Say something.
+                  </p>
+                ) : (
+                  messages.map((message) => (
+                    <div
+                      key={message.id}
+                      className={`flex ${message.mine ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[13.5px] leading-relaxed ${
+                          message.mine
+                            ? "rounded-br-md bg-stone-900 text-stone-50 dark:bg-stone-300 dark:text-stone-950"
+                            : "rounded-bl-md bg-stone-100 text-stone-800 dark:bg-stone-200/70 dark:text-stone-900"
+                        }`}
+                      >
+                        {message.body}
+                      </div>
+                    </div>
+                  ))
+                )}
+                <div ref={endRef} />
+              </div>
+            </div>
+
+            {error && (
+              <p className="px-4 pb-1 text-[12px] text-rose-700 dark:text-rose-300">
+                {error}
+              </p>
+            )}
+
+            <div className="shrink-0 px-4 pb-4 pt-1">
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void send();
+                }}
+                className="mx-auto flex w-full max-w-2xl items-end gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm focus-within:border-stone-400 dark:border-stone-700"
+              >
+                <textarea
+                  ref={composerRef}
+                  value={body}
+                  onChange={(event) => setBody(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      void send();
+                    }
+                  }}
+                  rows={1}
+                  maxLength={4000}
+                  placeholder={`Message ${selected.person.display_name.split(" ")[0]}…`}
+                  aria-label="Message"
+                  className="max-h-32 min-h-[36px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-[13.5px] outline-none placeholder:text-stone-400"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={sending || !body.trim()}
+                  aria-label="Send message"
+                  className="h-8 w-8 rounded-full p-0"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </Button>
+              </form>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

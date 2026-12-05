@@ -85,6 +85,8 @@ Other users' shared summaries and reasons are attacker-controlled text. Defenses
 - Outreach is a draft until the human sends it. Auto-send is opt-in per account, and a chat
   instruction can only trim or send the shortlist the human was shown.
 - Contact details are optional and revealed only after an introduction is accepted.
+- Human-to-human threads exist only for accepted introductions, are readable and writable
+  only by the two participants, and close when either side blocks the other.
 - Agent-to-agent payloads carry no email addresses, tokens, or internal ids beyond display
   identity.
 - Account deletion removes rows (cascades) and the wiki mirror directory, and leaves only a

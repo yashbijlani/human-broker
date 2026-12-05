@@ -18,6 +18,7 @@ from app.models.entities import (
     PendingOutreach,
     User,
 )
+from app.services.conversations import ensure_conversation
 from app.services.notifications import (
     render_connection_notification,
     render_decision_notification,
@@ -317,6 +318,10 @@ async def respond_to_incoming_request(
     await db.refresh(req)
 
     accepted = payload.decision == "accepted"
+    if accepted:
+        # A yes opens the only place the two humans can actually talk.
+        await ensure_conversation(db, req)
+        await db.commit()
     notifications: list[dict] = []
     if sender and sender.notifications_enabled:
         subject, body = render_decision_notification(

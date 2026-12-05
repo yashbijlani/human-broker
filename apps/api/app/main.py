@@ -15,6 +15,7 @@ from app.api import (
     account,
     agent,
     ai_diagnostics,
+    conversations,
     auth,
     moderation,
     notifications,
@@ -254,6 +255,7 @@ async def health():
 for router in (
     auth.router,
     agent.router,
+    conversations.router,
     profile.router,
     requests.router,
     account.router,

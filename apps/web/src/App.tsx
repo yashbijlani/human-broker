@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  MessageCircle,
   MessageSquare,
   Moon,
   Settings2,
@@ -13,6 +14,7 @@ import {
   api,
   getStoredToken,
   type ChatMessageItem,
+  type ConversationItem,
   type DemoUserOption,
   type IntroductionRequestItem,
   type PendingOutreach,
@@ -28,12 +30,13 @@ import { AgentChatSection } from "@/components/AgentChatSection";
 import { AccountModal } from "@/components/AccountModal";
 import { AuthGate } from "@/components/AuthGate";
 import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
+import { MessagesSection } from "@/components/MessagesSection";
 import { OutgoingRequestsSection } from "@/components/OutgoingRequestsSection";
 import { AboutYouModal } from "@/components/AboutYouModal";
 import { ReportDialog } from "@/components/ReportDialog";
 import { Button } from "@/components/ui/button";
 
-type SectionTab = "chat" | "outgoing" | "incoming";
+type SectionTab = "chat" | "messages" | "outgoing" | "incoming";
 
 function NavButton({
   active,
@@ -153,6 +156,14 @@ export function App() {
   const [sendingChat, setSendingChat] = useState(false);
   const [chatStage, setChatStage] = useState<string | null>(null);
 
+  // Human-to-human threads
+  const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const [liveMessage, setLiveMessage] = useState<{
+    conversation_id: string;
+    message: { id: string; body: string; mine: boolean; created_at: string };
+    sender: { id: string; display_name: string };
+  } | null>(null);
+
   // Requests state
   const [outgoingRequests, setOutgoingRequests] = useState<
     IntroductionRequestItem[]
@@ -188,11 +199,12 @@ export function App() {
     setLoadingRequests(true);
     setErrorBanner(null);
     try {
-      const [meRes, chatRes, outRes, incRes] = await Promise.all([
+      const [meRes, chatRes, outRes, incRes, convRes] = await Promise.all([
         api.me(),
         api.getChatState(),
         api.getOutgoingRequests(),
         api.getIncomingRequests(),
+        api.getConversations(),
       ]);
       setUser(meRes.user);
       setProfileSummary(chatRes.profile_summary);
@@ -207,6 +219,7 @@ export function App() {
       setIncomingNextOffset(incRes.next_offset);
       setNewIncoming(incRes.new_count);
       setActiveFilterInstruction(incRes.active_filter_instruction);
+      setConversations(convRes.conversations);
     } catch (err) {
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to load data",
@@ -286,6 +299,31 @@ export function App() {
     }
   }, [user?.id, loadWorkspaceData]);
 
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    void api
+      .streamConversations((payload) => {
+        setLiveMessage(payload);
+        setConversations((prev) =>
+          prev.map((item) =>
+            item.id === payload.conversation_id
+              ? {
+                  ...item,
+                  last_message: payload.message.body,
+                  last_message_at: payload.message.created_at,
+                  unread: payload.message.mine ? item.unread : item.unread + 1,
+                }
+              : item,
+          ),
+        );
+      }, controller.signal)
+      .catch(() => {
+        /* reconnects on the next mount; the list still loads */
+      });
+    return () => controller.abort();
+  }, [userId]);
+
   const handleSendMessage = async (content: string) => {
     setSendingChat(true);
     setChatStage("thinking");
@@ -296,10 +334,11 @@ export function App() {
       setProfileSummary(res.profile_summary);
       setProfileApproved(res.profile_approved);
       // Refresh outgoing/incoming counts & lists
-      const [meRes, outRes, incRes] = await Promise.all([
+      const [meRes, outRes, incRes, convRes] = await Promise.all([
         api.me(),
         api.getOutgoingRequests(),
         api.getIncomingRequests(),
+        api.getConversations(),
       ]);
       setUser(meRes.user);
       setPendingOutreaches(outRes.pending_outreaches);
@@ -311,6 +350,7 @@ export function App() {
       setIncomingNextOffset(incRes.next_offset);
       setNewIncoming(incRes.new_count);
       setActiveFilterInstruction(incRes.active_filter_instruction);
+      setConversations(convRes.conversations);
     } catch (err) {
       setErrorBanner(
         err instanceof Error ? err.message : "Agent request failed",
@@ -360,8 +400,12 @@ export function App() {
       setIncomingRequests((prev) =>
         prev.map((r) => (r.id === requestId ? res.request : r)),
       );
-      const meRes = await api.me();
+      const [meRes, convRes] = await Promise.all([
+        api.me(),
+        api.getConversations(),
+      ]);
       setUser(meRes.user);
+      setConversations(convRes.conversations);
     } catch (err) {
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to update request",
@@ -507,6 +551,13 @@ export function App() {
             onClick={() => setActiveTab("chat")}
           />
           <NavButton
+            active={activeTab === "messages"}
+            label="Messages"
+            icon={<MessageCircle className="h-4 w-4" />}
+            badge={conversations.reduce((sum, item) => sum + item.unread, 0)}
+            onClick={() => setActiveTab("messages")}
+          />
+          <NavButton
             active={activeTab === "incoming"}
             label="Incoming Requests"
             icon={<ArrowDownLeft className="h-4 w-4" />}
@@ -607,6 +658,13 @@ export function App() {
               onClick={() => setActiveTab("chat")}
             />
             <IconNavButton
+              active={activeTab === "messages"}
+              label="Messages"
+              icon={<MessageCircle className="h-4 w-4" />}
+              badge={conversations.reduce((sum, item) => sum + item.unread, 0)}
+              onClick={() => setActiveTab("messages")}
+            />
+            <IconNavButton
               active={activeTab === "incoming"}
               label="Incoming Requests"
               icon={<ArrowDownLeft className="h-4 w-4" />}
@@ -676,9 +734,23 @@ export function App() {
           />
         )}
 
-        {activeTab !== "chat" && (
+        {activeTab === "messages" && (
+          <div className="min-h-0 flex-1 bg-stone-50/60">
+            <div className="mx-auto h-full w-full max-w-4xl">
+              <MessagesSection
+                conversations={conversations}
+                loading={loadingRequests}
+                liveEvent={liveMessage}
+                onRefresh={() => void loadWorkspaceData()}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab !== "chat" && activeTab !== "messages" && (
           <div className="min-h-0 flex-1 overflow-y-auto bg-stone-50/60">
             <div className="mx-auto w-full max-w-3xl px-4 py-6">
+
               {activeTab === "outgoing" && (
                 <OutgoingRequestsSection
                   requests={outgoingRequests}

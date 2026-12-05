@@ -11,6 +11,30 @@ const TOKEN_STORAGE_KEY = "human_broker_auth_token";
 // when the SPA is hosted separately from the API.
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
+
+export interface ConversationPerson {
+  id: string;
+  display_name: string;
+  agent_handle: string;
+  is_synthetic: boolean;
+  headline: string;
+}
+
+export interface ConversationItem {
+  id: string;
+  person: ConversationPerson;
+  last_message: string;
+  last_message_at: string;
+  unread: number;
+}
+
+export interface ConversationMessageItem {
+  id: string;
+  body: string;
+  mine: boolean;
+  created_at: string;
+}
+
 export interface ChatTurnResponse {
   user_message: ChatMessageItem;
   assistant_message: ChatMessageItem;
@@ -431,6 +455,72 @@ export const api = {
     apiFetch<{ deleted: boolean }>("/account?confirm=DELETE", {
       method: "DELETE",
     }),
+
+  getConversations: () =>
+    apiFetch<{ conversations: ConversationItem[]; unread_total: number }>(
+      "/conversations",
+    ),
+
+  getConversationMessages: (conversationId: string, after?: string) =>
+    apiFetch<{
+      conversation_id: string;
+      person: ConversationPerson | null;
+      messages: ConversationMessageItem[];
+    }>(
+      `/conversations/${conversationId}/messages${
+        after ? `?after=${encodeURIComponent(after)}` : ""
+      }`,
+    ),
+
+  sendConversationMessage: (conversationId: string, body: string) =>
+    apiFetch<{ message: ConversationMessageItem }>(
+      `/conversations/${conversationId}/messages`,
+      { method: "POST", body: JSON.stringify({ body }) },
+    ),
+
+  streamConversations: async (
+    onMessage: (payload: {
+      conversation_id: string;
+      message: ConversationMessageItem;
+      sender: { id: string; display_name: string };
+    }) => void,
+    signal: AbortSignal,
+  ) => {
+    const localToken = getStoredToken();
+    const token =
+      localToken ?? (isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null);
+    const headers: Record<string, string> = { Accept: "text/event-stream" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(`${API_BASE}/api/conversations/stream`, { headers, signal });
+    if (!res.ok || !res.body) return;
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary >= 0) {
+        const frame = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        boundary = buffer.indexOf("\n\n");
+        let event = "message";
+        let data = "";
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        }
+        if (event !== "message" || !data) continue;
+        try {
+          onMessage(JSON.parse(data));
+        } catch {
+          /* a malformed frame is not worth closing the stream over */
+        }
+      }
+    }
+  },
 
   getBlocks: () =>
     apiFetch<{
