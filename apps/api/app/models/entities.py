@@ -4,6 +4,7 @@ from datetime import datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
+    text,
     Computed,
     Date,
     DateTime,
@@ -143,6 +144,17 @@ class PendingOutreach(UUIDMixin, TimestampMixin, Base):
 
 class IntroductionRequest(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "introduction_requests"
+    # The partial index lives in migration 0004; declaring it here keeps a create_all
+    # database (seed/demo) from accepting two pending requests for the same pair.
+    __table_args__ = (
+        Index(
+            "uq_pending_intro_pair",
+            "sender_id",
+            "recipient_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
     sender_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )

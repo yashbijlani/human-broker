@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, user_rate_limit
+from app.api.deps import get_current_user, ip_rate_limit, user_rate_limit
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError

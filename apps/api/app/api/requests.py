@@ -145,6 +145,9 @@ async def list_outgoing_requests(
     _: None = Depends(user_rate_limit("read")),
 ):
     filters = [IntroductionRequest.sender_id == current_user.id]
+    blocked = await blocked_user_ids(db, current_user.id)
+    if blocked:
+        filters.append(IntroductionRequest.recipient_id.not_in(blocked))
     total = int(
         await db.scalar(
             select(func.count()).select_from(IntroductionRequest).where(*filters)
@@ -172,6 +175,7 @@ async def list_outgoing_requests(
                 PendingOutreach.status == PENDING_OUTREACH_STATUS,
             )
             .order_by(PendingOutreach.created_at.desc())
+            .limit(1)
         )
     ).all()
 
@@ -362,6 +366,7 @@ async def respond_to_incoming_request(
 async def reset_incoming_filter(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     current_user.incoming_filter_instruction = None
     # One statement instead of loading every request, mutating it, and writing it back.

@@ -950,6 +950,23 @@ class PersonalAgentEngine:
         search never blocks on other users' model calls.
         """
         self._require_sendable(sender)
+        from app.core.abuse import enforce_outreach_daily_cap
+
+        await enforce_outreach_daily_cap(self.db, sender)
+        if not sender.unlimited_outreach:
+            cap = get_settings().outreach_daily_cap
+            if cap > 0:
+                used = int(
+                    await self.db.scalar(
+                        text(
+                            "SELECT count(*) FROM introduction_requests "
+                            "WHERE sender_id = :sender AND created_at >= now() - interval '24 hours'"
+                        ),
+                        {"sender": sender.id},
+                    )
+                    or 0
+                )
+                candidates = candidates[: max(0, cap - used)]
         started = time.perf_counter()
         dispatched: list[IntroductionRequest] = []
         # Both fields travel to another human's agent and are stored on their request row.
@@ -1123,6 +1140,8 @@ class PersonalAgentEngine:
         """
         status, target = decision
         accepted = status == "accepted"
+        if accepted:
+            self._require_sendable(user)
         pending = [r for r in incoming if r.status == "pending"]
         if not pending:
             return "There are no pending requests to act on.", []

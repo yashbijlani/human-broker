@@ -1,3 +1,4 @@
+import asyncio
 import secrets
 from datetime import date, datetime, timezone
 
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
     get_current_user,
+    user_rate_limit,
     ip_rate_limit,
     provision_user_records,
     signup_ip_cap,
@@ -92,6 +94,7 @@ async def _serialize_user(db: AsyncSession, user: User) -> dict:
         "profile_version": profile.version if profile else 1,
         "headline": profile.headline if profile else "",
         "notifications_enabled": user.notifications_enabled,
+        "contact_note": user.contact_note,
         "auto_send_outreach": user.auto_send_outreach,
         "email_verified": user.email_verified_at is not None,
         "needs_age_attestation": user.adult_attested_at is None,
@@ -122,7 +125,7 @@ async def signup(
         db=db,
         email=normalized_email,
         display_name=payload.display_name.strip(),
-        password_hash=hash_password(payload.password),
+        password_hash=await asyncio.to_thread(hash_password, payload.password),
         is_demo=False,
     )
     user.date_of_birth = payload.date_of_birth
@@ -144,8 +147,17 @@ async def login(
     _: None = Depends(ip_rate_limit("auth")),
 ):
     normalized_email = payload.email.lower().strip()
-    user = await db.scalar(select(User).where(User.email == normalized_email))
-    if not user or not verify_password(payload.password, user.password_hash):
+    user = await db.scalar(
+        select(User).where(
+            User.email == normalized_email,
+            # Seeded accounts share a published password; only the demo entry point may use them.
+            User.is_demo.is_(False),
+            User.is_synthetic.is_(False),
+        )
+    )
+    if not user or not await asyncio.to_thread(
+        verify_password, payload.password, user.password_hash
+    ):
         raise AppError(401, "invalid_credentials", "Invalid email or password.")
 
     user_data = await _serialize_user(db, user)
@@ -213,7 +225,7 @@ async def reset_password(
     user = await db.get(User, token.user_id)
     if not user:
         raise AppError(400, "invalid_token", "That link is invalid or has expired.")
-    user.password_hash = hash_password(payload.password)
+    user.password_hash = await asyncio.to_thread(hash_password, payload.password)
     await db.commit()
     return {"status": "reset"}
 
@@ -236,6 +248,7 @@ async def attest_age(
 async def me(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
 ):
     return {"user": await _serialize_user(db, current_user)}
 
@@ -287,6 +300,7 @@ async def demo_login(
         select(User).where(
             User.email == payload.email.lower().strip(),
             User.is_demo.is_(True),
+            User.is_synthetic.is_(False),
         )
     )
     if not user:

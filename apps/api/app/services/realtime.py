@@ -14,9 +14,15 @@ from uuid import UUID
 _queues: dict[UUID, set[asyncio.Queue]] = defaultdict(set)
 
 
+MAX_STREAMS_PER_USER = 3
+
+
 def subscribe(user_id: UUID) -> asyncio.Queue:
+    queues = _queues[user_id]
+    if len(queues) >= MAX_STREAMS_PER_USER:
+        raise RuntimeError("too many streams")
     queue: asyncio.Queue = asyncio.Queue(maxsize=100)
-    _queues[user_id].add(queue)
+    queues.add(queue)
     return queue
 
 

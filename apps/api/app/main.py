@@ -214,6 +214,7 @@ app.add_middleware(
 
 _health_cache: tuple[float, str] = (0.0, "unavailable")
 _HEALTH_TTL_S = 2.0
+_health_lock = asyncio.Lock()
 
 
 async def _database_status() -> str:
@@ -226,15 +227,20 @@ async def _database_status() -> str:
     cached_at, cached = _health_cache
     if time.monotonic() - cached_at < _HEALTH_TTL_S:
         return cached
-    try:
-        async with asyncio.timeout(2):
-            async with SessionLocal() as session:
-                await session.execute(text("SELECT 1"))
-        status = "ok"
-    except Exception:
-        status = "unavailable"
-    _health_cache = (time.monotonic(), status)
-    return status
+    # Single-flight: a burst after the TTL must not open one connection per caller.
+    async with _health_lock:
+        cached_at, cached = _health_cache
+        if time.monotonic() - cached_at < _HEALTH_TTL_S:
+            return cached
+        try:
+            async with asyncio.timeout(2):
+                async with SessionLocal() as session:
+                    await session.execute(text("SELECT 1"))
+            status = "ok"
+        except Exception:
+            status = "unavailable"
+        _health_cache = (time.monotonic(), status)
+        return status
 
 
 @app.get("/health")

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
-from app.api.deps import email_fingerprint, get_current_user
+from app.api.deps import email_fingerprint, get_current_user, user_rate_limit
 from app.api.requests import _serialize_request
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -36,6 +36,7 @@ class PreferencesPayload(BaseModel):
 async def export_account(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     """Full machine-readable export of everything the account holds."""
     engine = PersonalAgentEngine(db=db)
@@ -144,8 +145,9 @@ async def update_account_preferences(
 ):
     if payload.notifications_enabled is not None:
         current_user.notifications_enabled = payload.notifications_enabled
-    if payload.contact_note is not None:
-        current_user.contact_note = payload.contact_note.strip()[:240] or None
+    if "contact_note" in payload.model_fields_set:
+        note = (payload.contact_note or "").strip()[:240]
+        current_user.contact_note = note or None
     if payload.auto_send_outreach is not None:
         current_user.auto_send_outreach = payload.auto_send_outreach
     await db.commit()

@@ -16,6 +16,9 @@
 - Deletion writes a tombstone (`deleted_identities`: subject plus a SHA-256 email fingerprint,
   never the address). A still-valid Supabase session for a deleted account gets
   `401 account_deleted` instead of being re-provisioned.
+- HS256 tokens must carry a known issuer: the local marker or a Supabase project URL.
+- Seeded demo and synthetic accounts are refused by password login; only the demo entry
+  point may use them.
 - Local accounts must confirm their mailbox (single-use, hashed, 24h token) before they
   can send or accept an introduction; Supabase identities arrive verified. Password reset
   uses a 30-minute single-use token and never reveals whether an address exists.
@@ -94,7 +97,9 @@ Other users' shared summaries and reasons are attacker-controlled text. Defenses
   instruction can only trim or send the shortlist the human was shown.
 - Contact details are optional and revealed only after an introduction is accepted.
 - Human-to-human threads exist only for accepted introductions, are readable and writable
-  only by the two participants, and close when either side blocks the other.
+  only by the two participants, and close when either side blocks the other. Blocked pairs
+  disappear from outgoing lists and the chat inbox, and their threads stop accepting reads
+  or writes. Streams are capped per account and release their database connection first.
 - Agent-to-agent payloads carry no email addresses, tokens, or internal ids beyond display
   identity.
 - Account deletion removes rows (cascades) and the wiki mirror directory, and leaves only a

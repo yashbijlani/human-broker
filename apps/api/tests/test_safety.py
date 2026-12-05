@@ -222,7 +222,8 @@ async def test_external_packet_requires_approved_profile_and_server_snapshot():
         assert sent.status_code == 200, sent.text
         body = sent.json()
         assert body["shared_profile_source"] == "server_stored_approved_profile"
-        assert body["compatibility_score"] <= 96
+        assert "compatibility_score" not in body
+        assert "compatibility_explanation" not in body
 
         inbox = (await client.get("/api/requests/incoming", headers=julian_headers)).json()
         row = next(r for r in inbox["incoming_requests"] if r["id"] == body["request_id"])

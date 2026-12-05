@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Flag, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,13 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSent(false);
+    setDetails("");
+    setReason("spam");
+    setError(null);
+  }, [target?.userId, target?.messageId]);
 
   if (!target) return null;
 

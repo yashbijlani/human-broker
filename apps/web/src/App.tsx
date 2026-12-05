@@ -333,25 +333,35 @@ export function App() {
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
-    void api
-      .streamConversations((payload) => {
-        setLiveMessage(payload);
-        setConversations((prev) =>
-          prev.map((item) =>
-            item.id === payload.conversation_id
-              ? {
-                  ...item,
-                  last_message: payload.message.body,
-                  last_message_at: payload.message.created_at,
-                  unread: payload.message.mine ? item.unread : item.unread + 1,
-                }
-              : item,
-          ),
-        );
-      }, controller.signal)
-      .catch(() => {
-        /* reconnects on the next mount; the list still loads */
-      });
+    // A deploy, sleep, or dropped socket ends the stream; back off and reopen until unmount.
+    void (async () => {
+      let delay = 1000;
+      while (!controller.signal.aborted) {
+        try {
+          await api.streamConversations((payload) => {
+            setLiveMessage(payload);
+            setConversations((prev) =>
+              prev.map((item) =>
+                item.id === payload.conversation_id
+                  ? {
+                      ...item,
+                      last_message: payload.message.body,
+                      last_message_at: payload.message.created_at,
+                      unread: payload.message.mine ? item.unread : item.unread + 1,
+                    }
+                  : item,
+              ),
+            );
+          }, controller.signal);
+          delay = 1000;
+        } catch {
+          /* fall through to the wait below */
+        }
+        if (controller.signal.aborted) break;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        delay = Math.min(delay * 2, 30_000);
+      }
+    })();
     return () => controller.abort();
   }, [userId]);
 
@@ -525,15 +535,32 @@ export function App() {
 
   if (!user) {
     return (
-      <AuthGate
-        demoUsers={demoUsers}
-        initialError={authError}
-        onAuthenticated={(u) => {
-          setAuthError(null);
-          setUser(u);
-          setActiveTab("chat");
-        }}
-      />
+      <>
+        <AuthGate
+          demoUsers={demoUsers}
+          initialError={authError}
+          onAuthenticated={(u) => {
+            setAuthError(null);
+            setUser(u);
+            setActiveTab("chat");
+          }}
+        />
+        {resetToken && (
+          <ResetPasswordDialog token={resetToken} onClose={() => setResetToken(null)} />
+        )}
+        {verifyNotice && (
+          <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-stone-900 px-4 py-2 text-[12px] text-stone-50">
+            {verifyNotice}
+            <button
+              type="button"
+              className="ml-3 underline"
+              onClick={() => setVerifyNotice(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+      </>
     );
   }
 

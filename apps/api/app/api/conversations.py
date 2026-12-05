@@ -113,15 +113,24 @@ async def list_conversations(
     latest_at = {row.conversation_id: row.at for row in newest}
 
     previews: dict[UUID, str] = {}
-    for conversation_id, at in latest_at.items():
-        previews[conversation_id] = await db.scalar(
-            select(ConversationMessage.body)
-            .where(
-                ConversationMessage.conversation_id == conversation_id,
-                ConversationMessage.created_at == at,
+    if latest_at:
+        newest = (
+            select(
+                ConversationMessage.conversation_id,
+                func.max(ConversationMessage.created_at).label("at"),
             )
-            .limit(1)
-        ) or ""
+            .where(ConversationMessage.conversation_id.in_(ids))
+            .group_by(ConversationMessage.conversation_id)
+            .subquery()
+        )
+        preview_rows = await db.execute(
+            select(ConversationMessage.conversation_id, ConversationMessage.body).join(
+                newest,
+                (ConversationMessage.conversation_id == newest.c.conversation_id)
+                & (ConversationMessage.created_at == newest.c.at),
+            )
+        )
+        previews = {row.conversation_id: row.body for row in preview_rows}
 
     unread = dict(
         (
@@ -164,14 +173,24 @@ async def list_conversations(
 
 
 @router.get("/stream")
-async def conversation_stream(current_user: User = Depends(get_current_user)):
+async def conversation_stream(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
+):
     """One multiplexed stream per user; EventSource cannot send headers, so the client uses
     `fetch` and reads this body."""
 
     user_id = current_user.id
+    # A streaming response outlives request scope; holding a pooled connection here would let
+    # a handful of idle tabs drain the pool. Release it before the stream starts.
+    await db.close()
+    try:
+        queue = realtime.subscribe(user_id)
+    except RuntimeError:
+        raise AppError(429, "too_many_streams", "Too many open connections.") from None
 
     async def events():
-        queue = realtime.subscribe(user_id)
         try:
             yield ": connected\n\n"
             while True:

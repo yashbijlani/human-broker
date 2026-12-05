@@ -212,32 +212,13 @@ export function IncomingRequestsSection({
                         </Button>
                       </>
                     ) : (
-                      <>
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset ${
-                            statusStyles[req.status]
-                          }`}
-                        >
-                          {statusLabels[req.status]}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            handleDecision(
-                              req.id,
-                              req.status === "accepted"
-                                ? "declined"
-                                : "accepted",
-                            )
-                          }
-                          className="text-[12px] text-stone-400 underline-offset-4 hover:text-stone-700 hover:underline"
-                        >
-                          {req.status === "accepted"
-                            ? "Change to no"
-                            : "Actually, introduce us"}
-                        </button>
-                      </>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset ${
+                          statusStyles[req.status]
+                        }`}
+                      >
+                        {statusLabels[req.status]}
+                      </span>
                     )}
                   </div>
                 </div>

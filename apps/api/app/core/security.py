@@ -1,3 +1,5 @@
+import re
+
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from uuid import UUID
@@ -70,12 +72,26 @@ def verify_token(token: str) -> dict:
         last_error: Exception | None = None
         for secret in _hs256_secrets():
             try:
-                return jwt.decode(
+                decoded = jwt.decode(
                     token,
                     secret,
                     algorithms=["HS256"],
-                    options={"verify_aud": False, "require": ["exp", "sub"]},
+                    options={
+                        "verify_aud": False,
+                        "require": ["exp", "sub", "iss"],
+                    },
                 )
+                issuer = str(decoded.get("iss") or "")
+                allowed = {LOCAL_ISSUER}
+                if get_settings().supabase_url:
+                    allowed.add(get_settings().supabase_url.rstrip("/") + "/auth/v1")
+                # A project issuer without the URL configured is still recognisably Supabase;
+                # the signature check is what proves possession either way.
+                if issuer not in allowed and not re.fullmatch(
+                    r"https://[a-z0-9-]+\.supabase\.co/auth/v1", issuer
+                ):
+                    raise ValueError("Untrusted token issuer.")
+                return decoded
             except Exception as exc:  # try the next candidate secret
                 last_error = exc
         raise ValueError("Invalid token") from last_error

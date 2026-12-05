@@ -52,6 +52,7 @@ async def get_chat_state(
                 PendingOutreach.status == PENDING_OUTREACH_STATUS,
             )
             .order_by(PendingOutreach.created_at.desc())
+            .limit(1)
         )
     ).all()
     await db.commit()
@@ -267,6 +268,12 @@ async def receive_external_agent_packet(
             "Review what will be shared before sending introduction requests.",
         )
 
+    # The same gates the in-app dispatch path applies.
+    from app.core.abuse import enforce_llm_budget, enforce_outreach_daily_cap
+
+    engine._require_sendable(current_user)
+    await enforce_outreach_daily_cap(db, current_user)
+
     recipient = await db.get(User, UUID(packet.recipient_user_id))
     if not recipient:
         raise AppError(404, "recipient_not_found", "Recipient user does not exist.")
@@ -364,6 +371,9 @@ async def receive_external_agent_packet(
             "An introduction request to this person is already pending.",
         ) from None
 
+    # The evaluation is charged to the recipient; an external sender must not drain it.
+    await enforce_llm_budget(db, recipient)
+
     if get_settings().notifications_enabled and recipient.notifications_enabled:
         from app.services.notifications import render_incoming_notification
 
@@ -380,8 +390,7 @@ async def receive_external_agent_packet(
 
     response = {
         "request_id": str(intro_req.id),
-        "compatibility_score": intro_req.compatibility_score,
-        "compatibility_explanation": intro_req.compatibility_explanation,
+        # The recipient's assessment is theirs, not the sender's.
         "status": intro_req.status,
         "shared_profile_source": "server_stored_approved_profile",
         "max_shared_chars": get_settings().max_shared_profile_chars,

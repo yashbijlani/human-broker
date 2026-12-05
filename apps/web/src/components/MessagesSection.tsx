@@ -83,7 +83,14 @@ export function MessagesSection({
         ? prev
         : [...prev, liveEvent.message],
     );
-  }, [liveEvent, selectedId]);
+    if (!liveEvent.message.mine) {
+      // The thread is on screen, so it is read; this also tells the server.
+      void api
+        .getConversationMessages(liveEvent.conversation_id)
+        .then(() => onRefresh())
+        .catch(() => undefined);
+    }
+  }, [liveEvent, selectedId, onRefresh]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
