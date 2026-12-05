@@ -112,7 +112,7 @@ export function MessagesSection({
   return (
     <div className="flex h-full min-h-0">
       <div
-        className={`w-full shrink-0 overflow-y-auto border-r border-stone-200/80 md:w-72 ${
+        className={`w-full shrink-0 overflow-y-auto border-r border-stone-200/80 md:w-80 ${
           selected ? "hidden md:block" : "block"
         }`}
       >

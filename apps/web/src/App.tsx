@@ -736,7 +736,7 @@ export function App() {
 
         {activeTab === "messages" && (
           <div className="min-h-0 flex-1 bg-stone-50/60">
-            <div className="mx-auto h-full w-full max-w-4xl">
+            <div className="h-full w-full">
               <MessagesSection
                 conversations={conversations}
                 loading={loadingRequests}
