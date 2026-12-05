@@ -126,7 +126,13 @@ export function AgentChatSection({
     if (!trimmed || sending) return;
     setInput("");
     resetComposerHeight();
-    await onSendMessage(trimmed);
+    try {
+      await onSendMessage(trimmed);
+    } finally {
+      // Keep the caret where the human types. Blurring here closes the phone keyboard and
+      // forces a second tap before the next message.
+      composerRef.current?.focus();
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -135,6 +141,8 @@ export function AgentChatSection({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Never submit mid-composition: on phone keyboards the "send" key also ends an IME.
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void submit(input);
@@ -387,8 +395,8 @@ export function AgentChatSection({
               }}
               onKeyDown={handleKeyDown}
               placeholder="Tell me who you want to meet…"
-              className="min-h-[40px] max-h-40 resize-none border-0 bg-transparent px-2 py-2 text-[13.5px] shadow-none focus-visible:ring-0"
-              disabled={sending}
+              enterKeyHint="send"
+              className="min-h-[40px] max-h-40 resize-none border-0 bg-transparent px-2 py-2 text-[16px] shadow-none focus-visible:ring-0 sm:text-[13.5px]"
             />
             <Button
               type="submit"
@@ -401,9 +409,6 @@ export function AgentChatSection({
               <ArrowUp className="h-4 w-4" />
             </Button>
           </form>
-          <p className="mt-2 text-center text-[10.5px] text-stone-400">
-            Enter to send · Shift+Enter for a new line
-          </p>
         </div>
       </div>
     </div>

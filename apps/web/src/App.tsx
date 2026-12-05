@@ -116,6 +116,41 @@ function IconNavButton({
   );
 }
 
+function MobileTab({
+  active,
+  label,
+  icon,
+  badge,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-[10px] leading-none transition-colors ${
+        active
+          ? "font-medium text-stone-900"
+          : "text-stone-500 active:bg-stone-100"
+      }`}
+    >
+      {icon}
+      <span className="max-w-full truncate">{label}</span>
+      {badge != null && badge > 0 && (
+        <span className="absolute right-1 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-stone-900 px-1 font-mono text-[9px] text-stone-50">
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export function App() {
   const path = typeof window !== "undefined" ? window.location.pathname : "/";
   const page =
@@ -166,11 +201,39 @@ export function App() {
     }
   }, []);
 
-  // A fresh sign-in always lands on the chat, regardless of the tab left behind.
+  // Desktop always opens on the conversation; a phone resumes the tab the human left.
   const userId = user?.id;
   useEffect(() => {
-    if (userId) setActiveTab("chat");
+    if (!userId) return;
+    if (window.matchMedia("(min-width: 768px)").matches) {
+      setActiveTab("chat");
+      return;
+    }
+    try {
+      const saved = localStorage.getItem("hb-tab");
+      if (
+        saved === "chat" ||
+        saved === "messages" ||
+        saved === "incoming" ||
+        saved === "outgoing"
+      ) {
+        setActiveTab(saved);
+      }
+    } catch {
+      /* private mode: nothing to restore */
+    }
   }, [userId]);
+
+  useEffect(() => {
+    // Not before the account is known: the logged-out mount would overwrite the tab
+    // the phone is about to restore.
+    if (!userId) return;
+    try {
+      localStorage.setItem("hb-tab", activeTab);
+    } catch {
+      /* private mode */
+    }
+  }, [activeTab, userId]);
 
   // Agent Chat & profile-summary state
   const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(
@@ -710,33 +773,6 @@ export function App() {
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             <IconNavButton
-              active={activeTab === "chat"}
-              label="Agent Chat"
-              icon={<MessageSquare className="h-4 w-4" />}
-              onClick={() => setActiveTab("chat")}
-            />
-            <IconNavButton
-              active={activeTab === "messages"}
-              label="Messages"
-              icon={<MessageCircle className="h-4 w-4" />}
-              badge={conversations.reduce((sum, item) => sum + item.unread, 0)}
-              onClick={() => setActiveTab("messages")}
-            />
-            <IconNavButton
-              active={activeTab === "incoming"}
-              label="Incoming Requests"
-              icon={<ArrowDownLeft className="h-4 w-4" />}
-              badge={pendingIncomingCount}
-              onClick={openIncoming}
-            />
-            <IconNavButton
-              active={activeTab === "outgoing"}
-              label="Outgoing Requests"
-              icon={<ArrowUpRight className="h-4 w-4" />}
-              badge={outgoingTotal}
-              onClick={openOutgoing}
-            />
-            <IconNavButton
               active={false}
               label={
                 theme === "dark"
@@ -751,12 +787,6 @@ export function App() {
                 )
               }
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            />
-            <IconNavButton
-              active={false}
-              label="Account settings"
-              icon={<Settings2 className="h-4 w-4" />}
-              onClick={() => setAccountOpen(true)}
             />
           </div>
         </header>
@@ -871,6 +901,46 @@ export function App() {
             </div>
           </div>
         )}
+
+        {/* Bottom tabs: the native phone pattern, with labels and reachable targets. */}
+        <nav
+          aria-label="Primary sections"
+          className="flex shrink-0 items-stretch gap-1 border-t border-stone-200/80 bg-white px-2 pb-[calc(env(safe-area-inset-bottom)+0.375rem)] pt-1.5 md:hidden"
+        >
+          <MobileTab
+            active={activeTab === "chat"}
+            label="Chat"
+            icon={<MessageSquare className="h-5 w-5" />}
+            onClick={() => setActiveTab("chat")}
+          />
+          <MobileTab
+            active={activeTab === "messages"}
+            label="Messages"
+            icon={<MessageCircle className="h-5 w-5" />}
+            badge={conversations.reduce((sum, item) => sum + item.unread, 0)}
+            onClick={() => setActiveTab("messages")}
+          />
+          <MobileTab
+            active={activeTab === "incoming"}
+            label="Incoming"
+            icon={<ArrowDownLeft className="h-5 w-5" />}
+            badge={pendingIncomingCount}
+            onClick={openIncoming}
+          />
+          <MobileTab
+            active={activeTab === "outgoing"}
+            label="Outgoing"
+            icon={<ArrowUpRight className="h-5 w-5" />}
+            badge={outgoingTotal}
+            onClick={openOutgoing}
+          />
+          <MobileTab
+            active={false}
+            label="Account"
+            icon={<Settings2 className="h-5 w-5" />}
+            onClick={() => setAccountOpen(true)}
+          />
+        </nav>
       </div>
 
       {resetToken && (

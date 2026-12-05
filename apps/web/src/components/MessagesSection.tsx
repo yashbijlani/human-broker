@@ -316,6 +316,7 @@ export function MessagesSection({
                   value={body}
                   onChange={(event) => setBody(event.target.value)}
                   onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
                     if (event.key === "Enter" && !event.shiftKey) {
                       event.preventDefault();
                       void send();
@@ -325,7 +326,8 @@ export function MessagesSection({
                   maxLength={4000}
                   placeholder={`Message ${selected.person.display_name.split(" ")[0]}…`}
                   aria-label="Message"
-                  className="max-h-32 min-h-[36px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-[13.5px] outline-none placeholder:text-stone-400"
+                  enterKeyHint="send"
+                  className="max-h-32 min-h-[36px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-[16px] outline-none placeholder:text-stone-400 sm:text-[13.5px]"
                 />
                 <Button
                   type="submit"

@@ -70,6 +70,15 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
     }
   }, [open, user.notifications_enabled, user.auto_send_outreach, user.contact_note]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const toggleNotifications = async () => {
@@ -161,8 +170,8 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-[1px] p-4">
-      <div className="w-full max-w-md rounded-lg border border-stone-200 bg-white shadow-xl">
-        <div className="flex items-start justify-between border-b border-stone-200 px-5 py-3.5 bg-stone-50/70">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-stone-200 bg-white shadow-xl">
+        <div className="flex shrink-0 items-start justify-between border-b border-stone-200 px-5 py-3.5 bg-stone-50/70">
           <div>
             <h2 className="text-sm font-semibold text-stone-900">Account</h2>
             <p className="text-[11px] text-stone-500">
@@ -178,7 +187,7 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
           </button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
           {error && (
             <div className="rounded bg-rose-50 border border-rose-200 dark:border-rose-900/70 px-3 py-2 text-xs text-rose-800">
               {error}
@@ -201,7 +210,7 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
                 value={contactNote}
                 onChange={(e) => setContactNote(e.target.value)}
                 placeholder="email, @handle, or how to reach you"
-                className="h-8 text-xs"
+                className="h-9 text-[16px] sm:h-8 sm:text-xs"
                 maxLength={240}
               />
               <Button variant="outline" size="sm" onClick={saveContact} disabled={busy}>
@@ -308,7 +317,7 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}
                 placeholder="DELETE"
-                className="h-8 font-mono text-xs"
+                className="h-9 font-mono text-[16px] sm:h-8 sm:text-xs"
               />
               <Button
                 variant="danger"
@@ -322,7 +331,7 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-stone-200 px-5 py-3 bg-stone-50">
+        <div className="flex shrink-0 items-center justify-between border-t border-stone-200 px-5 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] bg-stone-50 md:pb-3">
           <Button variant="ghost" size="sm" onClick={onSignOut}>
             <LogOut className="h-3.5 w-3.5" />
             Sign out
