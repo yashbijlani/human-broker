@@ -4,35 +4,36 @@
 
 @layer base {
   :root {
-    --background: 40 25% 98%;
-    --foreground: 24 10% 10%;
-    --card: 0 0% 100%;
-    --card-foreground: 24 10% 10%;
-    --primary: 24 10% 11%;
-    --primary-foreground: 40 20% 98%;
-    --secondary: 36 16% 94%;
-    --secondary-foreground: 24 10% 14%;
-    --muted: 36 14% 94%;
-    --muted-foreground: 25 6% 44%;
-    --accent: 36 16% 93%;
-    --accent-foreground: 24 10% 12%;
-    --border: 30 12% 88%;
-    --input: 30 12% 86%;
-    --ring: 24 10% 14%;
+    /* Warm paper, not white: a peach-tinted off-white keeps a long reading session calm. */
+    --background: 35 32% 97%;
+    --foreground: 24 12% 11%;
+    --card: 34 34% 98.5%;
+    --card-foreground: 24 12% 11%;
+    --primary: 24 12% 12%;
+    --primary-foreground: 38 30% 97%;
+    --secondary: 33 26% 93%;
+    --secondary-foreground: 24 12% 15%;
+    --muted: 33 24% 93%;
+    --muted-foreground: 26 9% 42%;
+    --accent: 33 26% 92%;
+    --accent-foreground: 24 12% 13%;
+    --border: 30 18% 86%;
+    --input: 30 18% 84%;
+    --ring: 24 12% 15%;
     --radius: 0.625rem;
 
-    --surface: 255 255 255;
-    --stone-50: 250 250 249;
-    --stone-100: 245 245 244;
-    --stone-200: 231 229 228;
-    --stone-300: 214 211 209;
-    --stone-400: 168 162 158;
-    --stone-500: 120 113 108;
-    --stone-600: 87 83 78;
-    --stone-700: 68 64 60;
-    --stone-800: 41 37 36;
-    --stone-900: 28 25 23;
-    --stone-950: 12 10 9;
+    --surface: 253 250 245;
+    --stone-50: 252 249 244;
+    --stone-100: 247 242 234;
+    --stone-200: 236 228 217;
+    --stone-300: 219 209 196;
+    --stone-400: 155 141 126;
+    --stone-500: 124 112 100;
+    --stone-600: 89 80 71;
+    --stone-700: 69 62 55;
+    --stone-800: 42 38 34;
+    --stone-900: 29 26 23;
+    --stone-950: 14 12 10;
   }
 
   .dark {
