@@ -6,7 +6,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
     <div className="min-h-screen bg-stone-50 px-4 py-12 text-stone-900">
       <div className="mx-auto max-w-2xl space-y-6">
         <a
-          href="/"
+          href="/?page=chat"
           className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight"
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-stone-50">

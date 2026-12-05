@@ -248,11 +248,11 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
                   />
                   <span>
                     I am 18 or older and agree to the{" "}
-                    <a className="underline" href="/terms">
+                    <a className="underline" href="/?page=terms">
                       terms
                     </a>{" "}
                     and{" "}
-                    <a className="underline" href="/privacy">
+                    <a className="underline" href="/?page=privacy">
                       privacy policy
                     </a>
                     .

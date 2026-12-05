@@ -118,8 +118,12 @@ function IconNavButton({
 
 export function App() {
   const path = typeof window !== "undefined" ? window.location.pathname : "/";
-  if (path === "/terms") return <TermsPage />;
-  if (path === "/privacy") return <PrivacyPage />;
+  const page =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("page")
+      : null;
+  if (path === "/terms" || page === "terms") return <TermsPage />;
+  if (path === "/privacy" || page === "privacy") return <PrivacyPage />;
 
   const [user, setUser] = useState<UserSummary | null>(null);
   const [demoUsers, setDemoUsers] = useState<DemoUserOption[]>([]);
