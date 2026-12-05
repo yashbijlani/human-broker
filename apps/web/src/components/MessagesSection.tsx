@@ -53,6 +53,7 @@ export function MessagesSection({
   const [error, setError] = useState<string | null>(null);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const threadRef = useRef<HTMLDivElement | null>(null);
+  const stickToBottom = useRef(true);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const selected = conversations.find((item) => item.id === selectedId) ?? null;
@@ -60,6 +61,7 @@ export function MessagesSection({
   const openThread = useCallback(
     async (id: string) => {
       setSelectedId(id);
+      stickToBottom.current = true;
       setLoadingThread(true);
       setError(null);
       try {
@@ -92,12 +94,34 @@ export function MessagesSection({
     }
   }, [liveEvent, selectedId, onRefresh]);
 
-  // Move the thread, not the page: scrolling the document drops the phone keyboard.
+  // Move the thread, not the page: scrolling the document drops the phone keyboard. The
+  // extra frame matters because the newest bubble is measured after this effect runs.
+  const pinThreadToBottom = useCallback(() => {
+    requestAnimationFrame(() => {
+      const el = threadRef.current;
+      if (!el || !stickToBottom.current) return;
+      el.scrollTop = el.scrollHeight;
+    });
+  }, []);
+
   useEffect(() => {
+    pinThreadToBottom();
+  }, [messages.length, loadingThread, pinThreadToBottom]);
+
+  // Opening the keyboard shrinks the visible area; keep the last messages in view, the way a
+  // messaging app does, unless the reader deliberately scrolled up.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    viewport.addEventListener("resize", pinThreadToBottom);
+    return () => viewport.removeEventListener("resize", pinThreadToBottom);
+  }, [pinThreadToBottom]);
+
+  const handleThreadScroll = () => {
     const el = threadRef.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
+    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
 
   const send = async () => {
     const text = body.trim();
@@ -248,6 +272,8 @@ export function MessagesSection({
 
             <div
               ref={threadRef}
+              onScroll={handleThreadScroll}
+              data-testid="dm-thread"
               className="min-h-0 flex-1 overflow-y-auto px-4 py-5"
             >
               <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -112,11 +112,17 @@ export function AgentChatSection({
 
   // Keep the newest message in view by moving the transcript, never the page: a programmatic
   // document scroll is what drops the phone keyboard mid-conversation.
+  const pinStreamToBottom = useCallback(() => {
+    requestAnimationFrame(() => {
+      const el = streamRef.current;
+      if (!el || !stickToBottom.current) return;
+      el.scrollTop = el.scrollHeight;
+    });
+  }, []);
+
   useEffect(() => {
-    const el = streamRef.current;
-    if (!el || !stickToBottom.current) return;
-    el.scrollTop = el.scrollHeight;
-  }, [messages.length, sending, stage]);
+    pinStreamToBottom();
+  }, [messages.length, sending, stage, pinStreamToBottom]);
 
   const handleStreamScroll = () => {
     const el = streamRef.current;
@@ -124,6 +130,14 @@ export function AgentChatSection({
     stickToBottom.current =
       el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   };
+
+  // The keyboard shrinking the viewport must not hide the messages above the composer.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    viewport.addEventListener("resize", pinStreamToBottom);
+    return () => viewport.removeEventListener("resize", pinStreamToBottom);
+  }, [pinStreamToBottom]);
 
   const resizeComposer = (el: HTMLTextAreaElement | null) => {
     if (!el) return;

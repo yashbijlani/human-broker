@@ -183,6 +183,28 @@ export function App() {
     }
   }, [theme]);
 
+  // On a phone the keyboard shrinks the visual viewport but not the layout viewport, so a
+  // `100dvh` shell keeps its old height and the composer ends up underneath the keyboard.
+  // Track the visual viewport and size the shell from it instead.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const apply = () => {
+      root.style.setProperty("--app-height", `${Math.round(viewport.height)}px`);
+      root.style.setProperty("--app-top", `${Math.round(viewport.offsetTop)}px`);
+    };
+    apply();
+    viewport.addEventListener("resize", apply);
+    viewport.addEventListener("scroll", apply);
+    return () => {
+      viewport.removeEventListener("resize", apply);
+      viewport.removeEventListener("scroll", apply);
+      root.style.removeProperty("--app-height");
+      root.style.removeProperty("--app-top");
+    };
+  }, []);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const reset = params.get("reset");
@@ -644,7 +666,10 @@ export function App() {
   ).length;
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-white text-stone-900">
+    <div
+      className="fixed inset-x-0 flex overflow-hidden bg-white text-stone-900"
+      style={{ top: "var(--app-top, 0px)", height: "var(--app-height, 100dvh)" }}
+    >
       {/* Desktop rail: navigation lives here, the conversation owns the rest of the page. */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-200/80 bg-stone-200/60 md:flex">
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-stone-200/60 px-4">
