@@ -71,14 +71,14 @@ async def test_responding_twice_is_rejected_instead_of_re_notifying():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test", timeout=60.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
-        julian = await _login(client, "julian@humanbroker.dev")
+        julian = await _login(client, "julian@nameone.dev")
 
         async with SessionLocal() as db:
             recipient = await db.scalar(
-                select(User).where(User.email == "julian@humanbroker.dev")
+                select(User).where(User.email == "julian@nameone.dev")
             )
             sender = await db.scalar(
-                select(User).where(User.email == "maya@humanbroker.dev")
+                select(User).where(User.email == "maya@nameone.dev")
             )
             request = IntroductionRequest(
                 sender_id=sender.id,

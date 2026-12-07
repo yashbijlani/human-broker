@@ -15,6 +15,7 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 export interface ConversationPerson {
   id: string;
   display_name: string;
+  avatar_version?: number;
   agent_handle: string;
   is_synthetic: boolean;
   headline: string;
@@ -59,9 +60,35 @@ export interface UserSummary {
   notifications_enabled?: boolean;
   contact_note?: string | null;
   auto_send_outreach?: boolean;
+  avatar_version?: number;
   outgoing_count: number;
   incoming_count: number;
   incoming_pending_count: number;
+}
+
+/** Public avatar URL. The version makes it cacheable forever; a new upload changes the URL. */
+export function avatarUrl(userId: string, version: number): string {
+  return `${API_BASE}/api/avatars/${userId}?v=${version}`;
+}
+
+/** Downscales to 320px and re-encodes as JPEG so the upload stays well under the API ceiling. */
+export async function prepareAvatar(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const size = 320;
+  const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not read that image");
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("Could not read that image"))),
+      "image/jpeg",
+      0.85,
+    ),
+  );
 }
 
 export interface DemoUserOption {
@@ -128,6 +155,7 @@ export interface PendingOutreach {
     recipient_user_id: string;
     recipient_name: string;
     recipient_agent_handle: string;
+  recipient_avatar_version?: number;
     recipient_headline?: string;
     match_score: number;
     sender_reason: string;
@@ -175,8 +203,10 @@ export interface IntroductionRequestItem {
   recipient_id: string;
   sender_name: string;
   sender_agent_handle: string;
+  sender_avatar_version?: number;
   recipient_name: string;
   recipient_agent_handle: string;
+  recipient_avatar_version?: number;
   // Only the sender sees their own query and the parsed criteria; the recipient gets the
   // sender's agent-written reason instead.
   search_intent?: string;
@@ -491,6 +521,18 @@ export const api = {
     }),
 
   exportAccount: () => apiFetch<Record<string, unknown>>("/account/export"),
+
+  uploadAvatar: async (file: File) => {
+    const body = await prepareAvatar(file);
+    return apiFetch<{ avatar_version: number }>("/account/avatar", {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg" },
+      body,
+    });
+  },
+
+  removeAvatar: () =>
+    apiFetch<{ avatar_version: number }>("/account/avatar", { method: "DELETE" }),
 
   deleteAccount: () =>
     apiFetch<{ deleted: boolean }>("/account?confirm=DELETE", {

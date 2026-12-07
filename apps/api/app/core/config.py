@@ -74,7 +74,7 @@ class Settings(BaseSettings):
 
     # Email notifications on new incoming requests (off unless configured)
     notifications_enabled: bool = False
-    notification_from: str = "Human Broker <hello@human-broker.local>"
+    notification_from: str = "NameOne <hello@nameone.local>"
     # Public origin used for unsubscribe links in email (e.g. https://app.example.com)
     public_base_url: str = ""
     resend_api_key: str = ""

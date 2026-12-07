@@ -36,7 +36,7 @@ def test_personas_are_deterministic_unique_and_varied():
         # Canonical location text so `derive_typed_fields`/`extract_location` never miss.
         assert data.location in canonical
         assert p["email"].startswith("synth-")
-        assert "@humanbroker.dev" in p["email"]
+        assert "@nameone.dev" in p["email"]
 
 
 @pytest.mark.asyncio
@@ -51,10 +51,10 @@ async def test_reset_demo_seeds_synthetic_population_but_picker_stays_clean():
         demos = r_demos.json()["demo_users"]
         # Only the four hand-written personas are offered for login.
         assert [d["email"] for d in demos] == [
-            "maya@humanbroker.dev",
-            "julian@humanbroker.dev",
-            "elena@humanbroker.dev",
-            "marcus@humanbroker.dev",
+            "maya@nameone.dev",
+            "julian@nameone.dev",
+            "elena@nameone.dev",
+            "marcus@nameone.dev",
         ]
 
         async with SessionLocal() as db:

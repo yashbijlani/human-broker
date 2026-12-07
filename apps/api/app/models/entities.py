@@ -3,6 +3,7 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    LargeBinary,
     Boolean,
     text,
     Computed,
@@ -60,6 +61,27 @@ class User(UUIDMixin, TimestampMixin, Base):
     # (password signup, demo seeding) leave this NULL and are keyed by `id` alone.
     auth_subject: Mapped[str | None] = mapped_column(
         String(128), unique=True, index=True, nullable=True
+    )
+    # Bumped whenever the uploaded avatar changes, so the public URL can be cached forever.
+    avatar_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class UserAvatar(Base):
+    """Uploaded profile picture, one per account.
+
+    Bytes live in Postgres because the free tiers in use have no object storage; the row is
+    small (the client downscales, the API enforces a ceiling) and is served from a public,
+    cacheable endpoint keyed by `User.avatar_version`.
+    """
+
+    __tablename__ = "user_avatars"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    content_type: Mapped[str] = mapped_column(String(64))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
 

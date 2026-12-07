@@ -186,9 +186,9 @@ async def test_external_packet_requires_approved_profile_and_server_snapshot():
     async with AsyncClient(transport=transport, base_url="http://test", timeout=180.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
 
-        maya = (await client.post("/api/auth/demo-login", json={"email": "maya@humanbroker.dev"})).json()
+        maya = (await client.post("/api/auth/demo-login", json={"email": "maya@nameone.dev"})).json()
         maya_headers = {"Authorization": f"Bearer {maya['token']}"}
-        julian = (await client.post("/api/auth/demo-login", json={"email": "julian@humanbroker.dev"})).json()
+        julian = (await client.post("/api/auth/demo-login", json={"email": "julian@nameone.dev"})).json()
         julian_headers = {"Authorization": f"Bearer {julian['token']}"}
 
         malicious = (

@@ -1,4 +1,4 @@
--- Human Broker schema (Supabase PostgreSQL + Supabase Auth)
+-- NameOne schema (Supabase PostgreSQL + Supabase Auth)
 -- Mirrors apps/api/migrations/versions/0001_initial.py; safe to re-run.
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 

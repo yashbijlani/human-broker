@@ -45,6 +45,7 @@ class AgentIntentClassification(BaseModel):
         "manage_outgoing",
         "greeting",
         "out_of_scope",
+        "disallowed",
     ] = "chat_and_learn"
     shared_new_personal_info: bool = False
     search_query: str | None = None

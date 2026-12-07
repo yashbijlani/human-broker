@@ -72,8 +72,8 @@ async def test_block_hides_inbox_and_survives_unblock():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test", timeout=180.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
-        maya, maya_headers = await _login(client, "maya@humanbroker.dev")
-        julian, julian_headers = await _login(client, "julian@humanbroker.dev")
+        maya, maya_headers = await _login(client, "maya@nameone.dev")
+        julian, julian_headers = await _login(client, "julian@nameone.dev")
 
         assert (await client.post("/api/profile/approve", headers=maya_headers, json={})).status_code == 200
         sent = await client.post("/api/agent/external-packet", headers=maya_headers, json=_packet(maya, julian))
@@ -100,8 +100,8 @@ async def test_reporting_validation_and_admin_gate():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test", timeout=120.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
-        maya, maya_headers = await _login(client, "maya@humanbroker.dev")
-        julian, _ = await _login(client, "julian@humanbroker.dev")
+        maya, maya_headers = await _login(client, "maya@nameone.dev")
+        julian, _ = await _login(client, "julian@nameone.dev")
 
         ok = await client.post(
             "/api/reports",
@@ -266,7 +266,7 @@ async def test_smtp_delivery_path(monkeypatch):
             smtp_user="",
             smtp_password="",
             smtp_starttls=False,
-            notification_from="Human Broker <hello@test.local>",
+            notification_from="NameOne <hello@test.local>",
         ),
     )
 
@@ -286,7 +286,7 @@ async def test_diagnostics_is_debug_gated(monkeypatch):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test", timeout=120.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
-        _, headers = await _login(client, "maya@humanbroker.dev")
+        _, headers = await _login(client, "maya@nameone.dev")
 
         import app.api.ai_diagnostics as diag
 

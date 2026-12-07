@@ -46,7 +46,7 @@ IN_SCOPE = [
 ]
 
 
-async def _login(client: AsyncClient, email: str = "maya@humanbroker.dev") -> dict:
+async def _login(client: AsyncClient, email: str = "maya@nameone.dev") -> dict:
     login = await client.post("/api/auth/demo-login", json={"email": email})
     assert login.status_code == 200
     return {"Authorization": f"Bearer {login.json()['token']}"}
@@ -84,7 +84,7 @@ async def test_off_topic_turn_costs_nothing_and_leaves_the_profile_alone():
 
             async with SessionLocal() as db:
                 version_before, markdown_before = await _profile_version(
-                    db, "maya@humanbroker.dev"
+                    db, "maya@nameone.dev"
                 )
 
             started = datetime.now(timezone.utc)
@@ -106,7 +106,7 @@ async def test_off_topic_turn_costs_nothing_and_leaves_the_profile_alone():
                     select(AIInvocation.operation).where(AIInvocation.created_at >= started)
                 )
             ).all()
-            version_after, markdown_after = await _profile_version(db, "maya@humanbroker.dev")
+            version_after, markdown_after = await _profile_version(db, "maya@nameone.dev")
 
         assert operations == []
         assert version_after == version_before
@@ -124,7 +124,7 @@ async def test_personal_turn_still_teaches_the_agent():
         headers = await _login(client)
 
         async with SessionLocal() as db:
-            version_before, _ = await _profile_version(db, "maya@humanbroker.dev")
+            version_before, _ = await _profile_version(db, "maya@nameone.dev")
 
         res = await client.post(
             "/api/agent/chat",
@@ -136,7 +136,7 @@ async def test_personal_turn_still_teaches_the_agent():
         assert body["metadata"]["intent"] == "chat_and_learn"
 
     async with SessionLocal() as db:
-        version_after, markdown_after = await _profile_version(db, "maya@humanbroker.dev")
+        version_after, markdown_after = await _profile_version(db, "maya@nameone.dev")
 
     assert version_after > version_before
     assert "modular synths" in markdown_after

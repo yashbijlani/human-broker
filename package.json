@@ -1,5 +1,5 @@
 {
-  "name": "human-broker",
+  "name": "nameone",
   "private": true,
   "scripts": {
     "dev": "npm --workspace apps/web run dev",

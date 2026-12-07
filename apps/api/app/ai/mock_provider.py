@@ -167,7 +167,7 @@ class MockLLMProvider(AIProvider):
                 note = (
                     f"Ranked #{rank_idx} for '{instruction}': matches {', '.join(hits[:3])} (base compatibility {r.get('compatibility_score', 80)}%)."
                     if hits
-                    else f"Ranked #{rank_idx}: base compatibility {r.get('compatibility_score', 80)}% (kept visible per Human Broker policy)."
+                    else f"Ranked #{rank_idx}: base compatibility {r.get('compatibility_score', 80)}% (kept visible per NameOne policy)."
                 )
                 ranked_items.append(
                     IncomingRerankItem(

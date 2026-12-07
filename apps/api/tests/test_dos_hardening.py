@@ -124,7 +124,7 @@ async def test_read_endpoints_are_rate_limited():
         ) as client:
             assert (await client.post("/api/auth/reset-demo")).status_code == 200
             login = await client.post(
-                "/api/auth/demo-login", json={"email": "maya@humanbroker.dev"}
+                "/api/auth/demo-login", json={"email": "maya@nameone.dev"}
             )
             headers = {"Authorization": f"Bearer {login.json()['token']}"}
             first = await client.get("/api/requests/incoming", headers=headers)

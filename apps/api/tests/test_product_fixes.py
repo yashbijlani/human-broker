@@ -107,7 +107,8 @@ async def test_discovery_returns_the_requested_number_of_candidates(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_a_short_model_shortlist_is_topped_up_to_the_requested_count(monkeypatch):
+async def test_a_short_model_shortlist_is_not_padded_with_unrelated_people(monkeypatch):
+    """Padding the list is what sent five invites when one person actually matched."""
     await db_engine.dispose()
     monkeypatch.setattr("app.agent.engine.embeddings_available", lambda _settings: False)
 
@@ -149,11 +150,19 @@ async def test_a_short_model_shortlist_is_topped_up_to_the_requested_count(monke
                 password_hash="x",
             )
             profile = await db.scalar(select(Profile).where(Profile.user_id == person.id))
-            profile.headline = "Musician and songwriter"
-            profile.profile_markdown = (
-                f"# Topup Candidate {index}\n> Musician and songwriter\n\n"
-                "## Summary\nTouring musician in Berlin looking to jam.\n"
-            )
+            # Only the first candidate has anything to do with the search.
+            if index == 0:
+                profile.headline = "Musician and songwriter"
+                profile.profile_markdown = (
+                    f"# Topup Candidate {index}\n> Musician and songwriter\n\n"
+                    "## Summary\nTouring musician in Berlin looking to jam.\n"
+                )
+            else:
+                profile.headline = "Marine biologist"
+                profile.profile_markdown = (
+                    f"# Topup Candidate {index}\n> Marine biologist\n\n"
+                    "## Summary\nStudies kelp forests in Seattle.\n"
+                )
             candidates.append(person)
         await db.flush()
         user_ids = [sender.id, *(person.id for person in candidates)]
@@ -166,14 +175,11 @@ async def test_a_short_model_shortlist_is_topped_up_to_the_requested_count(monke
         )
         await db.rollback()
 
-    try:
-        assert len(found) == 3
-    finally:
-        async with SessionLocal() as db:
+        try:
+            assert len(found) == 1
+        finally:
             for user_id in user_ids:
-                person = await db.get(User, user_id)
-                if person is not None:
-                    await db.delete(person)
+                await db.execute(delete(User).where(User.id == user_id))
             await db.commit()
 
 

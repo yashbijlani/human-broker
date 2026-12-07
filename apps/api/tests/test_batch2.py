@@ -51,7 +51,7 @@ async def test_chat_idempotency_replays_the_same_turn():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test", timeout=120.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
-        maya = await _demo_login(client, "maya@humanbroker.dev")
+        maya = await _demo_login(client, "maya@nameone.dev")
         auth = {"Authorization": f"Bearer {maya['token']}"}
         headers = {**auth, "Idempotency-Key": f"test-{uuid.uuid4()}"}
         payload = {"content": "What do you know about me?"}
@@ -119,7 +119,7 @@ async def test_account_preferences_toggle_notifications():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test", timeout=60.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
-        maya = await _demo_login(client, "maya@humanbroker.dev")
+        maya = await _demo_login(client, "maya@nameone.dev")
         headers = {"Authorization": f"Bearer {maya['token']}"}
 
         off = await client.patch("/api/account", headers=headers, json={"notifications_enabled": False})
@@ -151,8 +151,8 @@ async def test_notification_rendering_and_disabled_delivery():
 async def test_database_backed_budget_and_recipient_limits(monkeypatch):
     await engine.dispose()
     async with SessionLocal() as db:
-        maya = await db.scalar(select(User).where(User.email == "maya@humanbroker.dev"))
-        julian = await db.scalar(select(User).where(User.email == "julian@humanbroker.dev"))
+        maya = await db.scalar(select(User).where(User.email == "maya@nameone.dev"))
+        julian = await db.scalar(select(User).where(User.email == "julian@nameone.dev"))
         assert maya and julian
 
         db.add(

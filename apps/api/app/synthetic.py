@@ -494,9 +494,11 @@ def build_synthetic_personas(count: int = 100) -> list[dict]:
         headline_tpl = rng.choice(HEADLINES)
         summary_tpl = rng.choice(SUMMARIES)
 
-        slug = f"{first.lower()}-{last.lower()}"
         agent_name = AGENT_NAMES[index % len(AGENT_NAMES)]
-        agent_handle = f"{agent_name.lower()}-{index:03d}"
+        # Readable handle: the human's first name, numbered only when another persona has it.
+        base_handle = first.lower()
+        used = sum(1 for p in personas if p["agent_handle"].split("-")[0] == base_handle)
+        agent_handle = base_handle if used == 0 else f"{base_handle}-{used + 1}"
 
         headline = headline_tpl.format(
             title_cap=title.capitalize(),
@@ -544,7 +546,7 @@ def build_synthetic_personas(count: int = 100) -> list[dict]:
         personas.append(
             {
                 "index": index,
-                "email": f"synth-{index:03d}@humanbroker.dev",
+                "email": f"synth-{index:03d}@nameone.dev",
                 "display_name": display_name,
                 "agent_name": f"{agent_name} ({first}'s agent)",
                 "agent_handle": agent_handle,

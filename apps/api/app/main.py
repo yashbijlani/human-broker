@@ -13,6 +13,7 @@ import structlog
 
 from app.api import (
     account,
+    avatars,
     agent,
     ai_diagnostics,
     conversations,
@@ -78,7 +79,7 @@ configure_logging(json_logs=settings.log_json or not settings.debug)
 init_sentry(settings.sentry_dsn, environment="production" if not settings.debug else "development")
 
 app = FastAPI(
-    title="Human Broker API",
+    title="NameOne API",
     version="1.0.0",
     lifespan=lifespan,
     # Interactive docs reveal the whole surface; keep them off in production.
@@ -265,6 +266,7 @@ for router in (
     profile.router,
     requests.router,
     account.router,
+    avatars.router,
     moderation.router,
     notifications.router,
     ai_diagnostics.router,

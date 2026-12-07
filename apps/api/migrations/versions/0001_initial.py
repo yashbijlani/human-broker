@@ -1,4 +1,4 @@
-"""Initial Human Broker schema.
+"""Initial NameOne schema.
 
 Revision ID: 0001_initial
 Revises:

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Download, LogOut, Send, ShieldOff, UserX, X } from "lucide-react";
+import { AlertTriangle, Bell, Camera, LogOut, Send, ShieldOff, UserX, X } from "lucide-react";
 import { api, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Avatar } from "@/components/Avatar";
 
 interface AccountModalProps {
   open: boolean;
@@ -46,7 +47,8 @@ function Toggle({
 export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: AccountModalProps) {
   const [notifications, setNotifications] = useState(user.notifications_enabled ?? true);
   const [autoSend, setAutoSend] = useState(user.auto_send_outreach ?? false);
-  const [contactNote, setContactNote] = useState(user.contact_note ?? "");
+  const [avatarVersion, setAvatarVersion] = useState(user.avatar_version ?? 0);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [blocks, setBlocks] = useState<
     Array<{ user_id: string; display_name: string; agent_handle: string }>
   >([]);
@@ -58,7 +60,6 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
   useEffect(() => {
     setNotifications(user.notifications_enabled ?? true);
     setAutoSend(user.auto_send_outreach ?? false);
-    setContactNote(user.contact_note ?? "");
     setError(null);
     setNotice(null);
     setConfirmText("");
@@ -68,7 +69,8 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
         .then((res) => setBlocks(res.blocks))
         .catch(() => setBlocks([]));
     }
-  }, [open, user.notifications_enabled, user.auto_send_outreach, user.contact_note]);
+    setAvatarVersion(user.avatar_version ?? 0);
+  }, [open, user.notifications_enabled, user.auto_send_outreach, user.avatar_version]);
 
   useEffect(() => {
     if (!open) return;
@@ -109,17 +111,29 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
     }
   };
 
-  const saveContact = async () => {
-    setBusy(true);
+  const uploadAvatar = async (file: File) => {
+    setAvatarBusy(true);
     setError(null);
-    setNotice(null);
     try {
-      await api.updatePreferences({ contact_note: contactNote.trim() || null });
-      setNotice("Contact saved. It is only revealed after you accept an introduction.");
+      const res = await api.uploadAvatar(file);
+      setAvatarVersion(res.avatar_version);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save contact");
+      setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
-      setBusy(false);
+      setAvatarBusy(false);
+    }
+  };
+
+  const removeAvatar = async () => {
+    setAvatarBusy(true);
+    setError(null);
+    try {
+      const res = await api.removeAvatar();
+      setAvatarVersion(res.avatar_version);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove the picture");
+    } finally {
+      setAvatarBusy(false);
     }
   };
 
@@ -130,25 +144,6 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
       setBlocks((prev) => prev.filter((b) => b.user_id !== userId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to unblock");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const exportData = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const data = await api.exportAccount();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `human-broker-${user.agent_handle}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
     } finally {
       setBusy(false);
     }
@@ -175,7 +170,7 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
           <div>
             <h2 className="text-sm font-semibold text-stone-900">Account</h2>
             <p className="text-[11px] text-stone-500">
-              {user.email} · <span className="font-mono">{user.agent_handle}</span>
+              {user.email} · {user.agent_name}
             </p>
           </div>
           <button
@@ -199,23 +194,45 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
             </div>
           )}
 
-          <div className="space-y-2">
-            <div className="text-xs font-medium text-stone-900">Contact to share on acceptance</div>
-            <p className="text-[11px] text-stone-500">
-              Optional. Only revealed to someone whose introduction you accept (or who accepts
-              yours). Nothing is shared before that.
-            </p>
-            <div className="flex items-center gap-2">
-              <Input
-                value={contactNote}
-                onChange={(e) => setContactNote(e.target.value)}
-                placeholder="email, @handle, or how to reach you"
-                className="h-9 text-[16px] sm:h-8 sm:text-xs"
-                maxLength={240}
-              />
-              <Button variant="outline" size="sm" onClick={saveContact} disabled={busy}>
-                Save
-              </Button>
+          <div className="flex items-center gap-3">
+            <Avatar
+              name={user.display_name}
+              userId={user.id}
+              version={avatarVersion}
+              className="h-12 w-12 text-base"
+            />
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-stone-900">Profile picture</div>
+              <p className="text-[11px] text-stone-500">
+                Shown wherever your name appears. Downscaled to 320px on upload.
+              </p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-stone-200 px-2 text-[11px] text-stone-700 hover:bg-stone-50">
+                  <Camera className="h-3.5 w-3.5" />
+                  {avatarBusy ? "Working…" : "Upload"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    className="hidden"
+                    disabled={avatarBusy}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) void uploadAvatar(file);
+                    }}
+                  />
+                </label>
+                {avatarVersion > 0 && (
+                  <button
+                    type="button"
+                    onClick={removeAvatar}
+                    disabled={avatarBusy}
+                    className="text-[11px] text-stone-500 underline hover:text-stone-800"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -256,13 +273,6 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
               disabled={busy}
               label="Send introductions without asking"
             />
-          </div>
-
-          <div className="border-t border-stone-100 pt-3">
-            <Button variant="outline" size="sm" onClick={exportData} disabled={busy}>
-              <Download className="h-3.5 w-3.5" />
-              Export my data
-            </Button>
           </div>
 
           <div className="border-t border-stone-100 pt-3 space-y-2">

@@ -211,18 +211,18 @@ async def test_sender_never_receives_the_recipients_assessment():
     async with AsyncClient(transport=transport, base_url="http://test", timeout=60.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
         sender_login = await client.post(
-            "/api/auth/demo-login", json={"email": "maya@humanbroker.dev"}
+            "/api/auth/demo-login", json={"email": "maya@nameone.dev"}
         )
         recipient_login = await client.post(
-            "/api/auth/demo-login", json={"email": "julian@humanbroker.dev"}
+            "/api/auth/demo-login", json={"email": "julian@nameone.dev"}
         )
         sender_headers = {"Authorization": f"Bearer {sender_login.json()['token']}"}
         recipient_headers = {"Authorization": f"Bearer {recipient_login.json()['token']}"}
 
         async with SessionLocal() as db:
-            sender = await db.scalar(select(User).where(User.email == "maya@humanbroker.dev"))
+            sender = await db.scalar(select(User).where(User.email == "maya@nameone.dev"))
             recipient = await db.scalar(
-                select(User).where(User.email == "julian@humanbroker.dev")
+                select(User).where(User.email == "julian@nameone.dev")
             )
             request = IntroductionRequest(
                 sender_id=sender.id,

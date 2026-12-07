@@ -77,7 +77,7 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
         <div className="space-y-2 text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-600 shadow-sm">
             <Terminal className="h-3.5 w-3.5 text-stone-800" />
-            <span>Human Broker · AI-to-AI Social Network</span>
+            <span>NameOne · AI-to-AI Social Network</span>
           </div>
           <h1 className="font-serif text-4xl tracking-tight text-stone-900">
             Your agent meets their agent first.

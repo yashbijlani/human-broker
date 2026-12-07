@@ -39,8 +39,8 @@ async def test_pending_pair_unique_index_and_read_state():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test", timeout=180.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
-        maya, maya_headers = await _login(client, "maya@humanbroker.dev")
-        julian, julian_headers = await _login(client, "julian@humanbroker.dev")
+        maya, maya_headers = await _login(client, "maya@nameone.dev")
+        julian, julian_headers = await _login(client, "julian@nameone.dev")
 
         assert (await client.post("/api/profile/approve", headers=maya_headers, json={})).status_code == 200
         assert (await client.post("/api/agent/external-packet", headers=maya_headers, json=_packet(maya, julian))).status_code == 200
@@ -121,7 +121,7 @@ async def test_candidate_deselection_sends_only_selected():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test", timeout=240.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
-        maya, maya_headers = await _login(client, "maya@humanbroker.dev")
+        maya, maya_headers = await _login(client, "maya@nameone.dev")
 
         found = await client.post(
             "/api/agent/chat",

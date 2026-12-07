@@ -1,9 +1,9 @@
 import shutil
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
@@ -20,6 +20,13 @@ from app.models.entities import (
     IntroductionRequest,
     PendingOutreach,
     User,
+    UserAvatar,
+)
+
+AVATAR_MAX_BYTES = 200_000
+_AVATAR_MAGIC = (
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
 )
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -156,6 +163,47 @@ async def update_account_preferences(
         "contact_note": current_user.contact_note,
         "auto_send_outreach": current_user.auto_send_outreach,
     }
+
+
+@router.post("/avatar")
+async def upload_avatar(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    """Stores a small profile picture. The client downscales; the magic bytes decide the type."""
+    body = await request.body()
+    if not body:
+        raise AppError(400, "empty_avatar", "Send the image bytes as the request body.")
+    if len(body) > AVATAR_MAX_BYTES:
+        raise AppError(413, "avatar_too_large", "Profile pictures must be under 200 KB.")
+    content_type = next((kind for magic, kind in _AVATAR_MAGIC if body.startswith(magic)), None)
+    if content_type is None:
+        raise AppError(415, "unsupported_avatar", "Use a JPEG or PNG image.")
+
+    row = await db.get(UserAvatar, current_user.id)
+    if row is None:
+        row = UserAvatar(user_id=current_user.id, content_type=content_type, data=body)
+        db.add(row)
+    else:
+        row.content_type = content_type
+        row.data = body
+    current_user.avatar_version = (current_user.avatar_version or 0) + 1
+    await db.commit()
+    return {"avatar_version": current_user.avatar_version}
+
+
+@router.delete("/avatar")
+async def delete_avatar(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    await db.execute(delete(UserAvatar).where(UserAvatar.user_id == current_user.id))
+    current_user.avatar_version = (current_user.avatar_version or 0) + 1
+    await db.commit()
+    return {"avatar_version": current_user.avatar_version}
 
 
 @router.delete("")

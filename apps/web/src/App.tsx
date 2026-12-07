@@ -26,6 +26,7 @@ import {
   getSupabaseAccessToken,
   isSupabaseAuthConfigured,
 } from "@/lib/supabaseAuth";
+import { Avatar } from "@/components/Avatar";
 import { AgentChatSection } from "@/components/AgentChatSection";
 import { AccountModal } from "@/components/AccountModal";
 import { AuthGate } from "@/components/AuthGate";
@@ -596,7 +597,7 @@ export function App() {
   if (initializing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-stone-50 text-xs font-mono text-stone-500">
-        Initializing Human Broker...
+        Initializing NameOne...
       </div>
     );
   }
@@ -661,10 +662,10 @@ export function App() {
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold tracking-tight">
-              Human Broker
+              NameOne
             </div>
-            <div className="truncate font-mono text-[10px] text-stone-400">
-              /{user.agent_handle}
+            <div className="truncate text-[11px] text-stone-500">
+              {user.agent_name}
             </div>
           </div>
         </div>
@@ -723,7 +724,7 @@ export function App() {
                 )}
                 {demoUsers.map((d) => (
                   <option key={d.id} value={d.email}>
-                    Demo: {d.display_name} ({d.agent_handle})
+                    Demo: {d.display_name} — {d.agent_name}
                   </option>
                 ))}
               </select>
@@ -753,9 +754,12 @@ export function App() {
           </button>
 
           <div className="mt-1 flex items-center gap-2 border-t border-stone-200/60 px-2 pb-1 pt-2.5">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-stone-200 text-[11px] font-medium text-stone-700">
-              {user.display_name.slice(0, 1).toUpperCase()}
-            </div>
+            <Avatar
+              name={user.display_name}
+              userId={user.id}
+              version={user.avatar_version}
+              className="h-7 w-7 text-[11px]"
+            />
             <div className="min-w-0">
               <div className="truncate text-xs font-medium text-stone-800">
                 {user.display_name}
@@ -776,7 +780,7 @@ export function App() {
               <Terminal className="h-3.5 w-3.5" />
             </div>
             <span className="truncate text-sm font-semibold tracking-tight">
-              Human Broker
+              NameOne
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
@@ -835,7 +839,6 @@ export function App() {
         {activeTab === "chat" && (
           <AgentChatSection
             agentName={user.agent_name}
-            agentHandle={user.agent_handle}
             profileSummary={profileSummary}
             profileApproved={profileApproved}
             messages={messages}

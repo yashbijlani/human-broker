@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUp, Flag, MessagesSquare, ShieldOff } from "lucide-react";
 
+import { Avatar } from "@/components/Avatar";
 import {
   api,
   type ConversationItem,
@@ -18,15 +19,6 @@ interface MessagesSectionProps {
   } | null;
   onRefresh: () => void;
   onReport: (messageId: string, senderName: string) => void;
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 function formatWhen(iso: string): string {
@@ -202,9 +194,12 @@ export function MessagesSection({
                     item.id === selectedId ? "bg-stone-100/80" : ""
                   }`}
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[12px] font-medium text-stone-700">
-                    {initials(item.person.display_name)}
-                  </span>
+                  <Avatar
+                    name={item.person.display_name}
+                    userId={item.person.id}
+                    version={item.person.avatar_version}
+                    className="h-9 w-9 text-[12px]"
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-[13px] font-medium text-stone-900">
@@ -246,9 +241,12 @@ export function MessagesSection({
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-100 text-[11px] font-medium text-stone-700">
-                {initials(selected.person.display_name)}
-              </span>
+              <Avatar
+                name={selected.person.display_name}
+                userId={selected.person.id}
+                version={selected.person.avatar_version}
+                className="h-7 w-7 text-[11px]"
+              />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium">
                   {selected.person.display_name}

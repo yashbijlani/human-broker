@@ -205,7 +205,7 @@ async def test_manual_profile_edit_refreshes_the_typed_index():
     async with AsyncClient(transport=transport, base_url="http://test", timeout=60.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
         login = await client.post(
-            "/api/auth/demo-login", json={"email": "maya@humanbroker.dev"}
+            "/api/auth/demo-login", json={"email": "maya@nameone.dev"}
         )
         headers = {"Authorization": f"Bearer {login.json()['token']}"}
 

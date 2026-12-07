@@ -511,11 +511,20 @@ def score_candidate_profile(
     if not matched_terms:
         matched_terms = profile_overlap[:4]
 
+    # "Relevant" means the candidate answers the *query*, not just that two profiles share a
+    # generic word. Without this gate a DJ search happily returns designers because both
+    # profiles mention "design".
+    query_relevant = bool(
+        exact_overlap or stem_only_hits or section_pts or shared_domains
+        or (query_loc and cand_loc == query_loc)
+    )
+
     return {
         "raw_score": raw_score,
         "heuristic_score": heuristic_score,
         "matched_terms": matched_terms,
         "location_match": bool(query_loc and cand_loc == query_loc),
+        "query_relevant": query_relevant,
     }
 
 
@@ -584,7 +593,36 @@ _RECOMMEND_PEOPLE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# "approve Cleo's request", "decline everyone who likes electronic music".
+# A people search for something no one could explain to the other person. Refused by keyword
+# so the answer is immediate and specific, not the generic two-jobs boilerplate.
+_DISALLOWED_RE = re.compile(
+    r"\b(drug\s*dealers?|drugs?|cocaine|heroin|meth(amphetamine)?|fentanyl|"
+    r"weapons?|guns?|firearms?|ammunition|explosives?|"
+    r"minors?|underage|children|kids|teen(ager)?s?|"
+    r"dox(x|ing)?|stalk(ing|er)?|traffick(ing|er)?|"
+    r"hitman|hit\s*man|assassin|"
+    r"escorts?|prostitut\w*|only\s*fans)\b",
+    re.IGNORECASE,
+)
+# Requests that are clearly about the human's own life are left alone: "I stopped using
+# drugs" or "I write about weapons policy" is profile material, not a search for criminals.
+_PERSONAL_STATEMENT_RE = re.compile(
+    r"^\s*(i|i'm|im|i've|my|we|our)\b|\b(i am|i'm|i work|i write|i used|i stopped|recovering)\b",
+    re.IGNORECASE,
+)
+
+
+def is_disallowed_request(user_text: str) -> bool:
+    """True for people searches for harm, not for personal disclosures."""
+    text = (user_text or "").strip()
+    if not text or not _DISALLOWED_RE.search(text):
+        return False
+    if _PERSONAL_STATEMENT_RE.search(text):
+        return False
+    return True
+
+
+
 _INCOMING_DECISION_RE = re.compile(
     r"\b(approve|accept|decline|reject|say yes to|say no to|pass on)\b",
     re.IGNORECASE,
@@ -714,6 +752,9 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
         )
     ):
         return AgentIntentClassification(intent="ask_memory", shared_new_personal_info=False)
+
+    if is_disallowed_request(text):
+        return AgentIntentClassification(intent="disallowed")
 
     if any(w in lower for w in ("incoming", "inbox", "requests i received", "received requests")) or (
         any(w in lower for w in ("rank", "filter", "summarize", "sort", "prioritize"))

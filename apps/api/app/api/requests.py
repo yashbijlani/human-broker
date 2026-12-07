@@ -37,6 +37,7 @@ def _serialize_request(
     r: IntroductionRequest,
     viewer_id: UUID,
     counterparty_contact: str | None = None,
+    avatars: dict[UUID, int] | None = None,
 ) -> dict:
     """One request, serialized for whoever is looking at it.
 
@@ -54,8 +55,10 @@ def _serialize_request(
         "recipient_id": str(r.recipient_id),
         "sender_name": r.sender_name,
         "sender_agent_handle": r.sender_agent_handle,
+        "sender_avatar_version": (avatars or {}).get(r.sender_id, 0),
         "recipient_name": r.recipient_name,
         "recipient_agent_handle": r.recipient_agent_handle,
+        "recipient_avatar_version": (avatars or {}).get(r.recipient_id, 0),
         "sender_profile_summary": sender_summary,
         # Very short intent labels ("friends", "work"), derived from the shared summary.
         "sender_looking_for": looking_for_labels(sender_summary),
@@ -103,6 +106,19 @@ async def _contacts_for(
     return {user.id: user.contact_note for user in users}
 
 
+async def _avatar_versions(
+    db: AsyncSession, rows: list[IntroductionRequest], viewer_id: UUID
+) -> dict[UUID, int]:
+    ids = {
+        (r.sender_id if r.recipient_id == viewer_id else r.recipient_id) for r in rows
+    }
+    ids |= {r.sender_id for r in rows}
+    if not ids:
+        return {}
+    result = await db.execute(select(User.id, User.avatar_version).where(User.id.in_(ids)))
+    return {user_id: version or 0 for user_id, version in result.all()}
+
+
 async def _unread_incoming(db: AsyncSession, user: User, blocked: set[UUID]) -> int:
     since = user.incoming_seen_at or datetime(1970, 1, 1, tzinfo=timezone.utc)
     query = (
@@ -144,7 +160,12 @@ async def list_outgoing_requests(
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("read")),
 ):
-    filters = [IntroductionRequest.sender_id == current_user.id]
+    # An accepted introduction moves to Messages; keeping it here duplicates the contact
+    # card and the thread. Declined requests stay: they are the record of a "no".
+    filters = [
+        IntroductionRequest.sender_id == current_user.id,
+        IntroductionRequest.status != "accepted",
+    ]
     blocked = await blocked_user_ids(db, current_user.id)
     if blocked:
         filters.append(IntroductionRequest.recipient_id.not_in(blocked))
@@ -166,6 +187,7 @@ async def list_outgoing_requests(
         ).all()
     )
     contacts = await _contacts_for(db, rows, current_user.id)
+    avatars = await _avatar_versions(db, rows, current_user.id)
 
     pending_outreaches = (
         await db.scalars(
@@ -185,6 +207,7 @@ async def list_outgoing_requests(
                 r,
                 current_user.id,
                 contacts.get(r.recipient_id if r.sender_id == current_user.id else r.sender_id),
+                avatars,
             )
             for r in rows
         ],
@@ -247,6 +270,7 @@ async def list_incoming_requests(
         ).all()
     )
     contacts = await _contacts_for(db, rows, current_user.id)
+    avatars = await _avatar_versions(db, rows, current_user.id)
 
     return {
         "active_filter_instruction": current_user.incoming_filter_instruction,
@@ -258,6 +282,7 @@ async def list_incoming_requests(
                 r,
                 current_user.id,
                 contacts.get(r.sender_id if r.recipient_id == current_user.id else r.recipient_id),
+                avatars,
             )
             for r in rows
         ],
@@ -361,7 +386,10 @@ async def respond_to_incoming_request(
 
     return {
         "request": _serialize_request(
-            req, current_user.id, sender.contact_note if sender else None
+            req,
+            current_user.id,
+            sender.contact_note if sender else None,
+            {sender.id: sender.avatar_version or 0} if sender else {},
         )
     }
 

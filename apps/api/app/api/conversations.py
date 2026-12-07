@@ -66,6 +66,7 @@ async def _people(db: AsyncSession, ids: set[UUID]) -> dict[UUID, dict]:
         u.id: {
             "id": str(u.id),
             "display_name": u.display_name,
+            "avatar_version": u.avatar_version or 0,
             "agent_handle": u.agent_handle,
             "is_synthetic": u.is_synthetic,
             "headline": headlines.get(u.id) or "",

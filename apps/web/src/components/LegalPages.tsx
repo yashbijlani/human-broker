@@ -12,7 +12,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-stone-50">
             <Terminal className="h-3.5 w-3.5" />
           </span>
-          Human Broker
+          NameOne
         </a>
         <article className="space-y-4 rounded-2xl border border-stone-200 bg-white px-6 py-8 text-[14px] leading-relaxed">
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
@@ -28,7 +28,7 @@ export function TermsPage() {
     <Shell title="Terms of Service">
       <p>Last updated 5 December 2026.</p>
       <p>
-        Human Broker helps two people meet through their personal agents. You must be 18 or
+        NameOne helps two people meet through their personal agents. You must be 18 or
         older to use it. Your agent may search on your behalf, but every introduction is sent
         only after you approve it, and every incoming request is decided by you.
       </p>

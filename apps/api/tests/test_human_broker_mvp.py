@@ -56,7 +56,7 @@ async def test_two_demo_users_full_agent_to_agent_lifecycle():
         assert len(demos) >= 2
 
         # 3. Log in as Maya Lin (profile_approved starts False so we test first-request review gate)
-        r_maya = await client.post("/api/auth/demo-login", json={"email": "maya@humanbroker.dev"})
+        r_maya = await client.post("/api/auth/demo-login", json={"email": "maya@nameone.dev"})
         assert r_maya.status_code == 200
         maya_token = r_maya.json()["token"]
         maya_headers = {"Authorization": f"Bearer {maya_token}"}
@@ -108,7 +108,7 @@ async def test_two_demo_users_full_agent_to_agent_lifecycle():
 
         # 8. Log in as Julian Vance and check Incoming Requests
         r_julian = await client.post(
-            "/api/auth/demo-login", json={"email": "julian@humanbroker.dev"}
+            "/api/auth/demo-login", json={"email": "julian@nameone.dev"}
         )
         assert r_julian.status_code == 200
         julian_token = r_julian.json()["token"]
@@ -163,11 +163,12 @@ async def test_two_demo_users_full_agent_to_agent_lifecycle():
         assert maya_incoming["id"] not in remaining_ids
 
         # 11. Maya sees her outgoing request to Julian is now Accepted
+        # Accepted introductions leave the Outgoing list: the thread in Messages replaces it.
         r_maya_out_after = await client.get("/api/requests/outgoing", headers=maya_headers)
-        updated_out = next(
-            r for r in r_maya_out_after.json()["outgoing_requests"] if r["id"] == maya_incoming["id"]
+        assert all(
+            r["id"] != maya_incoming["id"]
+            for r in r_maya_out_after.json()["outgoing_requests"]
         )
-        assert updated_out["status"] == "accepted"
     await engine.dispose()
 
 

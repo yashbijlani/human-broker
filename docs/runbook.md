@@ -49,7 +49,7 @@ not need backing up. Once per quarter, prove the backup works:
 1. Create a scratch Supabase project (or a local `pg_dump` restore target).
 2. Restore the latest backup into it.
 3. Point a throwaway API container at the restored `DATABASE_URL`:
-   `docker run --rm -e DATABASE_URL=... -e DEMO_MODE=false human-broker-api:test`
+   `docker run --rm -e DATABASE_URL=... -e DEMO_MODE=false nameone-api:test`
 4. Verify `/health` returns `{"status":"ok","database":"ok"}` and a known user can sign in
    and read their outgoing requests.
 5. Rebuild the wiki mirror if needed (`WIKI_STORAGE_BACKEND=disk` and any `profile.md`

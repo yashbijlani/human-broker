@@ -1,7 +1,7 @@
 import hashlib
 import re
 from datetime import date, datetime, timezone
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import httpx
 from fastapi import Depends, Request
@@ -24,11 +24,10 @@ bearer_scheme = HTTPBearer(auto_error=False)
 limiter = build_limiter(get_settings().redis_url)
 
 
-def make_agent_handle(display_name: str, email: str) -> str:
-    """Stable, collision-resistant handle derived from the display name and email."""
-    base = re.sub(r"[^a-z0-9]+", "-", display_name.lower().split()[0]).strip("-") or "user"
-    digest = hashlib.sha256(email.lower().strip().encode()).hexdigest()[:6]
-    return f"{base}-{digest}-agent"
+def make_agent_handle(display_name: str) -> str:
+    """A handle a human can read aloud: their first name, numbered only on collision."""
+    first = display_name.strip().split()[0] if display_name.strip() else ""
+    return re.sub(r"[^a-z0-9]+", "", first.lower()) or "agent"
 
 
 def _bucket_limits(bucket: str) -> tuple[int, int]:
@@ -110,10 +109,12 @@ async def provision_user_records(
     is_demo: bool = False,
     auth_subject: str | None = None,
 ) -> User:
-    handle = make_agent_handle(display_name, email)
-    existing_handle = await db.scalar(select(User).where(User.agent_handle == handle))
-    if existing_handle:
-        handle = f"{handle}-{uuid4().hex[:4]}"
+    base_handle = make_agent_handle(display_name)
+    handle = base_handle
+    suffix = 1
+    while await db.scalar(select(User.id).where(User.agent_handle == handle)):
+        suffix += 1
+        handle = f"{base_handle}-{suffix}"
 
     first_name = display_name.split()[0] if display_name.strip() else "Personal"
     user = User(
@@ -144,7 +145,7 @@ async def provision_user_records(
     profile = Profile(
         user_id=user.id,
         display_name=user.display_name,
-        headline=f"{user.display_name} on Human Broker",
+        headline=f"{user.display_name} on NameOne",
         profile_markdown=initial_md,
         wiki_log=initial_log,
         structured_data={},
@@ -157,7 +158,7 @@ async def provision_user_records(
         user_id=user.id,
         role="assistant",
         content=(
-            f"Hello {user.display_name} — I'm `{user.agent_handle}`, your personal AI broker. "
+            f"Hello {user.display_name} — I'm {user.agent_name}, your personal AI broker. "
             "Tell me about yourself, what you're working on, and the kinds of people you want to meet. "
             "I'll keep track of what you share, search other people's profiles, "
             "send introduction requests to their agents, and rank incoming requests for you."

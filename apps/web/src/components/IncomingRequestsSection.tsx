@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Check, Inbox, X } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 import { type IntroductionRequestItem } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { PersonProfileModal } from "@/components/PersonProfileModal";
@@ -15,15 +16,6 @@ interface IncomingRequestsSectionProps {
     decision: "accepted" | "declined",
   ) => Promise<void>;
   onReport: (userId: string, displayName: string) => void;
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 function firstName(name: string): string {
@@ -145,9 +137,12 @@ export function IncomingRequestsSection({
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[13px] font-medium text-stone-700 dark:bg-stone-200/60 dark:text-stone-900">
-                      {initials(req.sender_name)}
-                    </div>
+                    <Avatar
+                      name={req.sender_name}
+                      userId={req.sender_id}
+                      version={req.sender_avatar_version}
+                      className="h-10 w-10 text-[13px]"
+                    />
                     <div className="min-w-0">
                       <h3 className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-stone-900">
                         <button
@@ -271,7 +266,8 @@ export function IncomingRequestsSection({
         open={Boolean(profileRequest)}
         onClose={() => setProfileRequest(null)}
         name={profileRequest?.sender_name ?? ""}
-        agentHandle={profileRequest?.sender_agent_handle}
+        userId={profileRequest?.sender_id}
+        avatarVersion={profileRequest?.sender_avatar_version}
         summary={profileRequest?.sender_profile_summary}
         reason={profileRequest?.sender_reason}
         reasonLabel={

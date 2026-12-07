@@ -29,7 +29,7 @@ FactCategory = Literal[
     "looking_for",
 ]
 
-WIKI_SCHEMA_DOCUMENT = """# LLM Wiki Schema for Human Broker (`profile.md`)
+WIKI_SCHEMA_DOCUMENT = """# LLM Wiki Schema for NameOne (`profile.md`)
 
 Adapted from Andrej Karpathy's LLM Wiki pattern (`llm-wiki.md`):
 Instead of rediscovering who the user is from raw chat logs on every query, the personal agent incrementally builds and maintains a persistent, compounding Markdown artifact (`profile.md`).
@@ -365,7 +365,7 @@ def build_initial_profile_markdown(
     extra_sections: dict[str, list[str]] | None = None,
 ) -> str:
     data = structured or ProfileStructuredData()
-    hl = headline or f"Member on Human Broker represented by {display_name.split()[0].lower()}-agent"
+    hl = headline or f"Member on NameOne represented by {display_name.split()[0].lower()}-agent"
     summ = (
         summary
         or f"{display_name} is building their personal knowledge profile through conversations with their agent."
@@ -790,7 +790,7 @@ def deterministic_profile_ingest(
             headline_parts.append(data.skills[-1][:90] if is_correction else data.skills[0][:90])
         elif data.goals:
             headline_parts.append(data.goals[0][:90])
-        headline = headline_parts[0] if headline_parts else f"{display_name} — Human Broker Profile"
+        headline = headline_parts[0] if headline_parts else f"{display_name} — NameOne Profile"
 
     if existing_summary and not is_correction:
         summary = existing_summary
@@ -854,7 +854,7 @@ async def ingest_turn_into_wiki(
             role="system",
             content=(
                 WIKI_SCHEMA_DOCUMENT
-                + "\n\nYou are the user's personal AI agent on Human Broker maintaining their `profile.md` knowledge base. "
+                + "\n\nYou are the user's personal AI agent on NameOne maintaining their `profile.md` knowledge base. "
                 "Read the current `profile.md`, recent conversation context, and the latest user message. "
                 "1. If the user shared new facts, background, skills, interests, goals, personality traits, "
                 "connection preferences, or corrected an earlier fact, set `should_update=true` and produce "

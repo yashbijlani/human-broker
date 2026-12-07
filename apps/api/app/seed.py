@@ -20,7 +20,7 @@ DEMO_PASSWORD = "demo-password"
 
 DEMO_USERS_SPEC = [
     {
-        "email": "maya@humanbroker.dev",
+        "email": "maya@nameone.dev",
         "display_name": "Maya Lin",
         "agent_name": "Maya's Agent",
         "agent_handle": "maya-agent",
@@ -70,7 +70,7 @@ DEMO_USERS_SPEC = [
         ],
     },
     {
-        "email": "julian@humanbroker.dev",
+        "email": "julian@nameone.dev",
         "display_name": "Julian Vance",
         "agent_name": "Julian's Agent",
         "agent_handle": "julian-agent",
@@ -118,7 +118,7 @@ DEMO_USERS_SPEC = [
         ],
     },
     {
-        "email": "elena@humanbroker.dev",
+        "email": "elena@nameone.dev",
         "display_name": "Elena Rostova",
         "agent_name": "Elena's Agent",
         "agent_handle": "elena-agent",
@@ -164,7 +164,7 @@ DEMO_USERS_SPEC = [
         ],
     },
     {
-        "email": "marcus@humanbroker.dev",
+        "email": "marcus@nameone.dev",
         "display_name": "Marcus Thorne",
         "agent_name": "Marcus's Agent",
         "agent_handle": "marcus-agent",
@@ -212,7 +212,7 @@ DEMO_USERS_SPEC = [
 
 
 async def seed_demo_data(db: AsyncSession) -> None:
-    existing = await db.scalar(select(User).where(User.email == "maya@humanbroker.dev"))
+    existing = await db.scalar(select(User).where(User.email == "maya@nameone.dev"))
     if existing:
         return
 
@@ -282,10 +282,10 @@ async def seed_demo_data(db: AsyncSession) -> None:
 
     await db.flush()
 
-    maya_user, maya_profile = created_users["maya@humanbroker.dev"]
-    julian_user, julian_profile = created_users["julian@humanbroker.dev"]
-    elena_user, elena_profile = created_users["elena@humanbroker.dev"]
-    marcus_user, marcus_profile = created_users["marcus@humanbroker.dev"]
+    maya_user, maya_profile = created_users["maya@nameone.dev"]
+    julian_user, julian_profile = created_users["julian@nameone.dev"]
+    elena_user, elena_profile = created_users["elena@nameone.dev"]
+    marcus_user, marcus_profile = created_users["marcus@nameone.dev"]
 
     # Seed two incoming requests for Maya (from Elena and Marcus, ranked by compatibility by maya-agent!)
     # Notice we leave Maya <-> Julian unrequested so the user can test Maya requesting Julian (or Julian requesting Maya) live!
@@ -422,7 +422,7 @@ async def seed_synthetic_profiles(db: AsyncSession, count: int = 100) -> None:
     flagged `is_synthetic` so the login picker stays clean. Idempotent: an existing
     synthetic population is left alone.
     """
-    existing = await db.scalar(select(User).where(User.email == "synth-000@humanbroker.dev"))
+    existing = await db.scalar(select(User).where(User.email == "synth-000@nameone.dev"))
     if existing:
         return
 

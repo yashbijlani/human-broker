@@ -88,6 +88,7 @@ async def _serialize_user(db: AsyncSession, user: User) -> dict:
         "display_name": user.display_name,
         "agent_name": user.agent_name,
         "agent_handle": user.agent_handle,
+        "avatar_version": user.avatar_version or 0,
         "is_demo": user.is_demo,
         "incoming_filter_instruction": user.incoming_filter_instruction,
         "profile_approved": bool(profile.profile_approved) if profile else False,
@@ -115,7 +116,7 @@ async def signup(
     if not payload.accept_terms:
         raise AppError(400, "terms_required", "Accept the terms to create an account.")
     if not _is_adult(payload.date_of_birth):
-        raise AppError(403, "underage", "You must be 18 or older to use Human Broker.")
+        raise AppError(403, "underage", "You must be 18 or older to use NameOne.")
     normalized_email = payload.email.lower().strip()
     existing = await db.scalar(select(User).where(User.email == normalized_email))
     if existing:
@@ -237,7 +238,7 @@ async def attest_age(
     db: AsyncSession = Depends(get_db),
 ):
     if not _is_adult(payload.date_of_birth):
-        raise AppError(403, "underage", "You must be 18 or older to use Human Broker.")
+        raise AppError(403, "underage", "You must be 18 or older to use NameOne.")
     current_user.date_of_birth = payload.date_of_birth
     current_user.adult_attested_at = datetime.now(timezone.utc)
     await db.commit()

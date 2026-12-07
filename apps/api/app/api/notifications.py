@@ -13,7 +13,7 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 _PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Human Broker — notifications</title>
+<title>NameOne — notifications</title>
 <style>
   body {{ font-family: ui-sans-serif, system-ui, sans-serif; background:#FAF9F6; color:#1c1917;
          display:flex; min-height:100vh; align-items:center; justify-content:center; margin:0; }}

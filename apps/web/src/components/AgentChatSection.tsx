@@ -19,7 +19,6 @@ import { ApprovalCard } from "@/components/ApprovalCard";
 
 interface AgentChatSectionProps {
   agentName: string;
-  agentHandle: string;
   profileSummary: ProfileSummary | null;
   profileApproved: boolean;
   messages: ChatMessageItem[];
@@ -57,7 +56,6 @@ const STAGE_LABELS: Record<string, string> = {
 
 export function AgentChatSection({
   agentName,
-  agentHandle,
   profileSummary,
   profileApproved,
   messages,
@@ -217,9 +215,6 @@ export function AgentChatSection({
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
           <span className="truncate font-medium text-stone-900">
             {agentName}
-          </span>
-          <span className="hidden font-mono text-[11px] text-stone-400 sm:inline">
-            ({agentHandle})
           </span>
           <span className="hidden text-stone-300 sm:inline">·</span>
           <button
@@ -403,7 +398,7 @@ export function AgentChatSection({
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 [animation-delay:-0.12s]" />
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" />
                 <span className="ml-1.5 text-[11px] text-stone-400">
-                  {(stage && STAGE_LABELS[stage]) ?? `${agentHandle} is thinking…`}
+                  {(stage && STAGE_LABELS[stage]) ?? `${agentName} is thinking…`}
                 </span>
               </div>
             </div>

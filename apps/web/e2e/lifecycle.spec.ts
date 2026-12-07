@@ -26,7 +26,7 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
   await expect(page.getByText(/introduction request\(s\) sent/i)).toBeVisible({ timeout: 120_000 });
 
   // Switch to Julian and inspect the ranked inbox.
-  await page.getByLabel("Switch user account").selectOption("julian@humanbroker.dev");
+  await page.getByLabel("Switch user account").selectOption("julian@nameone.dev");
   await nav.getByRole("button", { name: /Incoming Requests/i }).click();
 
   const mayaCard = page
@@ -39,16 +39,15 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
   // A matched person leaves the inbox; the thread takes over.
   await expect(mayaCard).toHaveCount(0, { timeout: 60_000 });
 
-  // Back to Maya: the outgoing request reflects the decision.
-  await page.getByLabel("Switch user account").selectOption("maya@humanbroker.dev");
+  // Back to Maya: accepted introductions leave the outgoing list for the thread instead.
+  await page.getByLabel("Switch user account").selectOption("maya@nameone.dev");
   await nav.getByRole("button", { name: /Outgoing Requests/i }).click();
 
   const julianCard = page
     .getByTestId("outgoing-request-card")
     .filter({ hasText: "Julian Vance" })
     .first();
-  await expect(julianCard).toBeVisible({ timeout: 60_000 });
-  await expect(julianCard.getByText("They said yes").first()).toBeVisible();
+  await expect(julianCard).toHaveCount(0, { timeout: 60_000 });
 
   // The yes opened a thread; a message appears exactly once even though the SSE echo and
   // the POST response both carry the same row.

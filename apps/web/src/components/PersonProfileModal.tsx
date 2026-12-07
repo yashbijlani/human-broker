@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { X } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 import { type SharedProfileSummary } from "@/lib/api";
 import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
@@ -7,26 +8,19 @@ interface PersonProfileModalProps {
   open: boolean;
   onClose: () => void;
   name: string;
-  agentHandle?: string;
+  userId?: string;
+  avatarVersion?: number;
   summary?: SharedProfileSummary | null;
   reason?: string;
   reasonLabel?: string;
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 export function PersonProfileModal({
   open,
   onClose,
   name,
-  agentHandle,
+  userId,
+  avatarVersion = 0,
   summary,
   reason,
   reasonLabel,
@@ -61,15 +55,18 @@ export function PersonProfileModal({
       >
         <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-5 py-4">
           <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[13px] font-medium text-stone-700 dark:bg-stone-200/60 dark:text-stone-900">
-              {initials(name)}
-            </div>
+            <Avatar
+              name={name}
+              userId={userId}
+              version={avatarVersion}
+              className="h-10 w-10 text-[13px]"
+            />
             <div className="min-w-0">
               <h2 className="truncate text-[15px] font-semibold text-stone-900">
                 {name}
               </h2>
               <p className="mt-0.5 truncate text-[12.5px] text-stone-500">
-                {agentHandle ? `@${agentHandle.replace(/^@/, "")}` : "Personal agent"}
+                {`${name.split(" ")[0]}'s agent`}
               </p>
             </div>
           </div>

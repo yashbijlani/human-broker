@@ -126,7 +126,7 @@ export function AgeAttestationDialog({
         <h2 className="text-[15px] font-semibold">Confirm your age</h2>
       </div>
       <p className="mt-2 text-[13px] leading-relaxed text-stone-600">
-        Human Broker is for adults. We keep only your date of birth, and never show it to
+        NameOne is for adults. We keep only your date of birth, and never show it to
         anyone.
       </p>
       <form onSubmit={submit} className="mt-4 space-y-3">

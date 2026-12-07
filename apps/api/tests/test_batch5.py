@@ -43,7 +43,7 @@ async def test_unsubscribe_endpoint_disables_email_notifications():
     async with AsyncClient(transport=transport, base_url="http://test", timeout=120.0) as client:
         assert (await client.post("/api/auth/reset-demo")).status_code == 200
         login = await client.post(
-            "/api/auth/demo-login", json={"email": "maya@humanbroker.dev"}
+            "/api/auth/demo-login", json={"email": "maya@nameone.dev"}
         )
         token = login.json()["token"]
         user_id = login.json()["user"]["id"]

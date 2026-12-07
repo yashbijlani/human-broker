@@ -77,7 +77,7 @@ async def send_verification_email(user: User, token: str) -> None:
         return
     await send_email(
         user.email,
-        "Confirm your email for Human Broker",
+        "Confirm your email for NameOne",
         f"Hi {user.display_name},\n\n"
         f"Confirm your address to start meeting people: {link}\n\n"
         "The link expires in 24 hours. If you did not sign up, ignore this email.",
@@ -90,7 +90,7 @@ async def send_password_reset_email(user: User, token: str) -> None:
         return
     await send_email(
         user.email,
-        "Reset your Human Broker password",
+        "Reset your NameOne password",
         f"Hi {user.display_name},\n\n"
         f"Choose a new password here: {link}\n\n"
         "The link expires in 30 minutes. If you did not ask for this, ignore this email.",

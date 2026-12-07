@@ -23,7 +23,7 @@ from app.main import app
 from app.models.entities import AIInvocation, IntroductionRequest, Profile, User
 
 
-async def _login(client: AsyncClient, email: str = "maya@humanbroker.dev") -> dict:
+async def _login(client: AsyncClient, email: str = "maya@nameone.dev") -> dict:
     login = await client.post("/api/auth/demo-login", json={"email": email})
     assert login.status_code == 200
     return {"Authorization": f"Bearer {login.json()['token']}"}

@@ -75,7 +75,7 @@ def render_incoming_notification(
         f"{sender_name} ({sender_handle}) sent you an introduction request, and your agent "
         f"evaluated it at {score}% compatibility.\n\n"
         f"“{explanation}”\n\n"
-        "Review every request and decide in Human Broker.\n"
+        "Review every request and decide in NameOne.\n"
     )
     return subject, body
 
@@ -91,13 +91,13 @@ def render_decision_notification(
         subject = f"{recipient_name} accepted your introduction request"
         body = (
             f"Hi {sender_name},\n\n"
-            f"{recipient_name} accepted your introduction request on Human Broker.\n\n"
+            f"{recipient_name} accepted your introduction request on NameOne.\n\n"
         )
         if recipient_contact:
             body += f"They shared a way to reach them: {recipient_contact}\n\n"
         else:
             body += (
-                "They haven't added a contact detail yet — open Human Broker to see the "
+                "They haven't added a contact detail yet — open NameOne to see the "
                 "connection and their notes.\n\n"
             )
     else:
@@ -121,7 +121,7 @@ def render_connection_notification(
     lines = [
         f"Hi {recipient_name},",
         "",
-        f"You and {sender_name} both agreed to an introduction on Human Broker.",
+        f"You and {sender_name} both agreed to an introduction on NameOne.",
     ]
     if sender_contact:
         lines.append(f"{sender_name} can be reached at: {sender_contact}")

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ArrowUpRight, Send } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 import { type IntroductionRequestItem } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { PersonProfileModal } from "@/components/PersonProfileModal";
@@ -12,15 +13,6 @@ interface OutgoingRequestsSectionProps {
   loadingMore: boolean;
   onLoadMore: () => void;
   onGoToChat: () => void;
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 function firstName(name: string): string {
@@ -119,9 +111,12 @@ export function OutgoingRequestsSection({
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[13px] font-medium text-stone-700 dark:bg-stone-200/60 dark:text-stone-900">
-                    {initials(req.recipient_name)}
-                  </div>
+                  <Avatar
+                    name={req.recipient_name}
+                    userId={req.recipient_id}
+                    version={req.recipient_avatar_version}
+                    className="h-10 w-10 text-[13px]"
+                  />
                   <div className="min-w-0">
                     <h3 className="text-[15px] font-semibold text-stone-900">
                       <button
@@ -191,7 +186,8 @@ export function OutgoingRequestsSection({
         open={Boolean(profileRequest)}
         onClose={() => setProfileRequest(null)}
         name={profileRequest?.recipient_name ?? ""}
-        agentHandle={profileRequest?.recipient_agent_handle}
+        userId={profileRequest?.recipient_id}
+        avatarVersion={profileRequest?.recipient_avatar_version}
         summary={profileRequest?.recipient_profile_summary}
         reason={profileRequest?.sender_reason}
         reasonLabel={

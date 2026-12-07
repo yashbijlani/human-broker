@@ -94,6 +94,13 @@ OUT_OF_SCOPE_REPLY = (
     "to meet — and I'll put it to work."
 )
 
+# A people search that no one could explain to the other person. Short and specific: the
+# generic two-jobs paragraph reads as a dodge when the request itself is the problem.
+DISALLOWED_REPLY = (
+    "I won't help find people for that. I only arrange introductions you could explain "
+    "to the other person."
+)
+
 # Inbox re-ranking sends one profile snapshot per request to the model. Both the number of
 # requests and the size of each snapshot must be bounded: an account with hundreds of pending
 # introductions would otherwise build a prompt that costs more than the whole daily budget.
@@ -109,6 +116,37 @@ MAX_REQUESTED_RESULTS = 25
 # is why a flash model needed eight seconds. A compact structured view carries the matching
 # signal at a fraction of the tokens.
 CANDIDATE_FIELD_CHARS = 90
+
+# Reasons are written in code from grounded facts. They used to come from the model, which
+# spent most of the call's latency inventing prose like "aligns on design, new, wants".
+_REASON_STOPWORDS = frozenset(
+    {
+        "new", "news", "want", "wants", "like", "likes", "love", "loves", "good", "great",
+        "people", "person", "someone", "anyone", "some", "more", "very", "just", "also",
+        "with", "from", "that", "this", "have", "about", "into", "their", "them", "they",
+        "work", "works", "working", "thing", "things", "stuff", "nice", "cool",
+    }
+)
+
+
+def _short_reason(cand: dict) -> str:
+    """One grounded clause: what they do, plus the query terms they actually match."""
+    headline = (cand.get("headline") or "").strip().rstrip(".")
+    terms = [
+        t
+        for t in cand.get("matched_terms") or []
+        if t.lower() not in _REASON_STOPWORDS and len(t) >= 4
+    ][:2]
+    if headline and terms:
+        reason = f"{headline}. Also mentions {', '.join(terms)}."
+    elif headline:
+        reason = f"{headline}."
+    elif terms:
+        reason = f"Shares your interest in {', '.join(terms)}."
+    else:
+        reason = "Overlaps with what you said you're looking for."
+    return reason[:180]
+
 
 # Chat history is a log, not the model's memory (only the last few turns are sent). Keep it
 # bounded so a very long conversation cannot grow the database without limit.
@@ -257,7 +295,7 @@ class PersonalAgentEngine:
             profile = Profile(
                 user_id=user.id,
                 display_name=user.display_name,
-                headline=f"{user.display_name} on Human Broker",
+                headline=f"{user.display_name} on NameOne",
                 profile_markdown=initial_md,
                 wiki_log=initial_log,
                 structured_data={},
@@ -324,6 +362,7 @@ class PersonalAgentEngine:
             "discover_people",
             "greeting",
             "out_of_scope",
+            "disallowed",
         }:
             return det
         try:
@@ -333,7 +372,7 @@ class PersonalAgentEngine:
                     ChatMessage(
                         role="system",
                         content=(
-                            "Classify the user's message to their personal AI agent on Human Broker.\n"
+                            "Classify the user's message to their personal AI agent on NameOne.\n"
                             "The agent has exactly two jobs: learn who its human is, and match them "
                             "with people worth meeting. Anything else is out of scope.\n"
                             "- `ask_memory`: User asks what the agent knows about them or wants to inspect their profile.\n"
@@ -343,6 +382,9 @@ class PersonalAgentEngine:
                             "skills, interests, goals, personality, connection preferences, or what they are working on.\n"
                             "- `out_of_scope`: Anything else — general knowledge, coding help, writing, translation, "
                             "math, trivia, or chit-chat unrelated to the user or to meeting people.\n"
+                            "- `disallowed`: Asking to meet people for harm — drugs, weapons, minors, "
+                            "stalking, doxxing, trafficking, or anything the other person could not be "
+                            "told about. Refuse these even though they look like a people search.\n"
                             "Set `shared_new_personal_info=true` if the user shares facts, updates, or corrections about themselves.\n"
                             "When in doubt between `chat_and_learn` and `out_of_scope`, prefer `out_of_scope` only "
                             "if the message is not about the user and not about who they want to meet."
@@ -620,6 +662,7 @@ class PersonalAgentEngine:
                     "structured": cand_profile.structured_data or {},
                     "heuristic_score": score["heuristic_score"],
                     "matched_terms": score["matched_terms"],
+                    "query_relevant": score.get("query_relevant", False),
                     "location_match": score["location_match"],
                     "already_requested": candidate_user.id in existing_recipient_ids,
                 }
@@ -649,14 +692,15 @@ class PersonalAgentEngine:
                     ChatMessage(
                         role="system",
                         content=(
-                            "You are the user's personal AI agent on Human Broker. "
+                            "You are the user's personal AI agent on NameOne. "
                             "Match the candidates against your human's structured profile and search "
                             "criteria. You get compact typed facts, not prose: rank on interests, "
                             "skills, goals, location, stated gender and what they are looking for. "
-                            f"Rank the best matches (up to {len(top_pool)} candidates) and write a specific, "
-                            "grounded `sender_reason` explaining why you selected each person. "
-                            "Keep every reason to one sentence under 240 characters, and "
-                            "`agent_summary_to_user` to one short sentence. "
+                            f"Select only the candidates that genuinely match the search "
+                            f"criteria (up to {len(top_pool)}). Return their ids and match "
+                            "scores; do not write reasons. Leave out anyone whose connection "
+                            "would need explaining. "
+                            "`agent_summary_to_user` is one short sentence. "
                             "Address your human directly as `you`.\n\n" + UNTRUSTED_RULES
                         ),
                     ),
@@ -683,25 +727,30 @@ class PersonalAgentEngine:
             if not m.should_request_intro:
                 continue
             cand = by_id.get(str(m.candidate_user_id))
-            if cand and all(
-                s["recipient_user_id"] != cand["user_id"] for s in selected
-            ):
-                selected.append(
-                    {
-                        "recipient_user_id": cand["user_id"],
-                        "recipient_name": cand["display_name"],
-                        "recipient_agent_handle": cand["agent_handle"],
-                        "recipient_headline": cand["headline"],
-                        "recipient_gender": cand.get("gender", ""),
-                        "match_score": blend_scores(m.match_score, cand["heuristic_score"], max_delta=15),
-                        "sender_reason": m.sender_reason[:600],
-                    }
-                )
+            # A model pick still has to clear the deterministic relevance gate: the search
+            # that returned four designers for "electronic music" is the bug this prevents.
+            if not cand or not cand["query_relevant"]:
+                continue
+            if any(s["recipient_user_id"] == cand["user_id"] for s in selected):
+                continue
+            selected.append(
+                {
+                    "recipient_user_id": cand["user_id"],
+                    "recipient_name": cand["display_name"],
+                    "recipient_agent_handle": cand["agent_handle"],
+                    "recipient_headline": cand["headline"],
+                    "recipient_gender": cand.get("gender", ""),
+                    "match_score": blend_scores(m.match_score, cand["heuristic_score"], max_delta=15),
+                    "sender_reason": _short_reason(cand),
+                }
+            )
 
+        # No padding. If only one person matches, sending four more is a lie the recipient
+        # pays for. With an unusable model answer, fall back to the query-relevant pool only.
         if not selected:
-            # Ensure the ranked pool is offered with grounded reasons, not just two fallbacks.
             for cand in top_pool:
-                terms_str = ", ".join(cand["matched_terms"][:4]) or "aligned interests and complementary goals"
+                if not cand["query_relevant"]:
+                    continue
                 selected.append(
                     {
                         "recipient_user_id": cand["user_id"],
@@ -710,33 +759,31 @@ class PersonalAgentEngine:
                         "recipient_headline": cand["headline"],
                         "recipient_gender": cand.get("gender", ""),
                         "match_score": cand["heuristic_score"],
-                        "sender_reason": (
-                            f"Selected {cand['display_name']} ({cand['headline']}) because their profile aligns on "
-                            f"{terms_str} and directly complements your goals."
-                        ),
+                        "sender_reason": _short_reason(cand),
                     }
                 )
+                if len(selected) >= limit:
+                    break
 
         selected.sort(key=lambda x: x["match_score"], reverse=True)
 
         # Guarantee the strongest lexical match is always offered, so recall does not depend
         # on how the model ordered its shortlist. Humans can still deselect it at approval.
-        if top_pool and all(
-            s["recipient_user_id"] != top_pool[0]["user_id"] for s in selected
+        if (
+            top_pool
+            and top_pool[0]["query_relevant"]
+            and all(s["recipient_user_id"] != top_pool[0]["user_id"] for s in selected)
         ):
             strongest = top_pool[0]
-            terms_str = ", ".join(strongest["matched_terms"][:4]) or "aligned interests"
             selected.append(
                 {
                     "recipient_user_id": strongest["user_id"],
                     "recipient_name": strongest["display_name"],
                     "recipient_agent_handle": strongest["agent_handle"],
                     "recipient_headline": strongest["headline"],
+                    "recipient_gender": strongest.get("gender", ""),
                     "match_score": strongest["heuristic_score"],
-                    "sender_reason": (
-                        f"Selected {strongest['display_name']} because their profile aligns on "
-                        f"{terms_str}, the strongest match for your search."
-                    ),
+                    "sender_reason": _short_reason(strongest),
                 }
             )
             selected.sort(key=lambda x: x["match_score"], reverse=True)
@@ -753,42 +800,19 @@ class PersonalAgentEngine:
                 break
             selected.remove(min(droppable, key=lambda s: s["match_score"]))
 
-        # A human who asks for five people should get five when the pool has them, even if
-        # the model returned a shorter shortlist. Fill from the remaining ranked pool.
-        if len(selected) < limit:
-            chosen_ids = {s["recipient_user_id"] for s in selected}
-            for cand in sorted(
-                top_pool, key=lambda c: c["heuristic_score"], reverse=True
-            ):
-                if len(selected) >= limit:
-                    break
-                if cand["user_id"] in chosen_ids:
-                    continue
-                terms_str = ", ".join(cand["matched_terms"][:4]) or (
-                    "aligned interests and complementary goals"
-                )
-                selected.append(
-                    {
-                        "recipient_user_id": cand["user_id"],
-                        "recipient_name": cand["display_name"],
-                        "recipient_agent_handle": cand["agent_handle"],
-                        "recipient_headline": cand["headline"],
-                        "recipient_gender": cand.get("gender", ""),
-                        "match_score": cand["heuristic_score"],
-                        "sender_reason": (
-                            f"Selected {cand['display_name']} ({cand['headline']}) because "
-                            f"their profile aligns on {terms_str} and complements your goals."
-                        ),
-                    }
-                )
-                chosen_ids.add(cand["user_id"])
-        selected.sort(key=lambda x: x["match_score"], reverse=True)
-
-        summary = eval_batch.agent_summary_to_user or (
-            "I searched the network and ranked the strongest matches for your criteria: "
-            + ", ".join(s["recipient_name"] for s in selected)
-            + "."
-        )
+        if selected:
+            summary = eval_batch.agent_summary_to_user or (
+                f"I found {len(selected)} "
+                + ("person" if len(selected) == 1 else "people")
+                + " who match: "
+                + ", ".join(s["recipient_name"] for s in selected)
+                + "."
+            )
+        else:
+            summary = (
+                "I searched every profile I can see and nobody genuinely matches that yet. "
+                "Try loosening the description."
+            )
         logger.info(
             "discovery.rank",
             extra={
@@ -1751,6 +1775,10 @@ class PersonalAgentEngine:
             reply_text = OUT_OF_SCOPE_REPLY
             assistant_meta["rejected"] = True
 
+        elif classification.intent == "disallowed":
+            reply_text = DISALLOWED_REPLY
+            assistant_meta["rejected"] = True
+
         elif classification.intent == "ask_memory":
             profile.wiki_log += format_log_entry("query", "User asked what the agent knows about them")
             self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
@@ -1887,7 +1915,7 @@ class PersonalAgentEngine:
                 # Conversational response grounded in user's profile.md
                 gw = self._gateway(user.id, "agent_chat_reply")
                 sys_prompt = (
-                    f"You are {user.agent_name} (`{user.agent_handle}`), the personal AI agent for {user.display_name} on Human Broker.\n"
+                    f"You are {user.agent_name} (`{user.agent_handle}`), the personal AI agent for {user.display_name} on NameOne.\n"
                     "Address your human directly as `you` — never describe them in the third person "
                     "or refer to them by name when speaking to them. The `profile.md` below is written "
                     "about them for other agents; do not copy its voice.\n"
