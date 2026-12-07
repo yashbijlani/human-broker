@@ -454,7 +454,16 @@ def score_candidate_profile(
     exact_overlap = sorted(query_raw & cand_raw)
 
     cand_norm = extract_normalized_terms(candidate_text)
-    norm_overlap = sorted(query_norm & cand_norm)
+    # No stemmer in the stack: match long terms on a shared prefix so "skateboard" still finds
+    # "skateboarding" and "skateboarder". Cheap and bounded (only terms of 5+ characters).
+    prefix_hits: set[str] = set()
+    for q in query_norm:
+        if len(q) < 5:
+            continue
+        for c in cand_norm - query_norm:
+            if len(c) >= 5 and (c.startswith(q[:6]) or q.startswith(c[:6])):
+                prefix_hits.add(c)
+    norm_overlap = sorted((query_norm & cand_norm) | prefix_hits)
 
     profile_overlap = sorted((sender_norm & cand_norm) - {"human", "broker", "profile"})
 
@@ -466,6 +475,7 @@ def score_candidate_profile(
 
     # 2. Structured section & reciprocal looking_for alignment
     section_pts = 0
+    query_section_hits = 0
     if candidate_structured:
         skills_text = " ".join(candidate_structured.get("skills") or [])
         interests_text = " ".join(candidate_structured.get("interests") or [])
@@ -475,6 +485,7 @@ def score_candidate_profile(
         skill_hits = len(query_norm & extract_normalized_terms(skills_text))
         interest_hits = len(query_norm & extract_normalized_terms(interests_text))
         goal_hits = len(query_norm & extract_normalized_terms(goals_text))
+        query_section_hits = skill_hits + interest_hits + goal_hits
         section_pts += min(18, skill_hits * 4 + interest_hits * 3 + goal_hits * 3)
 
         # Reciprocal match: does candidate's `looking_for` match sender's skills/profile?
@@ -514,8 +525,14 @@ def score_candidate_profile(
     # "Relevant" means the candidate answers the *query*, not just that two profiles share a
     # generic word. Without this gate a DJ search happily returns designers because both
     # profiles mention "design".
+    # The reciprocal `looking_for` bonus and profile-to-profile overlap are query-independent:
+    # they make two people "compatible" but do not mean they answer what was asked. Counting
+    # them here made every candidate relevant and let a skateboard search dispatch designers.
     query_relevant = bool(
-        exact_overlap or stem_only_hits or section_pts or shared_domains
+        exact_overlap
+        or stem_only_hits
+        or query_section_hits
+        or shared_domains
         or (query_loc and cand_loc == query_loc)
     )
 
