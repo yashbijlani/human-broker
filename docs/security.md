@@ -141,6 +141,12 @@ bounded.
   every row plus one write per row on every dispatch.
 - **Health checks.** `/health` is cached for two seconds and its probe is time-boxed, so polling
   it cannot drain the pool.
+- **Retention.** Growth is bounded where it is written, not by a cron: a human thread keeps
+  its newest `CONVERSATION_MESSAGE_RETENTION` messages (500), a second open report about the
+  same person is refused (`409 already_reported`), and expired or spent email tokens are
+  deleted when a new one is issued. Closed reports older than `REPORT_RETENTION_DAYS` (180)
+  and model-call records older than `AI_INVOCATION_RETENTION_DAYS` (30) are pruned on write,
+  so no table grows without a ceiling on a free-tier database.
 - **Container.** The image runs as an unprivileged user and `.dockerignore` keeps `.env`,
   virtualenvs and `node_modules` out of the build context.
 

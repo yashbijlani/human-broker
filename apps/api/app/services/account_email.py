@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -26,6 +26,14 @@ def _link(token: str, param: str) -> str:
 async def issue_token(
     db: AsyncSession, user_id: UUID, purpose: str, ttl_minutes: int
 ) -> str:
+    # Expired and spent tokens are useless; resending a mail is the natural moment to tidy up.
+    await db.execute(
+        delete(EmailToken).where(
+            EmailToken.user_id == user_id,
+            (EmailToken.expires_at < datetime.now(timezone.utc))
+            | (EmailToken.used_at.is_not(None)),
+        )
+    )
     raw = secrets.token_urlsafe(32)
     db.add(
         EmailToken(

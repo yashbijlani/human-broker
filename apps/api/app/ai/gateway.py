@@ -3,9 +3,11 @@ import time
 import weakref
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import httpx
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.http import shared_client
@@ -74,6 +76,23 @@ async def model_slot(user_id: UUID | None):
     finally:
         for semaphore in reversed(acquired):
             semaphore.release()
+
+
+_last_invocation_prune = 0.0
+
+
+async def _prune_invocations(db: AsyncSession, days: int) -> None:
+    """The ledger is diagnostics, not history: drop old rows on a timer, not on every call."""
+    global _last_invocation_prune
+    now = time.time()
+    if now - _last_invocation_prune < 3600:
+        return
+    _last_invocation_prune = now
+    await db.execute(
+        delete(AIInvocation).where(
+            AIInvocation.created_at < datetime.now(timezone.utc) - timedelta(days=days)
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -157,6 +176,7 @@ class AIGateway:
             )
         )
         await self.db.flush()
+        await _prune_invocations(self.db, self.settings.ai_invocation_retention_days)
 
     async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> AIResponse:
         selected = model or self.settings.ai_fast_model

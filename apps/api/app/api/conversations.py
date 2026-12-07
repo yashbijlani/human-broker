@@ -8,10 +8,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, user_rate_limit
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.moderation import blocked_user_ids
@@ -273,6 +274,22 @@ async def send_message(
         body=body,
     )
     db.add(message)
+    await db.flush()
+    # One long-running thread must not grow into gigabytes; keep the newest window.
+    keep = get_settings().conversation_message_retention
+    newest = (
+        select(ConversationMessage.id)
+        .where(ConversationMessage.conversation_id == conversation.id)
+        .order_by(ConversationMessage.created_at.desc(), ConversationMessage.id.desc())
+        .limit(keep)
+        .subquery()
+    )
+    await db.execute(
+        delete(ConversationMessage).where(
+            ConversationMessage.conversation_id == conversation.id,
+            ConversationMessage.id.not_in(select(newest.c.id)),
+        )
+    )
     await db.commit()
     await db.refresh(message)
     await touch_last_message(db, conversation.id)

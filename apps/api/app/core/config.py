@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     # Idempotent writes
     idempotency_ttl_hours: int = 24
 
+    # Retention. Free-tier storage is finite and an open chat can write hundreds of megabytes
+    # a day, so growth is bounded at the source instead of on a cron nobody runs.
+    conversation_message_retention: int = 500  # newest messages kept per thread
+    report_retention_days: int = 180  # closed reports older than this are dropped
+    ai_invocation_retention_days: int = 30  # model-call ledger kept for diagnostics only
+
     # Email notifications on new incoming requests (off unless configured)
     notifications_enabled: bool = False
     notification_from: str = "NameOne <hello@nameone.local>"

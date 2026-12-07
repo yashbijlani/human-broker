@@ -5,12 +5,13 @@ but only the blocker can remove their own block. Reports are write-only for user
 readable by an operator through a token-gated admin endpoint.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.entities import Block, IntroductionRequest, Report, User
 
@@ -122,6 +123,26 @@ async def create_report(
         )
     if not await db.get(User, subject_id):
         raise AppError(404, "user_not_found", "That person no longer exists.")
+
+    existing = await db.scalar(
+        select(Report.id).where(
+            Report.reporter_id == reporter.id,
+            Report.subject_user_id == subject_id,
+            Report.status == "open",
+        )
+    )
+    if existing:
+        raise AppError(409, "already_reported", "You already have an open report about them.")
+
+    # Reports are evidence, not an archive: keep a window and drop closed history.
+    settings = get_settings()
+    await db.execute(
+        delete(Report).where(
+            Report.status != "open",
+            Report.created_at
+            < datetime.now(timezone.utc) - timedelta(days=settings.report_retention_days),
+        )
+    )
 
     snapshot = ""
     if message_id:
