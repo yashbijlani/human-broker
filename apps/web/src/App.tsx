@@ -270,6 +270,9 @@ export function App() {
   );
   const [profileApproved, setProfileApproved] = useState(false);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  // Every server message id seen this session. A persisted copy of an optimistic message is
+  // by definition one we have never seen; older identical messages are not.
+  const seenMessageIds = useRef<Set<string>>(new Set());
   const [pendingOutreaches, setPendingOutreaches] = useState<PendingOutreach[]>(
     [],
   );
@@ -331,19 +334,22 @@ export function App() {
       setProfileSummary(chatRes.profile_summary);
       setProfileApproved(chatRes.profile_approved);
       // A refresh mid-turn must not wipe the optimistic message the human just sent.
+      // Only server rows never seen this session can be the persisted copy of a pending
+      // message. Matching against older history drops the bubble when the same text was
+      // sent before (their server timestamp is ahead of a skewed phone clock).
+      const freshServer = chatRes.messages.filter((m) => !seenMessageIds.current.has(m.id));
+      for (const m of chatRes.messages) seenMessageIds.current.add(m.id);
       setMessages((prev) => {
-        const serverIds = new Set(chatRes.messages.map((m) => m.id));
-        const stillPending = prev.filter(
-          (m) =>
-            m.id.startsWith("pending-") &&
-            !serverIds.has(m.id) &&
-            !chatRes.messages.some(
-              (s) =>
-                s.role === "user" &&
-                s.content === m.content &&
-                s.created_at >= m.created_at,
-            ),
-        );
+        const stillPending = prev.filter((m) => {
+          if (!m.id.startsWith("pending-")) return false;
+          const pendingTs = Date.parse(m.created_at);
+          return !freshServer.some((s) => {
+            if (s.role !== "user" || s.content !== m.content) return false;
+            const serverTs = Date.parse(s.created_at);
+            if (Number.isNaN(serverTs) || Number.isNaN(pendingTs)) return false;
+            return serverTs >= pendingTs - 5000;
+          });
+        });
         return stillPending.length
           ? [...chatRes.messages, ...stillPending]
           : chatRes.messages;
@@ -492,8 +498,15 @@ export function App() {
       const res = await api.sendChatMessageStream(content, setChatStage, (fragment) =>
         setStreamingText((prev) => prev + fragment),
       );
+      seenMessageIds.current.add(res.user_message.id);
+      seenMessageIds.current.add(res.assistant_message.id);
       setMessages((prev) => [
-        ...prev.filter((m) => m.id !== optimisticId),
+        ...prev.filter(
+          (m) =>
+            m.id !== optimisticId &&
+            m.id !== res.user_message.id &&
+            m.id !== res.assistant_message.id,
+        ),
         res.user_message,
         res.assistant_message,
       ]);
