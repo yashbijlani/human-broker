@@ -68,6 +68,31 @@ class WikiSynthesisResult(BaseModel):
     agent_reply: str = ""
 
 
+class ProfilePatchOperation(BaseModel):
+    section: Literal["skills", "interests", "goals", "personality", "looking_for"]
+    op: Literal["add", "replace", "remove"]
+    text: str = Field(default="", max_length=300)
+    match: str = Field(default="", max_length=300)
+
+
+class WikiPatchResult(BaseModel):
+    """A small edit to `profile.md` instead of a full rewrite.
+
+    Ingest is the slowest model call in a personal-update turn mainly because the model
+    re-emits the whole document (~1,500 tokens out). A patch — a few bullet operations —
+    is ~200 tokens out; the server rebuilds the document deterministically. Anything
+    structural still goes through `needs_full_rewrite` and the full synthesis path.
+    """
+
+    should_update: bool = True
+    change_summary: str = ""
+    headline: str | None = None
+    summary: str | None = Field(default=None, max_length=1200)
+    operations: list[ProfilePatchOperation] = Field(default_factory=list, max_length=8)
+    agent_reply: str = ""
+    needs_full_rewrite: bool = False
+
+
 class SearchCriteria(BaseModel):
     intent_summary: str
     keywords: list[str] = Field(default_factory=list)

@@ -384,10 +384,11 @@ export const api = {
     }),
 
   // Same turn, but the server narrates its stages over SSE so an eight-second model call is
-  // not eight seconds of nothing.
+  // not eight seconds of nothing. Plain-language replies also arrive token by token.
   sendChatMessageStream: async (
     content: string,
     onStage?: (stage: string) => void,
+    onToken?: (fragment: string) => void,
     autoApproveProfile = false,
   ): Promise<ChatTurnResponse> => {
     const localToken = getStoredToken();
@@ -435,6 +436,7 @@ export const api = {
         if (!data) continue;
         const parsed = JSON.parse(data);
         if (event === "stage") onStage?.(parsed.stage as string);
+        else if (event === "token") onToken?.(parsed.token as string);
         else if (event === "error") throw new Error(parsed.message || "The agent failed.");
         else if (event === "message") result = parsed as ChatTurnResponse;
       }

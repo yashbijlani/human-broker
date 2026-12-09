@@ -51,6 +51,13 @@ class MockLLMProvider(AIProvider):
             usage=AIUsage(input_tokens=120, output_tokens=60),
         )
 
+    async def chat_stream(
+        self, messages: list[ChatMessage], *, model: str | None = None
+    ):
+        response = await self.chat(messages, model=model)
+        for word in response.content.split(" "):
+            yield word + " "
+
     async def structured_output(
         self, messages: list[ChatMessage], schema: type[T], *, model: str | None = None
     ) -> StructuredAIResponse[T]:
@@ -65,6 +72,14 @@ class MockLLMProvider(AIProvider):
             raw_text = m.group(1).strip() if m else last_user
             data = classify_user_message(raw_text)
             return StructuredAIResponse(data=schema.model_validate(data.model_dump()), model="mock-v1", protocol="mock")
+
+        if schema_name == "WikiPatchResult":
+            # The mock has no patch planner; defer to the deterministic full ingest path.
+            return StructuredAIResponse(
+                data=schema.model_validate({"needs_full_rewrite": True}),
+                model="mock-v1",
+                protocol="mock",
+            )
 
         if schema_name == "WikiSynthesisResult":
             name_m = re.search(r"User Display Name:\s*(.+)", last_user)

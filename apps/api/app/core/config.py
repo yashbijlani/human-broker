@@ -29,7 +29,9 @@ class Settings(BaseSettings):
     ai_base_url: str = "https://opencode.ai/zen/go/v1"
     ai_api_key: str = ""
     ai_reasoning_model: str = "glm-5.3-flash"
-    ai_fast_model: str = "glm-5.3-flash"
+    # Plain chat replies only. Structured calls keep the reasoning model: the fast model
+    # spent ~500 reasoning tokens on a one-word classification and got it wrong.
+    ai_fast_model: str = "muse-ember-1.1-free"
     ai_embedding_model: str = ""
     ai_evaluator_model: str = "glm-5.3-flash"
     llm_fallback_to_mock: bool = True
@@ -160,7 +162,9 @@ class Settings(BaseSettings):
             self.ai_api_key = self.llm_api_key
         if self.llm_model:
             self.ai_reasoning_model = self.llm_model
-            self.ai_fast_model = self.llm_model
+            # Legacy single-model shorthand sets both, but an explicit AI_FAST_MODEL wins.
+            if "ai_fast_model" not in self.model_fields_set:
+                self.ai_fast_model = self.llm_model
         # If no API key is configured and provider isn't explicitly mock, fall back to mock when allowed
         if not self.ai_api_key and self.ai_provider != "mock" and self.llm_fallback_to_mock:
             self.ai_provider = "mock"

@@ -6,7 +6,13 @@ import re
 from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
-from app.agent.protocol import ProfileFact, ProfileStructuredData, WikiSynthesisResult
+from app.agent.protocol import (
+    ProfileFact,
+    ProfilePatchOperation,
+    ProfileStructuredData,
+    WikiPatchResult,
+    WikiSynthesisResult,
+)
 from app.agent.storage import DiskWikiStorage, NoopWikiStorage, WikiStorage
 from app.agent.text import extract_domains, extract_location
 from app.ai.provider import ChatMessage
@@ -831,6 +837,112 @@ def deterministic_profile_ingest(
     )
 
 
+def _patch_norm(text: str) -> str:
+    return text.strip(" .!?;,").lower()
+
+
+def apply_profile_patch(
+    operations: list[ProfilePatchOperation],
+    structured: ProfileStructuredData,
+) -> ProfileStructuredData:
+    """Applies bullet operations to a copy of the prior structured profile."""
+    data = structured.model_copy(deep=True)
+    for operation in operations:
+        items: list[str] = getattr(data, operation.section)
+        text = operation.text.strip()[:300]
+        match = _patch_norm(operation.match)
+        if operation.op == "add":
+            if text and not any(_patch_norm(x) == _patch_norm(text) for x in items):
+                items.append(text)
+        elif operation.op == "replace":
+            index = next(
+                (
+                    i
+                    for i, item in enumerate(items)
+                    if match and (match in _patch_norm(item) or _patch_norm(item) in match)
+                ),
+                None,
+            )
+            if index is None:
+                if text and not any(_patch_norm(x) == _patch_norm(text) for x in items):
+                    items.append(text)
+            elif text:
+                items[index] = text
+        elif operation.op == "remove" and match:
+            items[:] = [x for x in items if match not in _patch_norm(x)]
+    return data
+
+
+async def _try_patch_ingest(
+    gateway: "AIGateway",
+    *,
+    display_name: str,
+    current_markdown: str,
+    prior_headline: str,
+    prior_summary: str,
+    prior_structured: ProfileStructuredData,
+    extra_sections: dict[str, list[str]],
+    history_snippet: str,
+    user_message: str,
+) -> WikiSynthesisResult | None:
+    """First ingest attempt: a few bullet ops instead of a whole-document rewrite.
+
+    Returns None when the turn needs the full synthesis path (structural rewrite, or an
+    update the model could not express as operations); the caller then runs that path.
+    """
+    messages = [
+        ChatMessage(
+            role="system",
+            content=(
+                "You maintain a person's `profile.md` on NameOne. Sections: skills, interests, "
+                "goals, personality, looking_for. Given the current document and the latest "
+                "message, return a small patch: `operations` (at most 8) that add, replace, or "
+                "remove bullets. For replace/remove, `match` is a short fragment of the existing "
+                "bullet; `text` is the new bullet (under 240 characters, a fact, not prose). "
+                "Set `summary` only when the summary prose itself must change, and keep any "
+                "`Gender: …` line already in the summary; record a newly stated gender that way, "
+                "never guess it. Set `headline` only when it is wrong or the user stated a new one. "
+                "If the user shared no new personal facts, `should_update=false` and no operations. "
+                "Set `needs_full_rewrite=true` only when the change is structural (reorganizing "
+                "sections, rewriting the summary wholesale). `agent_reply`: one or two sentences, "
+                "address them as `you`, never third person or by name."
+            ),
+        ),
+        ChatMessage(
+            role="user",
+            content=(
+                f"Current `profile.md`:\n```markdown\n{current_markdown}\n```\n\n"
+                f"Recent Conversation:\n{history_snippet}\n\n"
+                f"Latest User Message:\n{user_message}"
+            ),
+        ),
+    ]
+    try:
+        patch = await gateway.structured_output(messages, WikiPatchResult)
+    except Exception:
+        return None
+    if patch.needs_full_rewrite:
+        return None
+    if patch.should_update and not patch.operations and patch.summary is None and patch.headline is None:
+        return None
+    patched = apply_profile_patch(patch.operations, prior_structured)
+    markdown = build_initial_profile_markdown(
+        display_name=display_name,
+        headline=patch.headline or prior_headline,
+        summary=patch.summary if patch.summary is not None else prior_summary,
+        structured=patched,
+        extra_sections=extra_sections,
+    )
+    return WikiSynthesisResult(
+        should_update=patch.should_update,
+        change_summary=patch.change_summary or "Updated profile knowledge base",
+        headline=patch.headline or prior_headline,
+        updated_profile_markdown=markdown,
+        structured_data=patched,
+        agent_reply=patch.agent_reply,
+    )
+
+
 async def ingest_turn_into_wiki(
     gateway: "AIGateway",
     display_name: str,
@@ -843,8 +955,8 @@ async def ingest_turn_into_wiki(
     """Uses the LLM (with non-lossy deterministic fallback) to maintain and update the user's
     `profile.md` knowledge base while preserving the structured fact ledger and provenance.
     """
-    _, _, prior_structured, extra_sections = hydrate_structured_from_markdown(
-        current_markdown, current_structured
+    prior_headline, prior_summary, prior_structured, extra_sections = (
+        hydrate_structured_from_markdown(current_markdown, current_structured)
     )
     history_snippet = "\n".join(
         f"{m['role'].upper()}: {m['content']}" for m in recent_history[-6:]
@@ -877,7 +989,19 @@ async def ingest_turn_into_wiki(
         ),
     ]
     try:
-        result = await gateway.structured_output(messages, WikiSynthesisResult)
+        result = await _try_patch_ingest(
+            gateway,
+            display_name=display_name,
+            current_markdown=current_markdown,
+            prior_headline=prior_headline,
+            prior_summary=prior_summary,
+            prior_structured=prior_structured,
+            extra_sections=extra_sections,
+            history_snippet=history_snippet,
+            user_message=user_message,
+        )
+        if result is None:
+            result = await gateway.structured_output(messages, WikiSynthesisResult)
         if result.should_update and not profile_gained_facts(
             current_markdown, result.updated_profile_markdown
         ):

@@ -176,6 +176,16 @@ async def _emit_stage(on_stage, stage: str) -> None:
         return
 
 
+async def _emit_token(on_token, fragment: str) -> None:
+    """A streamed reply fragment. Same contract as _emit_stage: never break the turn."""
+    if on_token is None or not fragment:
+        return
+    try:
+        await on_token(fragment)
+    except Exception:
+        return
+
+
 def _compact_items(values, limit: int, item_chars: int = CANDIDATE_FIELD_CHARS) -> list[str]:
     out: list[str] = []
     for value in (values or [])[:limit]:
@@ -393,7 +403,6 @@ class PersonalAgentEngine:
                     ChatMessage(role="user", content=f"Latest User Message: {user_text}"),
                 ],
                 AgentIntentClassification,
-                model=get_settings().ai_fast_model,
             )
             return res
         except Exception:
@@ -1422,7 +1431,6 @@ class PersonalAgentEngine:
                 ),
             ],
             OutgoingDraftSelection,
-            model=get_settings().ai_fast_model,
         )
         wanted = {str(item) for item in result.matching_candidate_ids}
         return [c for c in candidates if str(c.get("recipient_user_id")) in wanted]
@@ -1688,6 +1696,7 @@ class PersonalAgentEngine:
         content: str,
         auto_approve_profile: bool = False,
         on_stage=None,
+        on_token=None,
     ) -> dict:
         """Main entry point when a human talks to their personal agent."""
         started = time.perf_counter()
@@ -1940,8 +1949,19 @@ class PersonalAgentEngine:
                     *[ChatMessage(role=m["role"], content=m["content"]) for m in recent_dicts[-6:]],
                     ChatMessage(role="user", content=content),
                 ]
-                ai_res = await gw.chat(chat_msgs)
-                reply_text = ai_res.content
+                if on_token is not None:
+                    # Stream the reply as it is generated; the joined fragments are the
+                    # persisted text, so what the UI showed is what gets stored.
+                    parts: list[str] = []
+                    async for fragment in gw.chat_stream(chat_msgs):
+                        parts.append(fragment)
+                        await _emit_token(on_token, fragment)
+                    reply_text = "".join(parts)
+                    if not reply_text.strip():
+                        reply_text = (await gw.chat(chat_msgs)).content
+                else:
+                    ai_res = await gw.chat(chat_msgs)
+                    reply_text = ai_res.content
 
         timings["respond_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         # This module uses stdlib logging, where `extra=` is invisible and kwargs are a

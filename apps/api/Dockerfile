@@ -1,8 +1,7 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
@@ -13,7 +12,9 @@ import tomllib
 data = tomllib.load(open("/tmp/pyproject.toml", "rb"))
 print("\n".join(data["project"]["dependencies"]))
 EOF
-RUN pip install -r /tmp/requirements.txt
+# BuildKit cache mount: dependency wheels persist across image builds on the same
+# builder (Render's cache profile permitting) instead of re-downloading every deploy.
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r /tmp/requirements.txt
 
 COPY apps/api/app ./app
 COPY apps/api/alembic.ini ./alembic.ini

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel, Field
@@ -46,6 +47,14 @@ class AIProvider(ABC):
 
     @abstractmethod
     async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> AIResponse: ...
+
+    async def chat_stream(
+        self, messages: list[ChatMessage], *, model: str | None = None
+    ) -> AsyncIterator[str]:
+        """Token streaming. Providers with a streaming endpoint override this; the default
+        yields the whole reply at once so every provider supports the same surface."""
+        response = await self.chat(messages, model=model)
+        yield response.content
 
     @abstractmethod
     async def structured_output(

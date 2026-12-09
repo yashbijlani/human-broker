@@ -17,7 +17,7 @@ class OpenCodeProtocol(StrEnum):
 class OpenCodeGoProvider(AIProvider):
     name = "opencode_go"
     RESPONSE_MODELS = {"gpt-5.6-luna"}
-    CHAT_COMPLETION_MODELS = {"glm-5.2", "glm-5.3-flash", "kimi-k2.6"}
+    CHAT_COMPLETION_MODELS = {"glm-5.2", "glm-5.3-flash", "kimi-k2.6", "muse-ember-1.1-free"}
 
     def __init__(
         self,
@@ -120,6 +120,41 @@ class OpenCodeGoProvider(AIProvider):
         if protocol == OpenCodeProtocol.RESPONSES:
             return await self.responses(messages, selected)
         return await self.chat_completions(messages, selected)
+
+    async def chat_stream(self, messages: list[ChatMessage], *, model: str | None = None):
+        selected = model or self.settings.ai_fast_model
+        if self.protocol_for(selected) == OpenCodeProtocol.RESPONSES:
+            response = await self.chat(messages, model=selected)
+            yield response.content
+            return
+        payload = {"model": selected, "messages": [m.model_dump() for m in messages], "temperature": 0.2, "stream": True}
+        try:
+            async with self.client.stream(
+                "POST", "chat/completions", json=payload,
+                headers={"x-opencode-session": self.session_id},
+            ) as response:
+                if response.is_error:
+                    await response.aread()
+                    raise AIProviderError(self.name, OpenCodeProtocol.CHAT_COMPLETIONS.value, response.status_code, self._error_detail(response))
+                buffer = ""
+                async for chunk in response.aiter_text():
+                    buffer += chunk
+                    while "\n" in buffer:
+                        line, buffer = buffer.split("\n", 1)
+                        line = line.strip()
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            return
+                        try:
+                            delta = json.loads(data)["choices"][0].get("delta", {}).get("content")
+                        except (ValueError, KeyError, IndexError, TypeError):
+                            continue
+                        if delta:
+                            yield delta
+        except httpx.HTTPError as exc:
+            raise AIProviderError(self.name, OpenCodeProtocol.CHAT_COMPLETIONS.value, None, type(exc).__name__) from exc
 
     async def structured_output(self, messages: list[ChatMessage], schema: type[T], *, model: str | None = None) -> StructuredAIResponse[T]:
         selected = model or self.settings.ai_reasoning_model

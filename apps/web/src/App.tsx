@@ -269,6 +269,7 @@ export function App() {
   );
   const [sendingChat, setSendingChat] = useState(false);
   const [chatStage, setChatStage] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState("");
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
 
@@ -450,9 +451,12 @@ export function App() {
   const handleSendMessage = async (content: string) => {
     setSendingChat(true);
     setChatStage("thinking");
+    setStreamingText("");
     setErrorBanner(null);
     try {
-      const res = await api.sendChatMessageStream(content, setChatStage);
+      const res = await api.sendChatMessageStream(content, setChatStage, (fragment) =>
+        setStreamingText((prev) => prev + fragment),
+      );
       setMessages((prev) => [...prev, res.user_message, res.assistant_message]);
       setProfileSummary(res.profile_summary);
       setProfileApproved(res.profile_approved);
@@ -480,6 +484,7 @@ export function App() {
     } finally {
       setSendingChat(false);
       setChatStage(null);
+      setStreamingText("");
     }
   };
 
@@ -845,6 +850,7 @@ export function App() {
             pendingOutreaches={pendingOutreaches}
             sending={sendingChat}
             stage={chatStage}
+            streamingText={streamingText}
             onSendMessage={handleSendMessage}
             onOpenAboutYou={() => setAboutOpen(true)}
             onClearChat={handleClearChat}

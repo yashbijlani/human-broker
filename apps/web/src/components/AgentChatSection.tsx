@@ -25,6 +25,7 @@ interface AgentChatSectionProps {
   pendingOutreaches: PendingOutreach[];
   sending: boolean;
   stage?: string | null;
+  streamingText?: string;
   onSendMessage: (content: string) => Promise<void>;
   onOpenAboutYou: () => void;
   onClearChat: () => Promise<void>;
@@ -62,6 +63,7 @@ export function AgentChatSection({
   pendingOutreaches,
   sending,
   stage,
+  streamingText = "",
   onSendMessage,
   onOpenAboutYou,
   onClearChat,
@@ -120,7 +122,7 @@ export function AgentChatSection({
 
   useEffect(() => {
     pinStreamToBottom();
-  }, [messages.length, sending, stage, pinStreamToBottom]);
+  }, [messages.length, sending, stage, streamingText, pinStreamToBottom]);
 
   const handleStreamScroll = () => {
     const el = streamRef.current;
@@ -388,7 +390,18 @@ export function AgentChatSection({
             );
           })}
 
-          {sending && (
+          {sending && streamingText && (
+            <div className="flex gap-3">
+              <div className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-stone-50 sm:flex">
+                <Terminal className="h-3.5 w-3.5" />
+              </div>
+              <div className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-stone-800">
+                <MarkdownView content={streamingText} />
+              </div>
+            </div>
+          )}
+
+          {sending && !streamingText && (
             <div className="flex gap-3">
               <div className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-stone-50 sm:flex">
                 <Terminal className="h-3.5 w-3.5" />

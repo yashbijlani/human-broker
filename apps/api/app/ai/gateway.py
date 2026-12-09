@@ -209,6 +209,32 @@ class AIGateway:
                 self._public_error(exc, "AI provider unavailable."),
             ) from exc
 
+    async def chat_stream(self, messages: list[ChatMessage], *, model: str | None = None):
+        """Yields reply fragments as the provider produces them; records one invocation."""
+        selected = model or self.settings.ai_fast_model
+        started = time.perf_counter()
+        success = False
+        error_code = None
+        try:
+            async with model_slot(self.context.user_id):
+                async for fragment in self.provider.chat_stream(messages, model=selected):
+                    success = True
+                    yield fragment
+        except (AIProviderError, httpx.HTTPError, ValueError, KeyError) as exc:
+            error_code = type(exc).__name__
+            raise
+        finally:
+            try:
+                await self._record(
+                    provider_name=self.provider.name,
+                    model=selected,
+                    started=started,
+                    success=success,
+                    error_code=error_code,
+                )
+            except Exception:
+                pass
+
     async def structured_output(
         self, messages: list[ChatMessage], schema: type[T], *, model: str | None = None
     ) -> T:

@@ -141,9 +141,9 @@ async def stream_chat_message(
 ):
     """Same turn as POST /chat, with server-sent stage events while it runs.
 
-    The expensive part is a model call that produces a structured document, so token-level
-    streaming is not available; what the browser needs is proof of progress instead of eight
-    seconds of silence.
+    Turns that end in a plain-language reply also stream `token` events fragment by fragment.
+    Turns whose work is a structured document (search, ingest) stream stages only, since there
+    is no partial document worth showing.
     """
     req_id = getattr(request.state, "request_id", None)
     engine = PersonalAgentEngine(db=db, request_id=req_id)
@@ -152,6 +152,9 @@ async def stream_chat_message(
     async def on_stage(stage: str) -> None:
         await queue.put(("stage", stage))
 
+    async def on_token(fragment: str) -> None:
+        await queue.put(("token", fragment))
+
     async def run() -> None:
         try:
             result = await engine.process_chat_message(
@@ -159,6 +162,7 @@ async def stream_chat_message(
                 content=payload.content,
                 auto_approve_profile=payload.auto_approve_profile,
                 on_stage=on_stage,
+                on_token=on_token,
             )
             await db.commit()
             if engine.notifications:
@@ -195,6 +199,8 @@ async def stream_chat_message(
                 kind, value = await queue.get()
                 if kind == "stage":
                     yield _sse("stage", {"stage": value})
+                elif kind == "token":
+                    yield _sse("token", {"token": value})
                 elif kind == "result":
                     yield _sse("message", value)
                     break
