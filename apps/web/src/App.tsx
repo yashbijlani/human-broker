@@ -330,7 +330,24 @@ export function App() {
       setUser(meRes.user);
       setProfileSummary(chatRes.profile_summary);
       setProfileApproved(chatRes.profile_approved);
-      setMessages(chatRes.messages);
+      // A refresh mid-turn must not wipe the optimistic message the human just sent.
+      setMessages((prev) => {
+        const serverIds = new Set(chatRes.messages.map((m) => m.id));
+        const stillPending = prev.filter(
+          (m) =>
+            m.id.startsWith("pending-") &&
+            !serverIds.has(m.id) &&
+            !chatRes.messages.some(
+              (s) =>
+                s.role === "user" &&
+                s.content === m.content &&
+                s.created_at >= m.created_at,
+            ),
+        );
+        return stillPending.length
+          ? [...chatRes.messages, ...stillPending]
+          : chatRes.messages;
+      });
       setPendingOutreaches(outRes.pending_outreaches);
       setOutgoingRequests(outRes.outgoing_requests);
       setOutgoingNextOffset(outRes.next_offset);
@@ -455,6 +472,18 @@ export function App() {
   }, [userId]);
 
   const handleSendMessage = async (content: string) => {
+    // Show the human's message immediately; the server copy replaces it when the turn ends.
+    const optimisticId = `pending-${crypto.randomUUID()}`;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: optimisticId,
+        role: "user",
+        content,
+        metadata: {},
+        created_at: new Date().toISOString(),
+      },
+    ]);
     setSendingChat(true);
     setChatStage("thinking");
     setStreamingText("");
@@ -463,7 +492,11 @@ export function App() {
       const res = await api.sendChatMessageStream(content, setChatStage, (fragment) =>
         setStreamingText((prev) => prev + fragment),
       );
-      setMessages((prev) => [...prev, res.user_message, res.assistant_message]);
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id !== optimisticId),
+        res.user_message,
+        res.assistant_message,
+      ]);
       setProfileSummary(res.profile_summary);
       setProfileApproved(res.profile_approved);
       // Refresh outgoing/incoming counts & lists
@@ -484,6 +517,7 @@ export function App() {
       setNewIncoming(incRes.new_count);
       setConversations(convRes.conversations);
     } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
       setErrorBanner(
         err instanceof Error ? err.message : "Agent request failed",
       );
