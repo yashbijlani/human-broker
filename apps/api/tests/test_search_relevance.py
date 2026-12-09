@@ -1,0 +1,125 @@
+"""Relevance-gate regressions: browse queries, gender terms, negation, draft exclusion."""
+
+import uuid
+
+import pytest
+
+from app.agent.engine import PersonalAgentEngine
+from app.agent.protocol import SenderEvaluationBatch
+from app.agent.text import build_search_criteria, is_browse_query, score_candidate_profile
+from app.api.deps import provision_user_records
+from app.core.database import SessionLocal, engine as db_engine
+from app.models.entities import PendingOutreach, Profile, User
+
+
+def _relevant(query: str, candidate_text: str) -> bool:
+    return score_candidate_profile(query, candidate_text)["query_relevant"]
+
+
+def test_browse_queries_have_no_filter_to_fail():
+    chef = "Paris chef who bakes sourdough and runs a tiny bistro. Gender: man"
+    assert is_browse_query("find me 3 more random people")
+    assert _relevant("find me 3 more random people", chef)
+    assert _relevant("find me someone nice to chat with", chef)
+
+
+def test_gender_terms_match_the_stated_gender_line():
+    woman = "Designer in Austin. Gender: woman\n\nInterests: pottery, jazz"
+    man = "Designer in Austin. Gender: man\n\nInterests: pottery, jazz"
+    assert _relevant("find me 5 women", woman)
+    assert not _relevant("find me 5 women", man)
+    assert _relevant("find me men who like pottery", man)
+
+
+def test_negation_excludes_the_named_trait():
+    pottery = "Designer in Austin. Gender: woman\n\nInterests: pottery, jazz"
+    assert not _relevant("find people who do not like pottery", pottery)
+    assert _relevant("find people who like jazz", pottery)
+
+
+def test_location_alone_does_not_satisfy_a_trait_query():
+    baker = "Baker in Berlin. Gender: woman\n\nInterests: sourdough, cycling"
+    assert not _relevant("find me jazz people in Berlin", baker)
+    # A pure location query is still answered by location.
+    assert _relevant("find me people in Berlin", baker)
+
+
+class _EmptyRankingGateway:
+    async def structured_output(self, _messages, _schema, **_kwargs):
+        return SenderEvaluationBatch(selected_matches=[], agent_summary_to_user="")
+
+
+@pytest.mark.asyncio
+async def test_discovery_excludes_the_unsent_draft(monkeypatch):
+    await db_engine.dispose()
+    monkeypatch.setattr("app.agent.engine.embeddings_available", lambda _settings: False)
+    monkeypatch.setattr(
+        PersonalAgentEngine, "_gateway", lambda self, _uid, _op: _EmptyRankingGateway()
+    )
+
+    suffix = uuid.uuid4().hex[:8]
+    created_ids: list[uuid.UUID] = []
+    async with SessionLocal() as db:
+        try:
+            sender = await provision_user_records(
+                db, email=f"draft-{suffix}@test.local", display_name="Draft Sender",
+                password_hash="x",
+            )
+            created_ids.append(sender.id)
+            candidates = []
+            for index in range(5):
+                person = await provision_user_records(
+                    db,
+                    email=f"draft-cand-{index}-{suffix}@test.local",
+                    display_name=f"Draft Candidate {index}",
+                    password_hash="x",
+                )
+                created_ids.append(person.id)
+                from sqlalchemy import select
+
+                profile = await db.scalar(
+                    select(Profile).where(Profile.user_id == person.id)
+                )
+                assert profile is not None
+                profile.headline = "Touring musician and songwriter"
+                profile.profile_markdown = (
+                    f"# Draft Candidate {index}\n\n## Summary\n\n"
+                    "Touring musician in Berlin looking to jam."
+                )
+                candidates.append(person)
+            await db.flush()
+
+            # The newest unsent draft already holds candidate 0; a follow-up
+            # search must not offer them again.
+            db.add(
+                PendingOutreach(
+                    user_id=sender.id,
+                    search_intent="find me musicians in Berlin",
+                    search_criteria={},
+                    selected_candidates=[
+                        {
+                            "recipient_user_id": str(candidates[0].id),
+                            "recipient_name": candidates[0].display_name,
+                        }
+                    ],
+                )
+            )
+            await db.commit()
+
+            engine = PersonalAgentEngine(db=db)
+            sender_profile = await engine.ensure_profile(sender)
+            criteria = build_search_criteria("find me musicians in Berlin", max_results=5)
+            found, _summary = await engine.discover_and_rank_candidates(
+                sender=sender, sender_profile=sender_profile, criteria=criteria
+            )
+            found_ids = {str(c["recipient_user_id"]) for c in found}
+            assert str(candidates[0].id) not in found_ids
+            assert len(found) >= 1
+        finally:
+            rollback_ids = list(created_ids)
+    async with SessionLocal() as db:
+        for person_id in rollback_ids:
+            person = await db.get(User, person_id)
+            if person is not None:
+                await db.delete(person)
+        await db.commit()

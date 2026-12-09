@@ -385,6 +385,95 @@ def extract_domains(text: str) -> list[str]:
     return matched
 
 
+
+# --- Query intent helpers: browse requests, gender terms, negation -------------
+# "Find me 3 random people" carries no filter at all, but "random" is not a stopword, so it
+# used to become a keyword that no profile contains and the relevance gate rejected everyone.
+# These helpers classify the query itself so the scorer can treat each shape correctly.
+
+FILLER_TERMS = frozenset(
+    {
+        "random", "talk", "talking", "chat", "chatting", "conversation", "conversations",
+        "nice", "pleasant", "cool", "good", "great", "anyone", "anybody", "whoever",
+        "someone", "casual", "interesting", "person", "people", "persons", "folks",
+    }
+)
+
+_GENDER_TERMS: dict[str, str] = {
+    "woman": "woman", "women": "woman", "female": "woman", "females": "woman",
+    "she": "woman", "her": "woman",
+    "man": "man", "men": "man", "male": "man", "males": "man",
+    "nonbinary": "non-binary",
+}
+
+_NEGATORS = frozenset(
+    {
+        "not", "no", "never", "without", "don't", "dont", "doesn't", "doesnt",
+        "isn't", "isnt", "aren't", "arent", "won't", "wont", "can't", "cant",
+    }
+)
+_NEG_SKIP = frozenset(
+    {"like", "likes", "love", "loves", "into", "interested", "fan", "of", "a", "an",
+     "the", "really", "very", "particularly", "much", "that", "much"}
+)
+
+_CANDIDATE_GENDER_RE = re.compile(
+    r"gender\s*:\s*(woman|women|man|men|non[\s-]?binary|female|male)\b", re.IGNORECASE
+)
+
+
+def query_genders(query: str) -> set[str]:
+    """Canonical genders named in the query ("women" -> {"woman"})."""
+    found: set[str] = set()
+    for tok in re.findall(r"[a-z][a-z\-]*", query.lower()):
+        gender = _GENDER_TERMS.get(tok)
+        if gender:
+            found.add(gender)
+    if "non-binary" in query.lower() or "non binary" in query.lower():
+        found.add("non-binary")
+    return found
+
+
+def candidate_gender_from_text(candidate_text: str) -> str:
+    """The stated `Gender:` line in a profile, normalised ("female" -> "woman")."""
+    m = _CANDIDATE_GENDER_RE.search(candidate_text or "")
+    if not m:
+        return ""
+    raw = re.sub(r"\s+", "-", m.group(1).lower())
+    return {"female": "woman", "women": "woman", "male": "man", "men": "man"}.get(raw, raw)
+
+
+def negated_terms(query: str) -> set[str]:
+    """Terms the query explicitly excludes: "not into jazz" -> {"jazz"}."""
+    tokens = re.findall(r"[a-z][a-z']*", query.lower())
+    found: set[str] = set()
+    for i, tok in enumerate(tokens):
+        if tok not in _NEGATORS:
+            continue
+        j = i + 1
+        while j < len(tokens) and tokens[j] in _NEG_SKIP:
+            j += 1
+        if j < len(tokens):
+            found.add(tokens[j])
+            found.add(normalize_term(tokens[j]))
+    return found
+
+
+def is_browse_query(query: str) -> bool:
+    """True when the query asks for people but applies no filter ("3 random people").
+
+    A location, a gender, or a negated term is a filter, so those are not browse requests.
+    """
+    if extract_location(query) or query_genders(query):
+        return False
+    negated = negated_terms(query)
+    if negated:
+        return False
+    terms = extract_normalized_terms(query)
+    concrete = terms - FILLER_TERMS - negated - set(_GENDER_TERMS)
+    return not concrete
+
+
 @dataclass(frozen=True)
 class ScoringContext:
     """The half of the scorer that depends only on the query and the sender.
@@ -398,6 +487,9 @@ class ScoringContext:
     query_domains: frozenset[str]
     query_loc: str | None
     sender_norm: frozenset[str]
+    query_genders: frozenset[str] = frozenset()
+    negated_terms: frozenset[str] = frozenset()
+    browse: bool = False
 
 
 def prepare_scoring_context(
@@ -423,6 +515,9 @@ def prepare_scoring_context(
         query_domains=frozenset(extract_domains(query)),
         query_loc=extract_location(query),
         sender_norm=frozenset(sender_norm),
+        query_genders=frozenset(query_genders(query)),
+        negated_terms=frozenset(negated_terms(query)),
+        browse=is_browse_query(query),
     )
 
 
@@ -509,7 +604,14 @@ def score_candidate_profile(
         elif cand_loc and cand_loc != query_loc:
             location_pts = -6
 
+    q_genders = ctx.query_genders or frozenset(query_genders(query))
+    q_negated = ctx.negated_terms or frozenset(negated_terms(query))
+    negated_hit_terms = q_negated & (cand_norm | set(norm_overlap) | set(exact_overlap))
+    negated_hit = bool(negated_hit_terms)
+
     raw_score = exact_pts + stem_pts + profile_pts + section_pts + domain_pts + location_pts
+    if negated_hit:
+        raw_score -= 20
     # Smooth saturation instead of a hard cap: strong matches stay distinguishable from each
     # other, and the score never pins at 98 the moment two profiles share a few terms.
     heuristic_score = round(55 + 43 * (1 - math.exp(-max(0, raw_score) / 35)))
@@ -528,13 +630,37 @@ def score_candidate_profile(
     # The reciprocal `looking_for` bonus and profile-to-profile overlap are query-independent:
     # they make two people "compatible" but do not mean they answer what was asked. Counting
     # them here made every candidate relevant and let a skateboard search dispatch designers.
-    query_relevant = bool(
-        exact_overlap
-        or stem_only_hits
-        or query_section_hits
-        or shared_domains
-        or (query_loc and cand_loc == query_loc)
+    matched_terms = [t for t in matched_terms if t not in q_negated]
+    positive_exact = [t for t in exact_overlap if t not in q_negated]
+    positive_stem = [t for t in stem_only_hits if t not in q_negated]
+    section_hits_adj = max(0, query_section_hits - len(negated_hit_terms))
+    cand_gender = candidate_gender_from_text(candidate_text)
+    gender_hit = bool(cand_gender and cand_gender in q_genders)
+    location_hit = bool(query_loc and cand_loc == query_loc)
+    loc_tokens = extract_normalized_terms(query_loc) if query_loc else set()
+    # The city name and gender words appear as ordinary keywords too; they must not count
+    # as evidence for the *trait* being searched for ("jazz in Berlin" vs a Berlin baker).
+    text_hit = bool(
+        (set(positive_exact) | set(positive_stem)) - loc_tokens - set(_GENDER_TERMS)
+        or section_hits_adj
     )
+    concrete_terms = (
+        (query_norm - set(FILLER_TERMS) - set(q_negated) - set(_GENDER_TERMS) - loc_tokens)
+        - set(q_genders)
+    )
+    if negated_hit:
+        query_relevant = False
+    elif ctx.browse:
+        # No filter was asked for ("3 random people"): anyone in the pool answers the query.
+        query_relevant = True
+    elif text_hit or gender_hit:
+        query_relevant = True
+    elif not concrete_terms:
+        # Only a location/domain/gender was specified, so those alone can make a match.
+        query_relevant = bool(shared_domains or location_hit)
+    else:
+        # Concrete terms exist but none hit: being in the same city or domain is not enough.
+        query_relevant = False
 
     return {
         "raw_score": raw_score,

@@ -51,6 +51,7 @@ from app.agent.text import (
     classify_user_message,
     extract_keywords,
     extract_normalized_terms,
+    is_browse_query,
     is_incoming_decision,
     prepare_scoring_context,
     requested_result_count,
@@ -123,6 +124,7 @@ _REASON_STOPWORDS = frozenset(
     {
         "new", "news", "want", "wants", "like", "likes", "love", "loves", "good", "great",
         "people", "person", "someone", "anyone", "some", "more", "very", "just", "also",
+        "talk", "talking", "chat", "chatting", "conversation", "conversations", "random",
         "with", "from", "that", "this", "have", "about", "into", "their", "them", "they",
         "work", "works", "working", "thing", "things", "stuff", "nice", "cool",
     }
@@ -630,6 +632,25 @@ class PersonalAgentEngine:
             ).all()
         )
 
+        # People already sitting in the owner's unsent shortlist are not shown again:
+        # "find me 3 more" must return new names (or honestly say there are none left).
+        draft_recipient_ids: set = set()
+        latest_draft = await self.db.scalar(
+            select(PendingOutreach)
+            .where(
+                PendingOutreach.user_id == sender.id,
+                PendingOutreach.status == PENDING_OUTREACH_STATUS,
+            )
+            .order_by(PendingOutreach.created_at.desc())
+            .limit(1)
+        )
+        if latest_draft:
+            for cand in latest_draft.selected_candidates or []:
+                try:
+                    draft_recipient_ids.add(UUID(str(cand.get("recipient_user_id"))))
+                except (ValueError, AttributeError, TypeError):
+                    continue
+
         sender_structured = sender_profile.structured_data or {}
         # Query + sender halves are identical for every candidate: tokenise once.
         scoring_ctx = prepare_scoring_context(
@@ -640,7 +661,7 @@ class PersonalAgentEngine:
 
         scored_candidates: list[dict] = []
         for candidate_user in other_users:
-            if candidate_user.id in blocked_ids:
+            if candidate_user.id in blocked_ids or candidate_user.id in draft_recipient_ids:
                 continue
             cand_profile = other_profiles.get(candidate_user.id)
             if not cand_profile:
@@ -687,7 +708,11 @@ class PersonalAgentEngine:
         fresh_candidates = [c for c in scored_candidates if not c["already_requested"]]
         pool = fresh_candidates if fresh_candidates else scored_candidates
         limit = max(1, min(criteria.max_results, MAX_REQUESTED_RESULTS))
-        top_pool = pool[:limit]
+        # Fill the shortlist from query-relevant candidates first: truncating by heuristic
+        # alone lets an irrelevant profile (right city, wrong trait) take a slot, and the
+        # relevance-filtered selection then comes up short of the requested count.
+        relevant_pool = [c for c in pool if c["query_relevant"]]
+        top_pool = relevant_pool[:limit] or pool[:limit]
 
         if not top_pool:
             return [], "I searched the network, but there are no other profiles available to match with yet."
@@ -809,13 +834,29 @@ class PersonalAgentEngine:
                 break
             selected.remove(min(droppable, key=lambda s: s["match_score"]))
 
-        if selected:
+        browse = is_browse_query(query_text)
+        if selected and browse:
+            n = len(selected)
+            summary = (
+                f"I picked {n} random "
+                + ("person" if n == 1 else "people")
+                + " — no filters applied: "
+                + ", ".join(s["recipient_name"] for s in selected)
+                + "."
+            )
+        elif selected:
             summary = eval_batch.agent_summary_to_user or (
                 f"I found {len(selected)} "
                 + ("person" if len(selected) == 1 else "people")
                 + " who match: "
                 + ", ".join(s["recipient_name"] for s in selected)
                 + "."
+            )
+        elif draft_recipient_ids:
+            summary = (
+                "I searched again, but there are no new people who match that yet — "
+                "everyone who fits is already in your shortlist. "
+                "Try loosening the description."
             )
         else:
             summary = (
