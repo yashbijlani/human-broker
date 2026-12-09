@@ -158,8 +158,14 @@ export function App() {
     typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("page")
       : null;
-  if (path === "/terms" || page === "terms") return <TermsPage />;
-  if (path === "/privacy" || page === "privacy") return <PrivacyPage />;
+  if (path === "/terms" || page === "terms") {
+    document.title = "Terms of Service — NameOne";
+    return <TermsPage />;
+  }
+  if (path === "/privacy" || page === "privacy") {
+    document.title = "Privacy Policy — NameOne";
+    return <PrivacyPage />;
+  }
 
   const [user, setUser] = useState<UserSummary | null>(null);
   const [demoUsers, setDemoUsers] = useState<DemoUserOption[]>([]);
