@@ -1094,6 +1094,7 @@ class PersonalAgentEngine:
             sender_profile.hidden_sections,
             sender.display_name,
             sender_profile.headline,
+            adult=bool(getattr(sender, "adult_attested_at", None)),
         )
 
         for cand in candidates:
@@ -1135,6 +1136,7 @@ class PersonalAgentEngine:
                 recipient_profile.hidden_sections,
                 recipient.display_name,
                 recipient_profile.headline,
+                adult=bool(getattr(recipient, "adult_attested_at", None)),
             )
 
             intro_req = IntroductionRequest(

@@ -15,6 +15,15 @@ interface PersonProfileModalProps {
   reasonLabel?: string;
 }
 
+function TagPill({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-800">
+      <span className="h-1.5 w-1.5 rounded-full bg-stone-400 dark:bg-stone-500" />
+      {label}
+    </span>
+  );
+}
+
 export function PersonProfileModal({
   open,
   onClose,
@@ -68,6 +77,13 @@ export function PersonProfileModal({
               <p className="mt-0.5 truncate text-[12.5px] text-stone-500">
                 {`${name.split(" ")[0]}'s agent`}
               </p>
+              {(summary?.gender || summary?.location || summary?.adult) && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {summary.gender && <TagPill label={summary.gender} />}
+                  {summary.location && <TagPill label={summary.location} />}
+                  {summary.adult && <TagPill label="18+" />}
+                </div>
+              )}
             </div>
           </div>
           <button

@@ -142,6 +142,10 @@ export interface SharedProfileSummary {
   headline: string;
   summary: string;
   sections: ProfileSection[];
+  // Discord-style header tags (present on snapshots taken after this shipped).
+  gender?: string;
+  location?: string;
+  adult?: boolean;
 }
 
 export interface ProfileSummary extends SharedProfileSummary {

@@ -8,6 +8,8 @@ requests so a recipient sees what was shared at send time.
 import re
 from dataclasses import dataclass
 
+from app.agent.text import candidate_gender_from_text, extract_location
+
 
 @dataclass
 class ProfileSection:
@@ -34,6 +36,7 @@ def build_profile_summary(
     max_items: int = 8,
     max_item_len: int = 240,
     max_summary_len: int = 400,
+    adult: bool = False,
 ) -> dict:
     hidden = {heading.strip().lower() for heading in (hidden_sections or []) if heading.strip()}
     sections: list[ProfileSection] = []
@@ -72,6 +75,11 @@ def build_profile_summary(
         "headline": _clip(headline or "", 240),
         "summary": summary,
         "sections": [{"title": s.title, "items": s.items} for s in sections],
+        # Discord-style header tags. Gender/location come from the stated profile facts;
+        # `adult` is the attestation flag only — the date of birth itself never leaves the server.
+        "gender": candidate_gender_from_text(markdown or ""),
+        "location": extract_location(markdown or "") or "",
+        "adult": bool(adult),
     }
 
 # Short, human labels for the "what are they here for" line. The shared summary is free text
