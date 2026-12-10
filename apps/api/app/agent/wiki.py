@@ -973,7 +973,7 @@ async def ingest_turn_into_wiki(
                 "the complete, updated, deduplicated `updated_profile_markdown` and `structured_data`. "
                 "Never repeat duplicate facts, never drop existing unrelated facts, and always overwrite contradicted/outdated facts.\n"
                 "Record a stated gender as a `Gender: …` line at the end of the Summary; never guess it. "
-                "2. Also write a warm, concise conversational reply (2-3 sentences) in `agent_reply` responding directly to the user. "
+                "2. Also write a warm, concise conversational reply (1-2 sentences) in `agent_reply` responding directly to the user. "
                 "Address them as `you`; never describe them in the third person or by name. The `profile.md` "
                 "is written about them for other agents — do not mirror its voice."
             ),

@@ -69,7 +69,7 @@ class WikiSynthesisResult(BaseModel):
 
 
 class ProfilePatchOperation(BaseModel):
-    section: Literal["skills", "interests", "goals", "personality", "looking_for"]
+    section: Literal["skills", "interests", "goals", "personality", "preferences", "looking_for"]
     op: Literal["add", "replace", "remove"]
     text: str = Field(default="", max_length=300)
     match: str = Field(default="", max_length=300)

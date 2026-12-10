@@ -131,6 +131,17 @@ _REASON_STOPWORDS = frozenset(
 )
 
 
+def _trim_sentences(text: str, max_sentences: int = 2) -> str:
+    """Deterministic brevity: cap a model-written summary at N sentences in code,
+    not by hoping the prompt's 'be brief' instruction held."""
+    parts = [
+        part.strip()
+        for part in re.split(r"(?<=[.!?])\s+", (text or "").strip())
+        if part.strip()
+    ]
+    return " ".join(parts[:max_sentences]) if parts else (text or "")
+
+
 def _short_reason(cand: dict) -> str:
     """One grounded clause: what they do, plus the query terms they actually match."""
     headline = (cand.get("headline") or "").strip().rstrip(".")
@@ -265,6 +276,10 @@ def _compact_candidate(candidate: dict) -> dict:
         "matched_terms": [
             sanitize_untrusted(v, 40) for v in (candidate.get("matched_terms") or [])[:5]
         ],
+        "looking_for": [
+            sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
+            for v in _compact_items(data.get("looking_for"), 2)
+        ],
     }
 
 
@@ -351,7 +366,9 @@ class PersonalAgentEngine:
         ).all()
         return list(reversed(rows))
 
-    async def _classify_turn(self, user: User, user_text: str) -> AgentIntentClassification:
+    async def _classify_turn(
+        self, user: User, user_text: str, recent: list[dict] | None = None
+    ) -> AgentIntentClassification:
         # A waiting draft changes what "send them" or "drop Nadia" means: those instructions
         # edit the shortlist instead of starting a new search.
         has_draft = bool(
@@ -379,6 +396,19 @@ class PersonalAgentEngine:
             return det
         try:
             gw = self._gateway(user.id, "classify_intent")
+            prior_turns = "\n".join(
+                f"{m['role']}: {m['content'][:300]}" for m in (recent or [])[-4:]
+            )
+            # Latest message last: parsers (and the mock classifier) read everything after
+            # the marker, so context must come first.
+            user_content = f"Latest User Message: {user_text}"
+            if prior_turns:
+                user_content = (
+                    "Recent conversation (for context, oldest first):\n"
+                    + prior_turns
+                    + "\n\n"
+                    + user_content
+                )
             res = await gw.structured_output(
                 [
                     ChatMessage(
@@ -399,10 +429,14 @@ class PersonalAgentEngine:
                             "told about. Refuse these even though they look like a people search.\n"
                             "Set `shared_new_personal_info=true` if the user shares facts, updates, or corrections about themselves.\n"
                             "When in doubt between `chat_and_learn` and `out_of_scope`, prefer `out_of_scope` only "
-                            "if the message is not about the user and not about who they want to meet."
+                            "if the message is not about the user and not about who they want to meet.\n"
+                            "Calibration: 'recommend a book about design' is chat_and_learn, not discover_people. "
+                            "'yes, send it' after the agent proposed picks is manage_outgoing. "
+                            "'what is the capital of France' is out_of_scope. "
+                            "'i moved to Berlin last month' is chat_and_learn with shared_new_personal_info=true."
                         ),
                     ),
-                    ChatMessage(role="user", content=f"Latest User Message: {user_text}"),
+                    ChatMessage(role="user", content=user_content),
                 ],
                 AgentIntentClassification,
             )
@@ -421,13 +455,13 @@ class PersonalAgentEngine:
                         role="system",
                         content=(
                             "Convert the user's natural-language description of who they want to meet "
-                            "into structured search criteria. Read the user's own `profile.md` for context."
+                            "into structured search criteria. Use the user's compact profile facts for context."
                         ),
                     ),
                     ChatMessage(
                         role="user",
                         content=(
-                            f"Sender `profile.md`:\n```markdown\n{profile.profile_markdown}\n```\n\n"
+                            f"Sender profile (compact facts):\n{json.dumps(_compact_sender(profile))}\n\n"
                             f"Who they want to meet:\n{query_text}"
                         ),
                     ),
@@ -734,7 +768,6 @@ class PersonalAgentEngine:
                             f"criteria (up to {len(top_pool)}). Return their ids and match "
                             "scores; do not write reasons. Leave out anyone whose connection "
                             "would need explaining. "
-                            "`agent_summary_to_user` is one short sentence. "
                             "Address your human directly as `you`.\n\n" + UNTRUSTED_RULES
                         ),
                     ),
@@ -845,7 +878,9 @@ class PersonalAgentEngine:
                 + "."
             )
         elif selected:
-            summary = eval_batch.agent_summary_to_user or (
+            # Server-composed from the final selected set so the prose can never
+            # disagree with what was actually dispatched.
+            summary = (
                 f"I found {len(selected)} "
                 + ("person" if len(selected) == 1 else "people")
                 + " who match: "
@@ -923,7 +958,11 @@ class PersonalAgentEngine:
                             "3. Common goals\n"
                             "4. Similar or compatible preferences\n"
                             "5. Relevance to the original search intent\n"
-                            "Return a `compatibility_score` (0-100) and a concise, insightful `compatibility_explanation` addressed to your human owner.\n\n"
+                            "Return a `compatibility_score` (0-100) and a concise, insightful `compatibility_explanation` addressed to your human owner. "
+                            "Write plain prose: no score, percentage, or label prefix (say 'You both jury-rig synthesizers', "
+                            "never 'High synergy (88%): ...'). Fill `shared_interests`, `complementary_skills` and "
+                            "`common_goals` with short phrases for each kind of overlap that genuinely exists (empty "
+                            "list when none), and `preference_alignment` and `intent_relevance` as one short sentence each.\n\n"
                             + UNTRUSTED_RULES
                         ),
                     ),
@@ -1279,7 +1318,12 @@ class PersonalAgentEngine:
                                 f"You are {user.agent_name}, agent for {user.display_name}. "
                                 "Select every pending introduction request whose sender clearly "
                                 "satisfies the criterion. Use only the IDs provided. Return an "
-                                "empty list when none qualify.\n\n" + UNTRUSTED_RULES
+                                "empty list when none qualify. 'Clearly satisfies' means the sender's own "
+                                "profile or reason explicitly states evidence for the criterion — never infer "
+                                "it from a similar-sounding trait. Example: criterion 'likes electronic music' "
+                                "matches a sender whose profile mentions DJing or raves, and does NOT match a "
+                                "designer whose profile only mentions calm interfaces. A missed match is "
+                                "better than a wrong approval.\n\n" + UNTRUSTED_RULES
                             ),
                         ),
                         ChatMessage(
@@ -1460,7 +1504,11 @@ class PersonalAgentEngine:
                         "You are refining a shortlist of people the user's agent picked. "
                         f"Return the ids of the candidates the user means to "
                         f"{'remove' if removing else 'keep'}. Match only on what they wrote; "
-                        "never invent an id, and return an empty list if nothing fits."
+                        "never invent an id, and return an empty list if nothing fits. "
+                        "Match only on traits stated in the candidate's headline, stated gender, or reason "
+                        "— never infer. Examples: 'only the women' means candidates with gender woman; "
+                        "'drop the designer' means candidates whose headline says designer. If nobody "
+                        "clearly fits, return an empty list."
                     ),
                 ),
                 ChatMessage(
@@ -1671,7 +1719,7 @@ class PersonalAgentEngine:
                     content=(
                         f"You are {user.agent_name}, personal AI agent for {user.display_name}. "
                         "Your human owner instructed you to filter, summarize, or re-rank their incoming introduction requests. "
-                        "Evaluate ALL incoming requests against their instruction and their `profile.md`. "
+                        "Evaluate ALL incoming requests against their instruction and their profile facts. "
                         "IMPORTANT: Never discard or hide any request—assign every request a `new_rank` (1..N), "
                         "mark `matches_preference` true/false, and provide a short `custom_note`.\n"
                         "`summary_response` answers the human in 1–2 short sentences. The first "
@@ -1686,7 +1734,7 @@ class PersonalAgentEngine:
                 ChatMessage(
                     role="user",
                     content=(
-                        f"OWNER_PROFILE:\n{profile.profile_markdown}\n\n"
+                        f"OWNER_PROFILE (compact facts):\n{json.dumps(_compact_sender(profile))}\n\n"
                         f"USER_INSTRUCTION: {instruction}\n\n"
                         f"INCOMING_REQUESTS_JSON:\n{json.dumps(serialized)}"
                     ),
@@ -1729,7 +1777,7 @@ class PersonalAgentEngine:
             }
             for r in sorted(incoming, key=lambda x: x.agent_rank)
         ]
-        return rerank_res.summary_response, ranked_preview
+        return _trim_sentences(rerank_res.summary_response, 2), ranked_preview
 
     async def process_chat_message(
         self,
@@ -1766,7 +1814,7 @@ class PersonalAgentEngine:
 
         # 2. Classify intent
         await _emit_stage(on_stage, "reading")
-        classification = await self._classify_turn(user, content)
+        classification = await self._classify_turn(user, content, recent_dicts)
         timings["classify_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         last_stage = time.perf_counter()
 
@@ -1967,8 +2015,8 @@ class PersonalAgentEngine:
                 sys_prompt = (
                     f"You are {user.agent_name} (`{user.agent_handle}`), the personal AI agent for {user.display_name} on NameOne.\n"
                     "Address your human directly as `you` — never describe them in the third person "
-                    "or refer to them by name when speaking to them. The `profile.md` below is written "
-                    "about them for other agents; do not copy its voice.\n"
+                    "or refer to them by name when speaking to them. The compact profile "
+                    "facts below describe them for your own use.\n"
                     "Your role:\n"
                     "1. Learn about your human through natural conversation and maintain their `profile.md` knowledge base.\n"
                     "2. Help them discover and connect with compatible people by reaching out to other users' agents.\n"
@@ -1980,10 +2028,10 @@ class PersonalAgentEngine:
                     "second sentence that repeats the first. Do not restate their profile, do not describe "
                     "the profile's sections, and do not add notes about missing information unless they "
                     "asked about it.\n\n"
-                    f"Current `profile.md`:\n```markdown\n{profile.profile_markdown}\n```"
+                    f"Current profile facts (compact):\n{json.dumps(_compact_sender(profile))}"
                 )
                 if wiki_updated:
-                    sys_prompt += f"\n(You just updated their `profile.md`: {wiki_change_summary})"
+                    sys_prompt += f"\n(You just updated what you know about them: {wiki_change_summary})"
 
                 chat_msgs = [
                     ChatMessage(role="system", content=sys_prompt),
