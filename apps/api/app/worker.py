@@ -8,7 +8,10 @@ and no worker is needed.
 
 import asyncio
 import json
+import os
 import signal
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import structlog
 
@@ -18,8 +21,33 @@ from app.services.jobs import QUEUE_KEY, get_redis, run_job
 logger = structlog.get_logger()
 
 
+class _HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, *_args: object) -> None:
+        pass
+
+
+def _start_health_server() -> None:
+    """Bind $PORT when deployed as a web service so Render health checks pass.
+
+    The worker's real job is the blpop loop; this only answers liveness probes.
+    Background-worker deployments don't set PORT for this process and skip it.
+    """
+    port = os.environ.get("PORT")
+    if not port:
+        return
+    server = ThreadingHTTPServer(("0.0.0.0", int(port)), _HealthHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    logger.info("worker_health_server", port=int(port))
+
+
 async def main() -> None:
     configure_logging(json_logs=False)
+    _start_health_server()
     redis = get_redis()
     if redis is None:
         raise SystemExit("worker requires REDIS_URL to be set")
