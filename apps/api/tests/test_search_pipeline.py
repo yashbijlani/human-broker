@@ -7,6 +7,7 @@ The contract these tests protect:
 - only text the owner is willing to share reaches ranking and evaluation prompts.
 """
 
+import asyncio
 import uuid
 from datetime import datetime, timezone
 
@@ -137,14 +138,20 @@ async def test_dispatch_returns_provisional_then_enriches():
         assert dispatched
         assert all(item["compatibility_status"] == "provisional" for item in dispatched)
 
-    async with SessionLocal() as db:
-        rows = (
-            await db.scalars(
-                select(IntroductionRequest).where(
-                    IntroductionRequest.id.in_([uuid.UUID(item["id"]) for item in dispatched])
+    # Enrichment runs as a queued job now; poll briefly for it to land.
+    rows = []
+    for _ in range(100):
+        async with SessionLocal() as db:
+            rows = (
+                await db.scalars(
+                    select(IntroductionRequest).where(
+                        IntroductionRequest.id.in_([uuid.UUID(item["id"]) for item in dispatched])
+                    )
                 )
-            )
-        ).all()
+            ).all()
+        if rows and all(row.compatibility_status == "evaluated" for row in rows):
+            break
+        await asyncio.sleep(0.1)
     assert rows
     assert all(row.compatibility_status == "evaluated" for row in rows)
 

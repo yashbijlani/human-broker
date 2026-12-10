@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     embedding_dim: int = 1536
     embedding_recall_limit: int = 30
     embedding_min_similarity: float = 0.05
-    embedding_backfill_on_search: int = 20
+    embedding_backfill_on_search: int = 0
     embedding_batch_size: int = 32
 
     # Search latency: criteria are built deterministically and the model is only asked to

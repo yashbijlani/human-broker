@@ -30,6 +30,7 @@ from app.core.database import SessionLocal
 from app.core.errors import AppError, app_error_handler, database_error_handler
 from app.core.observability import configure_logging, init_sentry
 from app.seed import run_seed, run_synthetic_seed
+from app.services import realtime
 
 logger = structlog.get_logger()
 
@@ -68,9 +69,11 @@ async def lifespan(_: FastAPI):
         wiki_backend=settings.wiki_storage_backend,
         semantic_recall=semantic_recall,
     )
+    await realtime.start_redis_listener()
     try:
         yield
     finally:
+        await realtime.stop_redis_listener()
         await close_shared_clients()
 
 

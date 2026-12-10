@@ -20,6 +20,7 @@ from app.models.entities import (
 )
 from app.services.account_email import require_adult, require_verified
 from app.services.conversations import ensure_conversation
+from app.services.jobs import enqueue_job
 from app.services.notifications import (
     render_connection_notification,
     render_decision_notification,
@@ -382,7 +383,7 @@ async def respond_to_incoming_request(
             {"to": current_user.email, "subject": subject, "body": body, "user_id": current_user.id}
         )
     if notifications:
-        background.add_task(send_incoming_notifications, notifications)
+        background.add_task(enqueue_job, "notify", notifications)
 
     return {
         "request": _serialize_request(

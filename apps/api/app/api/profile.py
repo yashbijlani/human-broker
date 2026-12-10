@@ -19,6 +19,7 @@ from app.core.database import get_db
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
 from app.models.entities import User
 from app.services.notifications import send_incoming_notifications
+from app.services.jobs import enqueue_job
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -105,6 +106,9 @@ async def update_profile(
     profile.version += 1
     profile.wiki_log += format_log_entry("edit", "Profile edited server-side")
     engine.wiki_store.sync_to_disk(current_user.id, profile.profile_markdown, profile.wiki_log)
+    # Embedding refresh on write (no-op until an embedding model is configured);
+    # runs pre-commit so the outer commit persists it, matching chat ingest.
+    await engine.refresh_embedding(current_user.id, profile)
     await db.commit()
     return _profile_payload(profile, debug=get_settings().debug)
 
@@ -136,7 +140,7 @@ async def approve_profile(
     await db.commit()
 
     if engine.notifications:
-        background.add_task(send_incoming_notifications, engine.notifications)
+        background.add_task(enqueue_job, "notify", engine.notifications)
     if engine.pending_compatibility_ids:
-        background.add_task(enrich_compatibility, engine.pending_compatibility_ids)
+        background.add_task(enqueue_job, "enrich", engine.pending_compatibility_ids)
     return result

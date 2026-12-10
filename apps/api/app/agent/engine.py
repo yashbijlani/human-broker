@@ -24,7 +24,6 @@ from app.agent.protocol import (
 )
 from app.agent.profile_view import build_profile_summary
 from app.agent.embeddings import (
-    backfill_missing_embeddings,
     embeddings_available,
     reciprocal_rank_fusion,
     refresh_profile_embedding,
@@ -569,10 +568,6 @@ class PersonalAgentEngine:
         semantic_ids: list[UUID] = []
         if embeddings_available(settings) and query_text:
             gateway = self._gateway(sender.id, "embedding_recall")
-            if settings.embedding_backfill_on_search > 0:
-                await backfill_missing_embeddings(
-                    self.db, gateway, settings.embedding_backfill_on_search
-                )
             semantic_ids = await semantic_recall_ids(
                 self.db,
                 gateway,
@@ -1391,10 +1386,8 @@ class PersonalAgentEngine:
             sender = await self.db.get(User, request.sender_id)
             if not sender or not sender.notifications_enabled:
                 return
-            from app.services.notifications import (
-                render_decision_notification,
-                send_incoming_notifications,
-            )
+            from app.services.jobs import enqueue_job
+            from app.services.notifications import render_decision_notification
 
             subject, body = render_decision_notification(
                 sender_name=sender.display_name,
@@ -1402,17 +1395,16 @@ class PersonalAgentEngine:
                 accepted=accepted,
                 recipient_contact=None,
             )
-            asyncio.create_task(
-                send_incoming_notifications(
-                    [
-                        {
-                            "to": sender.email,
-                            "subject": subject,
-                            "body": body,
-                            "user_id": sender.id,
-                        }
-                    ]
-                )
+            await enqueue_job(
+                "notify",
+                [
+                    {
+                        "to": sender.email,
+                        "subject": subject,
+                        "body": body,
+                        "user_id": str(sender.id),
+                    }
+                ],
             )
         except Exception:  # notification failures must never fail the decision
             logger.warning("chat_decision_notification_failed", exc_info=False)
@@ -2232,9 +2224,9 @@ async def enrich_compatibility(request_ids: list[str]) -> None:
         return
     started = time.perf_counter()
     updated = 0
-    async with SessionLocal() as db:
-        engine = PersonalAgentEngine(db=db)
-        for raw_id in request_ids:
+    for raw_id in request_ids:
+        async with SessionLocal() as db:
+            engine = PersonalAgentEngine(db=db)
             try:
                 request = await db.get(IntroductionRequest, UUID(str(raw_id)))
                 if not request or request.compatibility_status == "evaluated":

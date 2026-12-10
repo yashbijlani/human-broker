@@ -26,6 +26,7 @@ from app.models.entities import (
     User,
 )
 from app.services.notifications import send_incoming_notifications
+from app.services.jobs import enqueue_job
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -119,9 +120,9 @@ async def send_chat_message(
     await db.commit()
 
     if engine.notifications:
-        background.add_task(send_incoming_notifications, engine.notifications)
+        background.add_task(enqueue_job, "notify", engine.notifications)
     if engine.pending_compatibility_ids:
-        background.add_task(enrich_compatibility, engine.pending_compatibility_ids)
+        background.add_task(enqueue_job, "enrich", engine.pending_compatibility_ids)
     return result
 
 
@@ -166,9 +167,9 @@ async def stream_chat_message(
             )
             await db.commit()
             if engine.notifications:
-                background.add_task(send_incoming_notifications, engine.notifications)
+                background.add_task(enqueue_job, "notify", engine.notifications)
             if engine.pending_compatibility_ids:
-                background.add_task(enrich_compatibility, engine.pending_compatibility_ids)
+                background.add_task(enqueue_job, "enrich", engine.pending_compatibility_ids)
             await queue.put(("result", result))
         except AppError as exc:
             with contextlib.suppress(Exception):
@@ -405,5 +406,5 @@ async def receive_external_agent_packet(
     await db.commit()
 
     if engine.notifications:
-        background.add_task(send_incoming_notifications, engine.notifications)
+        background.add_task(enqueue_job, "notify", engine.notifications)
     return response

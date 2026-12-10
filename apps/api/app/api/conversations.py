@@ -300,7 +300,7 @@ async def send_message(
         "display_name": current_user.display_name,
     }
     # `mine` is viewer-relative, so each side gets its own serialization.
-    realtime.publish(
+    await realtime.publish(
         [other_id],
         {
             "type": "message",
@@ -309,7 +309,7 @@ async def send_message(
             "sender": sender,
         },
     )
-    realtime.publish(
+    await realtime.publish(
         [current_user.id],
         {
             "type": "message",
