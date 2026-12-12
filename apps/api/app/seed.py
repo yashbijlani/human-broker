@@ -307,7 +307,7 @@ async def seed_demo_data(db: AsyncSession) -> None:
         },
         sender_profile_md=elena_profile.profile_markdown,
         sender_profile_summary=build_profile_summary(
-            elena_profile.profile_markdown, elena_profile.hidden_sections, elena_user.display_name, elena_profile.headline, adult=True
+            elena_profile.profile_markdown, elena_profile.hidden_sections, elena_user.display_name, elena_profile.headline
         ),
         sender_reason=(
             "Elena is optimizing local model inference in Rust and researching verifiable agent memory, "
@@ -349,7 +349,7 @@ async def seed_demo_data(db: AsyncSession) -> None:
         },
         sender_profile_md=marcus_profile.profile_markdown,
         sender_profile_summary=build_profile_summary(
-            marcus_profile.profile_markdown, marcus_profile.hidden_sections, marcus_user.display_name, marcus_profile.headline, adult=True
+            marcus_profile.profile_markdown, marcus_profile.hidden_sections, marcus_user.display_name, marcus_profile.headline
         ),
         sender_reason=(
             "Maya is prototyping local-first AI agents in San Francisco with a strong systems background, "
@@ -390,7 +390,7 @@ async def seed_demo_data(db: AsyncSession) -> None:
         },
         sender_profile_md=elena_profile.profile_markdown,
         sender_profile_summary=build_profile_summary(
-            elena_profile.profile_markdown, elena_profile.hidden_sections, elena_user.display_name, elena_profile.headline, adult=True
+            elena_profile.profile_markdown, elena_profile.hidden_sections, elena_user.display_name, elena_profile.headline
         ),
         sender_reason=(
             "Julian's work on human-in-the-loop AI workflows and Markdown interfaces aligns with Elena's open-source local AI tooling."

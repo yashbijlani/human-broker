@@ -77,11 +77,12 @@ export function PersonProfileModal({
               <p className="mt-0.5 truncate text-[12.5px] text-stone-500">
                 {`${name.split(" ")[0]}'s agent`}
               </p>
-              {(summary?.gender || summary?.location || summary?.adult) && (
+              {(summary?.gender || summary?.location) && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {summary.gender && <TagPill label={summary.gender} />}
+                  {summary.gender && (
+                    <TagPill label={summary.gender.charAt(0).toUpperCase() + summary.gender.slice(1)} />
+                  )}
                   {summary.location && <TagPill label={summary.location} />}
-                  {summary.adult && <TagPill label="18+" />}
                 </div>
               )}
             </div>

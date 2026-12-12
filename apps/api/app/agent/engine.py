@@ -220,13 +220,17 @@ def _profile_summary_snippet(markdown: str, limit: int = 240) -> str:
 def _profile_gender(markdown: str) -> str:
     """A stated gender from `profile.md`; blank when the person never said."""
     match = re.search(
-        r"^\s*gender\s*:\s*(woman|man|non[\s-]?binary|female|male|other)\b",
+        r"^\s*gender\s*:\s*(woman|man|non[\s-]?binary|genderqueer|genderfluid|agender|female|male|other)\b",
         markdown or "",
         re.IGNORECASE | re.MULTILINE,
     )
     if not match:
         return ""
-    return re.sub(r"non[\s-]?binary", "non-binary", match.group(1).lower())
+    raw = re.sub(r"\s+", "-", re.sub(r"non[\s-]?binary", "non-binary", match.group(1).lower()))
+    return {
+        "female": "woman", "male": "man", "non-binary": "other",
+        "genderqueer": "other", "genderfluid": "other", "agender": "other",
+    }.get(raw, raw)
 
 
 def _compact_sender(profile: Profile) -> dict:
@@ -1094,7 +1098,7 @@ class PersonalAgentEngine:
             sender_profile.hidden_sections,
             sender.display_name,
             sender_profile.headline,
-            adult=bool(getattr(sender, "adult_attested_at", None)),
+            
         )
 
         for cand in candidates:
@@ -1136,7 +1140,7 @@ class PersonalAgentEngine:
                 recipient_profile.hidden_sections,
                 recipient.display_name,
                 recipient_profile.headline,
-                adult=bool(getattr(recipient, "adult_attested_at", None)),
+                
             )
 
             intro_req = IntroductionRequest(

@@ -403,7 +403,7 @@ _GENDER_TERMS: dict[str, str] = {
     "woman": "woman", "women": "woman", "female": "woman", "females": "woman",
     "she": "woman", "her": "woman",
     "man": "man", "men": "man", "male": "man", "males": "man",
-    "nonbinary": "non-binary",
+    "nonbinary": "other", "genderqueer": "other", "genderfluid": "other", "agender": "other",
 }
 
 _NEGATORS = frozenset(
@@ -418,7 +418,7 @@ _NEG_SKIP = frozenset(
 )
 
 _CANDIDATE_GENDER_RE = re.compile(
-    r"gender\s*:\s*(woman|women|man|men|non[\s-]?binary|female|male)\b", re.IGNORECASE
+    r"gender\s*:\s*(woman|women|man|men|non[\s-]?binary|genderqueer|genderfluid|agender|other|female|male)\b", re.IGNORECASE
 )
 
 
@@ -430,7 +430,7 @@ def query_genders(query: str) -> set[str]:
         if gender:
             found.add(gender)
     if "non-binary" in query.lower() or "non binary" in query.lower():
-        found.add("non-binary")
+        found.add("other")
     return found
 
 
@@ -440,7 +440,11 @@ def candidate_gender_from_text(candidate_text: str) -> str:
     if not m:
         return ""
     raw = re.sub(r"\s+", "-", m.group(1).lower())
-    return {"female": "woman", "women": "woman", "male": "man", "men": "man"}.get(raw, raw)
+    return {
+        "female": "woman", "women": "woman", "male": "man", "men": "man",
+        "non-binary": "other", "genderqueer": "other", "genderfluid": "other",
+        "agender": "other", "other": "other",
+    }.get(raw, raw)
 
 
 def negated_terms(query: str) -> set[str]:

@@ -30,8 +30,9 @@ from app.models.entities import (
 
 def test_stated_gender_is_read_and_normalised():
     assert _profile_gender("# A\n\n## Summary\nBuilder.\n\nGender: woman\n") == "woman"
-    assert _profile_gender("Gender: Non Binary") == "non-binary"
-    assert _profile_gender("gender: nonbinary") == "non-binary"
+    assert _profile_gender("Gender: Non Binary") == "other"
+    assert _profile_gender("gender: nonbinary") == "other"
+    assert _profile_gender("Gender: female") == "woman"
     assert _profile_gender("Gender: man") == "man"
     # A name is not evidence, and neither is silence.
     assert _profile_gender("# Cleo Ellery\n\n## Summary\nFrontend architect.\n") == ""

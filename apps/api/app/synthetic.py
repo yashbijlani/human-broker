@@ -423,7 +423,7 @@ HEADLINES = [
     "{title_cap} in {city} | {hobby}, {hobby2}, and a long list of unfinished projects.",
 ]
 
-GENDERS = ["woman", "man", "non-binary"]
+GENDERS = ["woman", "man", "other"]
 
 SUMMARIES = [
     "{first} works as a {title} in {city} focused on {field}; {pro_interest}. "

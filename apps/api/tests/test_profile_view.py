@@ -65,16 +65,16 @@ def test_empty_profile_projects_to_empty_sections():
     assert summary["summary"] == ""
 
 
-def test_summary_carries_gender_location_and_adult_tags():
+def test_summary_carries_gender_and_location_tags():
     from app.agent.profile_view import build_profile_summary
 
     md = "# X\n\n## Summary\n\nDesigner.\n\nGender: woman\n\n## Interests & Curiosity\n\n- pottery in Berlin\n"
-    tagged = build_profile_summary(md, [], "X", "Designer", adult=True)
+    tagged = build_profile_summary(md, [], "X", "Designer")
     assert tagged["gender"] == "woman"
     assert tagged["location"] == "Berlin"
-    assert tagged["adult"] is True
-    # Without attestation the pill stays hidden (old snapshots / unattested accounts).
-    plain = build_profile_summary(md, [], "X")
-    assert plain["adult"] is False
+    # Age/attestation is a gate, never a displayed trait.
+    assert "adult" not in tagged
+    # Non-binary and other identities normalise to the single "other" tag value.
+    assert build_profile_summary("# X\n\nGender: non-binary\n", [], "X")["gender"] == "other"
     # No stated gender -> no gender tag value.
     assert build_profile_summary("# X\n\n## Summary\n\nDesigner.\n", [], "X")["gender"] == ""

@@ -52,7 +52,7 @@ Instead of rediscovering who the user is from raw chat logs on every query, the 
 - **Canonical Markdown Sections**:
   - `# <Display Name>`
   - `> <Concise 1-line headline>`
-  - `## Summary` — end with a `Gender: woman` / `Gender: man` / `Gender: non-binary` line when the person has stated it. Never infer gender from a name; leave the line out when unknown.
+  - `## Summary` — end with a `Gender: woman` / `Gender: man` / `Gender: other` line when the person has stated it (use "other" for non-binary and any other identity). Never infer gender from a name; leave the line out when unknown.
   - `## Background & Skills`
   - `## Interests & Curiosity`
   - `## Current Goals`

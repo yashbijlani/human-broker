@@ -36,7 +36,6 @@ def build_profile_summary(
     max_items: int = 8,
     max_item_len: int = 240,
     max_summary_len: int = 400,
-    adult: bool = False,
 ) -> dict:
     hidden = {heading.strip().lower() for heading in (hidden_sections or []) if heading.strip()}
     sections: list[ProfileSection] = []
@@ -75,11 +74,10 @@ def build_profile_summary(
         "headline": _clip(headline or "", 240),
         "summary": summary,
         "sections": [{"title": s.title, "items": s.items} for s in sections],
-        # Discord-style header tags. Gender/location come from the stated profile facts;
-        # `adult` is the attestation flag only — the date of birth itself never leaves the server.
+        # Discord-style header tags, from the stated profile facts only. Age/attestation
+        # stays server-side: the 18+ gate is enforced, never displayed as a profile trait.
         "gender": candidate_gender_from_text(markdown or ""),
         "location": extract_location(markdown or "") or "",
-        "adult": bool(adult),
     }
 
 # Short, human labels for the "what are they here for" line. The shared summary is free text
