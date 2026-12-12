@@ -17,7 +17,7 @@ Stack: React 19 + TypeScript + Vite + Tailwind/shadcn (`apps/web`), FastAPI + SQ
 | Piece | Where |
 |---|---|
 | Frontend | https://nameone.vercel.app (Vercel, project `human-broker`, auto-deploys on push) |
-| API | https://nameone-api.onrender.com (Render, Docker, Virginia, migrations on boot; deployed by CI via a scoped Render deploy hook after tests pass) |
+| API | https://human-broker-api.onrender.com (Render, Docker, Virginia, migrations on boot; deployed by CI via a scoped Render deploy hook after tests pass) |
 | Database | Supabase Postgres, project `xcytgbkvdtkkrtzhklry`, `us-east-1`, pooler :6543 |
 | Auth | **Google via Supabase Auth** (PKCE) + local email/password |
 
