@@ -650,6 +650,34 @@ class PersonalAgentEngine:
                 if len(rows) >= 10:
                     break
 
+        # People who already wrote to this user are always checked, priority first:
+        # if they match the ask they top the shortlist (see the sort tier below).
+        incoming_sender_ids = set(
+            (
+                await self.db.scalars(
+                    select(IntroductionRequest.sender_id).where(
+                        IntroductionRequest.recipient_id == sender.id,
+                        IntroductionRequest.status == "pending",
+                    )
+                )
+            ).all()
+        )
+        if incoming_sender_ids:
+            present_ids = {user.id for user, _ in rows}
+            missing_incoming = [uid for uid in incoming_sender_ids if uid not in present_ids]
+            if missing_incoming:
+                fetched = (
+                    await self.db.execute(
+                        select(User, Profile)
+                        .join(Profile, Profile.user_id == User.id)
+                        .where(User.id.in_(missing_incoming))
+                    )
+                ).all()
+                for user, profile in fetched:
+                    if user.id not in present_ids:
+                        rows.append((user, profile))
+                        present_ids.add(user.id)
+
         other_users = [user for user, _ in rows]
         other_profiles = {profile.user_id: profile for _, profile in rows}
 
@@ -728,12 +756,19 @@ class PersonalAgentEngine:
                     "query_relevant": score.get("query_relevant", False),
                     "location_match": score["location_match"],
                     "already_requested": candidate_user.id in existing_recipient_ids,
+                    "already_incoming": candidate_user.id in incoming_sender_ids,
                 }
             )
 
-        # Sort by fresh first, then heuristic_score descending (location match breaks ties)
+        # Sort by matching-incoming first, then fresh, then heuristic_score descending
+        # (location match breaks ties).
         scored_candidates.sort(
-            key=lambda c: (not c["already_requested"], c["heuristic_score"], c["location_match"]),
+            key=lambda c: (
+                bool(c.get("already_incoming") and c["query_relevant"]),
+                not c["already_requested"],
+                c["heuristic_score"],
+                c["location_match"],
+            ),
             reverse=True,
         )
 
@@ -831,7 +866,11 @@ class PersonalAgentEngine:
                 if len(selected) >= limit:
                     break
 
-        selected.sort(key=lambda x: x["match_score"], reverse=True)
+        def _incoming_tier(item: dict) -> int:
+            cand = by_id.get(item["recipient_user_id"])
+            return 0 if cand and cand.get("already_incoming") else 1
+
+        selected.sort(key=lambda x: (_incoming_tier(x), -x["match_score"]))
 
         # Guarantee the strongest lexical match is always offered, so recall does not depend
         # on how the model ordered its shortlist. Humans can still deselect it at approval.
@@ -852,7 +891,7 @@ class PersonalAgentEngine:
                     "sender_reason": _short_reason(strongest),
                 }
             )
-            selected.sort(key=lambda x: x["match_score"], reverse=True)
+            selected.sort(key=lambda x: (_incoming_tier(x), -x["match_score"]))
 
         # The strongest lexical match may have been added after the model's shortlist;
         # trim back to the requested number without dropping it.

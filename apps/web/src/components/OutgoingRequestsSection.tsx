@@ -70,9 +70,6 @@ export function OutgoingRequestsSection({
           <h2 className="text-lg font-semibold tracking-tight text-stone-900">
             Introductions you&apos;ve sent
           </h2>
-          <p className="mt-0.5 text-[13px] text-stone-500">
-            Your agent makes the first move. The other person decides.
-          </p>
         </div>
         {totalCount > 0 && (
           <span className="shrink-0 text-[13px] text-stone-500">
@@ -111,21 +108,22 @@ export function OutgoingRequestsSection({
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                  <Avatar
-                    name={req.recipient_name}
-                    userId={req.recipient_id}
-                    version={req.recipient_avatar_version}
-                    className="h-10 w-10 text-[13px]"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setProfileRequest(req)}
+                    aria-label={`View ${req.recipient_name}'s profile`}
+                    className="shrink-0 cursor-pointer rounded-full transition-transform hover:scale-105"
+                  >
+                    <Avatar
+                      name={req.recipient_name}
+                      userId={req.recipient_id}
+                      version={req.recipient_avatar_version}
+                      className="h-10 w-10 text-[13px]"
+                    />
+                  </button>
                   <div className="min-w-0">
                     <h3 className="text-[15px] font-semibold text-stone-900">
-                      <button
-                        type="button"
-                        onClick={() => setProfileRequest(req)}
-                        className="text-left decoration-stone-300 underline-offset-4 hover:underline"
-                      >
-                        {req.recipient_name}
-                      </button>
+                      {req.recipient_name}
                     </h3>
                     <p className="mt-0.5 text-[13px] text-stone-500">
                       You asked for{" "}
@@ -190,11 +188,6 @@ export function OutgoingRequestsSection({
         avatarVersion={profileRequest?.recipient_avatar_version}
         summary={profileRequest?.recipient_profile_summary}
         reason={profileRequest?.sender_reason}
-        reasonLabel={
-          profileRequest
-            ? `Why your agent picked ${firstName(profileRequest.recipient_name)}`
-            : undefined
-        }
       />
     </div>
   );

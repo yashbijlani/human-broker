@@ -2,7 +2,6 @@ import React, { useEffect } from "react";
 import { X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { type SharedProfileSummary } from "@/lib/api";
-import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
 interface PersonProfileModalProps {
   open: boolean;
@@ -12,7 +11,6 @@ interface PersonProfileModalProps {
   avatarVersion?: number;
   summary?: SharedProfileSummary | null;
   reason?: string;
-  reasonLabel?: string;
 }
 
 function TagPill({ label }: { label: string }) {
@@ -32,7 +30,6 @@ export function PersonProfileModal({
   avatarVersion = 0,
   summary,
   reason,
-  reasonLabel,
 }: PersonProfileModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -45,9 +42,9 @@ export function PersonProfileModal({
 
   if (!open) return null;
 
-  const hasSummary = Boolean(
-    summary && (summary.summary || summary.headline || summary.sections?.length),
-  );
+  // The modal shows the short public description only. The person's full
+  // profile stays on the server; sections are never rendered for others.
+  const shortDescription = reason || summary?.summary || "";
 
   return (
     <div
@@ -98,24 +95,21 @@ export function PersonProfileModal({
         </div>
 
         <div className="overflow-y-auto px-5 py-4">
-          {hasSummary ? (
-            <ProfileSummaryView summary={summary} />
+          {summary?.headline && (
+            <p className="text-[13px] italic text-stone-500">{summary.headline}</p>
+          )}
+          {shortDescription ? (
+            <p
+              className={`text-[13.5px] leading-relaxed text-stone-800 ${
+                summary?.headline ? "mt-2" : ""
+              }`}
+            >
+              {shortDescription}
+            </p>
           ) : (
             <p className="text-[13.5px] leading-relaxed text-stone-500">
-              {name} hasn&apos;t shared a summary yet. Their agent&apos;s note below is what
-              they chose to say.
+              {name} hasn&apos;t shared a description yet.
             </p>
-          )}
-
-          {reason && (
-            <div className="mt-5 border-t border-stone-100 pt-4">
-              <p className="text-[11.5px] font-medium text-stone-400">
-                {reasonLabel ?? "Why the agent reached out"}
-              </p>
-              <p className="mt-1 text-[13px] leading-relaxed text-stone-600">
-                {reason}
-              </p>
-            </div>
           )}
         </div>
       </div>

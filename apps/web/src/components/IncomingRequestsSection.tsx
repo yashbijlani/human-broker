@@ -18,10 +18,6 @@ interface IncomingRequestsSectionProps {
   onReport: (userId: string, displayName: string) => void;
 }
 
-function firstName(name: string): string {
-  return name.split(/\s+/)[0] ?? name;
-}
-
 // The evaluator often opens with a label like "High technical synergy (92%):" — the score
 // is already in the header, so the sentence reads better without it.
 function humanizeExplanation(text: string): string {
@@ -93,9 +89,6 @@ export function IncomingRequestsSection({
           <h2 className="text-lg font-semibold tracking-tight text-stone-900">
             Introductions for you
           </h2>
-          <p className="mt-0.5 text-[13px] text-stone-500">
-            People whose agent thought you two should meet. Nothing is hidden.
-          </p>
         </div>
         {requests.length > 0 && (
           <span className="hidden shrink-0 text-[13px] text-stone-500 sm:inline">
@@ -137,21 +130,22 @@ export function IncomingRequestsSection({
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3.5">
-                    <Avatar
-                      name={req.sender_name}
-                      userId={req.sender_id}
-                      version={req.sender_avatar_version}
-                      className="h-10 w-10 text-[13px]"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setProfileRequest(req)}
+                      aria-label={`View ${req.sender_name}'s profile`}
+                      className="shrink-0 cursor-pointer rounded-full transition-transform hover:scale-105"
+                    >
+                      <Avatar
+                        name={req.sender_name}
+                        userId={req.sender_id}
+                        version={req.sender_avatar_version}
+                        className="h-10 w-10 text-[13px]"
+                      />
+                    </button>
                     <div className="min-w-0">
                       <h3 className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-stone-900">
-                        <button
-                          type="button"
-                          onClick={() => setProfileRequest(req)}
-                          className="text-left decoration-stone-300 underline-offset-4 hover:underline"
-                        >
-                          {req.sender_name}
-                        </button>
+                        {req.sender_name}
                       </h3>
                       {headline && (
                         <p className="mt-0.5 line-clamp-2 text-[13px] text-stone-500">
@@ -212,16 +206,6 @@ export function IncomingRequestsSection({
                   </button>
                 )}
 
-                {req.sender_looking_for && req.sender_looking_for.length > 0 && (
-                  <p className="mt-4 border-t border-stone-100 pt-3 text-[12.5px] text-stone-500">
-                    {firstName(req.sender_name)} is open to{" "}
-                    <span className="text-stone-700">
-                      {req.sender_looking_for.join(", ")}
-                    </span>
-                    .
-                  </p>
-                )}
-
                 {req.status === "accepted" && req.counterparty_contact && (
                   <div className="mt-3 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[13px] text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
                     <span className="text-emerald-700 dark:text-emerald-300">
@@ -270,11 +254,6 @@ export function IncomingRequestsSection({
         avatarVersion={profileRequest?.sender_avatar_version}
         summary={profileRequest?.sender_profile_summary}
         reason={profileRequest?.sender_reason}
-        reasonLabel={
-          profileRequest
-            ? `Why ${firstName(profileRequest.sender_name)}'s agent reached out`
-            : undefined
-        }
       />
     </div>
   );

@@ -244,3 +244,70 @@ async def test_private_sections_never_reach_the_ranking_prompt(monkeypatch):
         assert "Touring musician" in prompt
     finally:
         await _delete_users(user_ids)
+
+
+@pytest.mark.asyncio
+async def test_matching_incoming_sender_tops_the_shortlist(monkeypatch):
+    """A pending-incoming sender who matches the ask outranks a stronger stranger."""
+    await db_engine.dispose()
+    monkeypatch.setattr("app.agent.engine.embeddings_available", lambda _settings: False)
+
+    async with SessionLocal() as db:
+        sender = await _provision(db, "Inbox Owner")
+        incoming = await _provision(db, "Already Wrote")
+        stranger = await _provision(db, "Strong Stranger")
+
+        incoming_profile = await db.scalar(
+            select(Profile).where(Profile.user_id == incoming.id)
+        )
+        incoming_profile.profile_markdown = (
+            "# Already Wrote\n> Musician in Berlin\n\n## Summary\nMusician in Berlin.\n"
+        )
+        stranger_profile = await db.scalar(
+            select(Profile).where(Profile.user_id == stranger.id)
+        )
+        stranger_profile.profile_markdown = (
+            "# Strong Stranger\n> Musician in Berlin\n\n## Summary\n"
+            "Touring musician and singer songwriter in Berlin who plays in a band "
+            "and composes music for films in Berlin.\n"
+        )
+        db.add(
+            IntroductionRequest(
+                sender_id=incoming.id,
+                recipient_id=sender.id,
+                sender_name=incoming.display_name,
+                sender_agent_handle=incoming.agent_handle,
+                recipient_name=sender.display_name,
+                recipient_agent_handle=sender.agent_handle,
+                search_intent="meet musicians",
+                search_criteria={},
+                sender_profile_md=incoming_profile.profile_markdown,
+                sender_reason="reason",
+                sender_match_score=80,
+                compatibility_score=80,
+                compatibility_explanation="x",
+                compatibility_breakdown={},
+                compatibility_status="evaluated",
+                status="pending",
+            )
+        )
+        await db.flush()
+
+        engine = PersonalAgentEngine(db=db)
+        sender_profile = await engine.ensure_profile(sender)
+        stub = _StubGateway()
+        monkeypatch.setattr(PersonalAgentEngine, "_gateway", lambda self, _uid, _op: stub)
+
+        criteria = build_search_criteria("musicians in Berlin")
+        candidates, _summary = await engine.discover_and_rank_candidates(
+            sender=sender, sender_profile=sender_profile, criteria=criteria
+        )
+        await db.rollback()
+        user_ids = [sender.id, incoming.id, stranger.id]
+
+    try:
+        ids = [c["recipient_user_id"] for c in candidates]
+        assert str(incoming.id) in ids
+        assert ids[0] == str(incoming.id)
+    finally:
+        await _delete_users(user_ids)
