@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent.profile_view import build_profile_summary
 from app.agent.protocol import ProfileStructuredData
 from app.agent.wiki import (
     PersistentWikiStore,
@@ -125,7 +126,7 @@ DEMO_USERS_SPEC = [
         "headline": "Applied ML researcher & founder building open-source edge inference and scientific AI",
         "summary": (
             "Elena holds a PhD in probabilistic machine learning and is building open-source tooling for "
-            "structured LLM reasoning and efficient local inference in Rust and PyTorch."
+            "structured LLM reasoning and efficient local inference in Rust and PyTorch, based in Berlin.\n\nGender: woman"
         ),
         "profile_approved": True,
         "structured": ProfileStructuredData(
@@ -305,6 +306,9 @@ async def seed_demo_data(db: AsyncSession) -> None:
             "desired_goals": ["research & engineering collaboration"],
         },
         sender_profile_md=elena_profile.profile_markdown,
+        sender_profile_summary=build_profile_summary(
+            elena_profile.profile_markdown, elena_profile.hidden_sections, elena_user.display_name, elena_profile.headline, adult=True
+        ),
         sender_reason=(
             "Elena is optimizing local model inference in Rust and researching verifiable agent memory, "
             "which strongly complements Maya's systems engineering work on Karpathy-style LLM Wikis."
@@ -344,6 +348,9 @@ async def seed_demo_data(db: AsyncSession) -> None:
             "desired_goals": ["early-stage startup exploration"],
         },
         sender_profile_md=marcus_profile.profile_markdown,
+        sender_profile_summary=build_profile_summary(
+            marcus_profile.profile_markdown, marcus_profile.hidden_sections, marcus_user.display_name, marcus_profile.headline, adult=True
+        ),
         sender_reason=(
             "Maya is prototyping local-first AI agents in San Francisco with a strong systems background, "
             "fitting Marcus's focus on backing developer-first and agent infrastructure founders."
@@ -382,6 +389,9 @@ async def seed_demo_data(db: AsyncSession) -> None:
             "keywords": ["design", "interfaces", "ai", "markdown"],
         },
         sender_profile_md=elena_profile.profile_markdown,
+        sender_profile_summary=build_profile_summary(
+            elena_profile.profile_markdown, elena_profile.hidden_sections, elena_user.display_name, elena_profile.headline, adult=True
+        ),
         sender_reason=(
             "Julian's work on human-in-the-loop AI workflows and Markdown interfaces aligns with Elena's open-source local AI tooling."
         ),

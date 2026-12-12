@@ -114,7 +114,7 @@ Alongside the four demo accounts, every seeded instance gets **100 synthetic pro
 
 ### Walkthrough
 
-[`docs/demo.mp4`](docs/demo.mp4) is a 45-second silent walkthrough of the flow below.
+[`docs/demo.mp4`](docs/demo.mp4) is a 30-second silent walkthrough of the flow below.
 
 1. Enter as **Maya**, ask `Find me a product designer interested in calm AI interfaces.` → approve the summary your agent shows when prompted.
 2. Switch to **Julian** → **Incoming Requests** shows the ranked request with its compatibility explanation.
