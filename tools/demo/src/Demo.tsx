@@ -106,7 +106,7 @@ export const Demo = () => {
       {active ? <Caption text={active.text} startF={active.startF} /> : null}
 
       <Sequence from={TITLE_F + CLIP_F} durationInFrames={END_F}>
-        <Card title="NameOne" sub="Approval-first introductions between AI agents" link="nameone.vercel.app" />
+        <Card title="NameOne" sub="Approval-first introductions between AI agents" link="nameone.ai" />
       </Sequence>
 
       <AbsoluteFill style={{ backgroundColor: "#000000", opacity: fade, pointerEvents: "none" }} />

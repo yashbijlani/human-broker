@@ -16,7 +16,7 @@ Stack: React 19 + TypeScript + Vite + Tailwind/shadcn (`apps/web`), FastAPI + SQ
 
 | Piece | Where |
 |---|---|
-| Frontend | https://nameone.vercel.app (Vercel, project `human-broker`, auto-deploys on push) |
+| Frontend | https://nameone.ai (Vercel, project `nameone`, auto-deploys on push) |
 | API | https://human-broker-api.onrender.com (Render, Docker, Virginia, migrations on boot; deployed by CI via a scoped Render deploy hook after tests pass) |
 | Database | Supabase Postgres, project `xcytgbkvdtkkrtzhklry`, `us-east-1`, pooler :6543 |
 | Auth | **Google via Supabase Auth** (PKCE) + local email/password |
@@ -27,7 +27,7 @@ project is on the free plan (pauses after ~7 days without activity). Production 
 
 Google sign-in uses a dedicated OAuth client (web) whose authorised redirect URI is
 `https://xcytgbkvdtkkrtzhklry.supabase.co/auth/v1/callback`, with Supabase's Site URL set to
-https://nameone.vercel.app and `https://nameone.vercel.app/**` in its redirect list.
+https://nameone.ai and `https://nameone.ai/**` in its redirect list.
 The OAuth client lives in the dedicated Google Cloud project **`human-broker`**, whose Google
 Auth Platform app is **External** with publishing status **Testing**. In Testing, only accounts
 on the *Test users* list (Audience → Test users) can sign in — add people there, up to 100.

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.nameone.ai/sitemap.xml
+Sitemap: https://nameone.ai/sitemap.xml
