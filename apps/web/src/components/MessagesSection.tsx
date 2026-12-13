@@ -168,7 +168,7 @@ export function MessagesSection({
         <div className="px-4 py-4">
           <h2 className="text-[15px] font-semibold tracking-tight">Messages</h2>
           <p className="mt-0.5 text-[12px] text-stone-500">
-            People you agreed to meet.
+            People you matched with.
           </p>
         </div>
         {loading && conversations.length === 0 ? (
@@ -204,9 +204,6 @@ export function MessagesSection({
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-[13px] font-medium text-stone-900">
                         {item.person.display_name}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-stone-400">
-                        {formatWhen(item.last_message_at)}
                       </span>
                     </span>
                     <span className="mt-0.5 block truncate text-[12px] text-stone-500">
@@ -275,11 +272,18 @@ export function MessagesSection({
               className="min-h-0 flex-1 overflow-y-auto px-4 py-5"
             >
               <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+                {selected?.matched_at && (
+                  <p className="flex justify-center">
+                    <span className="rounded-full bg-stone-100 dark:bg-stone-800 px-3 py-1 text-[11px] text-stone-600 dark:text-stone-300">
+                      Matched {formatWhen(selected.matched_at)}
+                    </span>
+                  </p>
+                )}
                 {loadingThread ? (
                   <p className="text-center text-[13px] text-stone-500">Opening…</p>
                 ) : messages.length === 0 ? (
                   <p className="text-center text-[13px] text-stone-500">
-                    You both said yes. Say something.
+                    Say hello.
                   </p>
                 ) : (
                   messages.map((message) => (

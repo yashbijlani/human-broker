@@ -722,9 +722,6 @@ export function App() {
             <div className="truncate text-sm font-semibold tracking-tight">
               NameOne
             </div>
-            <div className="truncate text-[11px] text-stone-500">
-              {user.agent_name}
-            </div>
           </div>
         </div>
 

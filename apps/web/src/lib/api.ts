@@ -26,6 +26,7 @@ export interface ConversationItem {
   person: ConversationPerson;
   last_message: string;
   last_message_at: string;
+  matched_at: string;
   unread: number;
 }
 

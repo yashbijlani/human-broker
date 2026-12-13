@@ -201,7 +201,12 @@ DOMAIN_TAXONOMY: dict[str, dict[str, tuple[str, ...]]] = {
         "weak": ("hardware", "sensors", "robot"),
     },
     "music_arts": {
-        "strong": ("musician", "band", "composer", "songwriter", "singer", "album", "discography", "ensemble"),
+        "strong": (
+            "musician", "band", "composer", "songwriter", "singer", "album", "discography",
+            "ensemble", "guitar", "guitarist", "piano", "pianist", "violin", "violinist",
+            "cello", "drums", "drummer", "bassist", "trumpet", "saxophone", "clarinet",
+            "flute", "vocalist", "singing", "choir", "orchestra", "producer",
+        ),
         "weak": ("music", "audio", "synthesizer", "concert", "sound", "arts", "performance", "creative"),
     },
 }
@@ -399,6 +404,25 @@ FILLER_TERMS = frozenset(
     }
 )
 
+# Stems so generic they are never evidence of relevance or worth showing as a match:
+# "anyone who plays guitar" must match on guitar, not on play.
+GENERIC_VERB_TERMS = frozenset(
+    {
+        "play", "like", "love", "enjoy", "find", "meet", "look", "make", "want",
+        "interest", "interested", "get", "go", "watch", "listen", "read",
+    }
+)
+
+# A category word in the query ("musicians") does not need the literal word in the profile:
+# anyone in the domain with a concrete sibling term (guitar, pianist, choir) answers it.
+DOMAIN_CATEGORY_TERMS = {
+    "music_arts": frozenset({"musician", "music", "musicians"}),
+    "writing_publishing": frozenset({"writer", "author", "poet"}),
+    "film_media": frozenset({"filmmaker", "actor", "director"}),
+    "visual_arts": frozenset({"artist", "painter", "illustrator"}),
+}
+
+
 _GENDER_TERMS: dict[str, str] = {
     "woman": "woman", "women": "woman", "female": "woman", "females": "woman",
     "she": "woman", "her": "woman",
@@ -581,9 +605,12 @@ def score_candidate_profile(
         goals_text = " ".join(candidate_structured.get("goals") or [])
         looking_text = " ".join(candidate_structured.get("looking_for") or [])
 
-        skill_hits = len(query_norm & extract_normalized_terms(skills_text))
-        interest_hits = len(query_norm & extract_normalized_terms(interests_text))
-        goal_hits = len(query_norm & extract_normalized_terms(goals_text))
+        # Section hits are relevance evidence too, so filler/generic query words
+        # ("anyone", "plays") must not count — only concrete terms do.
+        section_query_terms = query_norm - set(FILLER_TERMS) - set(GENERIC_VERB_TERMS)
+        skill_hits = len(section_query_terms & extract_normalized_terms(skills_text))
+        interest_hits = len(section_query_terms & extract_normalized_terms(interests_text))
+        goal_hits = len(section_query_terms & extract_normalized_terms(goals_text))
         query_section_hits = skill_hits + interest_hits + goal_hits
         section_pts += min(18, skill_hits * 4 + interest_hits * 3 + goal_hits * 3)
 
@@ -634,7 +661,29 @@ def score_candidate_profile(
     # The reciprocal `looking_for` bonus and profile-to-profile overlap are query-independent:
     # they make two people "compatible" but do not mean they answer what was asked. Counting
     # them here made every candidate relevant and let a skateboard search dispatch designers.
-    matched_terms = [t for t in matched_terms if t not in q_negated]
+    matched_terms = [
+        t
+        for t in matched_terms
+        if t not in q_negated
+        and t not in GENERIC_VERB_TERMS
+        and t not in FILLER_TERMS
+    ]
+    # Category query: surface the sibling term the candidate actually has.
+    category_hit = False
+    for domain_name, category_terms in DOMAIN_CATEGORY_TERMS.items():
+        if query_norm & category_terms and domain_name in cand_domains:
+            siblings = sorted(
+                (set(DOMAIN_TAXONOMY.get(domain_name, {}).get("strong", ())) & (cand_norm | cand_raw))
+                - set(GENERIC_VERB_TERMS)
+            )
+            # Domain membership alone is too weak (weak terms like "creative" match everyone);
+            # a concrete sibling — an instrument, a role — is the evidence.
+            if siblings:
+                category_hit = True
+                for sibling in siblings:
+                    if sibling not in matched_terms and len(matched_terms) < 6:
+                        matched_terms.append(sibling)
+            break
     positive_exact = [t for t in exact_overlap if t not in q_negated]
     positive_stem = [t for t in stem_only_hits if t not in q_negated]
     section_hits_adj = max(0, query_section_hits - len(negated_hit_terms))
@@ -645,7 +694,10 @@ def score_candidate_profile(
     # The city name and gender words appear as ordinary keywords too; they must not count
     # as evidence for the *trait* being searched for ("jazz in Berlin" vs a Berlin baker).
     text_hit = bool(
-        (set(positive_exact) | set(positive_stem)) - loc_tokens - set(_GENDER_TERMS)
+        (set(positive_exact) | set(positive_stem))
+        - loc_tokens
+        - set(_GENDER_TERMS)
+        - set(GENERIC_VERB_TERMS)
         or section_hits_adj
     )
     concrete_terms = (
@@ -657,7 +709,7 @@ def score_candidate_profile(
     elif ctx.browse:
         # No filter was asked for ("3 random people"): anyone in the pool answers the query.
         query_relevant = True
-    elif text_hit or gender_hit:
+    elif text_hit or gender_hit or category_hit:
         query_relevant = True
     elif not concrete_terms:
         # Only a location/domain/gender was specified, so those alone can make a match.

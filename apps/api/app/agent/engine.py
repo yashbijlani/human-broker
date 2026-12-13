@@ -142,22 +142,44 @@ def _trim_sentences(text: str, max_sentences: int = 2) -> str:
 
 
 def _short_reason(cand: dict) -> str:
-    """One grounded clause: what they do, plus the query terms they actually match."""
-    headline = (cand.get("headline") or "").strip().rstrip(".")
-    terms = [
-        t
-        for t in cand.get("matched_terms") or []
-        if t.lower() not in _REASON_STOPWORDS and len(t) >= 4
-    ][:2]
-    if headline and terms:
-        reason = f"{headline}. Also mentions {', '.join(terms)}."
-    elif headline:
-        reason = f"{headline}."
-    elif terms:
-        reason = f"Shares your interest in {', '.join(terms)}."
-    else:
-        reason = "Overlaps with what you said you're looking for."
-    return reason[:180]
+    """One grounded sentence: confirmed location, then the concrete terms that matched."""
+    from app.agent.text import GENERIC_VERB_TERMS, extract_location, normalize_term
+
+    confirmation = extract_location(cand.get("profile_markdown", ""))
+    seen: set[str] = set()
+    terms: list[str] = []
+    for term in cand.get("matched_terms") or []:
+        key = normalize_term(term)
+        if not key or key in seen or key in GENERIC_VERB_TERMS:
+            continue
+        seen.add(key)
+        terms.append(term.strip())
+    if confirmation and terms:
+        return f"Based in {confirmation}; also mentions {', '.join(terms[:3])}."
+    if confirmation:
+        return f"Based in {confirmation}."
+    if terms:
+        return f"Mentions {', '.join(terms[:3])}."
+    return "Profile overlaps with what you asked for."
+
+    confirmation = extract_location(candidate_text)
+    seen: set[str] = set()
+    terms: list[str] = []
+    for term in matched_terms:
+        key = normalize_term(term)
+        if not key or key in seen or key in GENERIC_VERB_TERMS:
+            continue
+        seen.add(key)
+        terms.append(term.strip())
+    if confirmation and terms:
+        return (
+            f"Based in {confirmation}; also mentions {', '.join(terms[:3])}."
+        )
+    if confirmation:
+        return f"Based in {confirmation}."
+    if terms:
+        return f"Mentions {', '.join(terms[:3])}."
+    return "Profile overlaps with what you asked for."
 
 
 # Chat history is a log, not the model's memory (only the last few turns are sent). Keep it

@@ -157,17 +157,23 @@ async def list_conversations(
         other = people.get(_other_id(row, current_user.id))
         if not other or UUID(other["id"]) in blocked:
             continue
+        activity = row.last_message_at or latest_at.get(row.id) or row.created_at
+        activity_candidates = [
+            value for value in (row.last_message_at, latest_at.get(row.id)) if value is not None
+        ]
+        if activity_candidates:
+            activity = max([row.created_at, *activity_candidates])
         items.append(
             {
                 "id": str(row.id),
                 "person": other,
                 "last_message": previews.get(row.id, ""),
-                "last_message_at": (
-                    row.last_message_at or latest_at.get(row.id) or row.created_at
-                ).isoformat(),
+                "last_message_at": activity.isoformat(),
+                "matched_at": row.created_at.isoformat(),
                 "unread": int(unread.get(row.id, 0)),
             }
         )
+    items.sort(key=lambda item: item["last_message_at"], reverse=True)
     return {
         "conversations": items,
         "unread_total": sum(item["unread"] for item in items),

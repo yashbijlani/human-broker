@@ -24,14 +24,6 @@ function humanizeExplanation(text: string): string {
   return text.replace(/^[^:()]{2,80}\(\s*\d{1,3}\s*%\)\s*:\s*/, "");
 }
 
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 const statusStyles: Record<string, string> = {
   pending:
@@ -218,7 +210,6 @@ export function IncomingRequestsSection({
                 )}
 
                 <div className="mt-3 flex items-center justify-between gap-3 text-[12px] text-stone-400">
-                  <span>Received {formatWhen(req.created_at)}</span>
                   <button
                     type="button"
                     onClick={() => onReport(req.sender_id, req.sender_name)}

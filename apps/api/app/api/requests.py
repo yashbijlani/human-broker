@@ -33,6 +33,22 @@ router = APIRouter(prefix="/requests", tags=["requests"])
 class RespondRequestPayload(BaseModel):
     decision: str
 
+def _merge_profile_tags(summary, markdown: str, display_name: str = "") -> dict:
+    """Rows dispatched before gender/location tags existed carry an older snapshot.
+
+    Rebuild only the missing tags from the frozen profile text so every card shows them.
+    """
+    if not isinstance(summary, dict):
+        summary = {}
+    if summary.get("gender") and summary.get("location"):
+        return summary
+    fresh = build_profile_summary(markdown or "", [], display_name)
+    merged = dict(summary)
+    for key in ("gender", "location"):
+        if not merged.get(key) and fresh.get(key):
+            merged[key] = fresh[key]
+    return merged
+
 
 def _serialize_request(
     r: IntroductionRequest,
@@ -47,8 +63,8 @@ def _serialize_request(
     own words, but returning the recipient's judgement to them would leak another person's
     notes and let a score be gamed by iterating searches.
     """
-    sender_summary = r.sender_profile_summary or build_profile_summary(
-        r.sender_profile_md, [], r.sender_name
+    sender_summary = _merge_profile_tags(
+        r.sender_profile_summary, r.sender_profile_md, r.sender_name
     )
     payload = {
         "id": str(r.id),
@@ -77,7 +93,11 @@ def _serialize_request(
         payload["search_intent"] = r.search_intent
         payload["search_criteria"] = r.search_criteria or {}
         # The person they reached out to, so the sender can read who they were introduced to.
-        payload["recipient_profile_summary"] = r.recipient_profile_summary or {}
+        payload["recipient_profile_summary"] = _merge_profile_tags(
+            r.recipient_profile_summary,
+            getattr(r, "recipient_profile_md", "") or "",
+            r.recipient_name,
+        )
     if r.recipient_id == viewer_id:
         payload.update(
             {

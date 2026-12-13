@@ -137,16 +137,17 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
             <h2 className="text-sm font-medium text-stone-900">
               {mode === "login" ? "Sign in with account" : "Create your personal agent"}
             </h2>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setMode(mode === "login" ? "signup" : "login");
                 setError(null);
               }}
-              className="text-xs text-stone-600 hover:text-stone-900 underline underline-offset-4"
             >
-              {mode === "login" ? "Need an account? Sign up" : "Already have an account? Sign in"}
-            </button>
+              {mode === "login" ? "Sign up" : "Sign in"}
+            </Button>
           </div>
 
           {error && (
