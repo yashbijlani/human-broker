@@ -209,7 +209,7 @@ export function MessagesSection({
   return (
     <div className="flex h-full min-h-0">
       <div
-        className={`w-full shrink-0 overflow-y-auto border-r border-stone-300/70 bg-stone-100 dark:border-stone-600/40 dark:bg-stone-200 md:w-80 ${
+        className={`w-full shrink-0 overflow-y-auto border-r border-stone-300/70 bg-stone-100 dark:border-stone-300/40 dark:bg-stone-200 md:w-80 ${
           selected ? "hidden md:block" : "block"
         }`}
       >
@@ -238,13 +238,13 @@ export function MessagesSection({
                 <button
                   type="button"
                   onClick={() => void openThread(item.id)}
-                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-stone-200/70 dark:hover:bg-stone-300 ${
+                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-stone-200/70 dark:hover:bg-stone-300/70 ${
                     item.id === selectedId
                       ? "bg-stone-200 dark:bg-stone-300"
                       : item.unread > 0
                         ? "bg-white dark:bg-stone-300/70"
                         : !item.last_message
-                          ? "bg-stone-200/50 dark:bg-stone-200/50"
+                          ? "bg-stone-200/50 dark:bg-stone-300/35"
                           : ""
                   }`}
                 >

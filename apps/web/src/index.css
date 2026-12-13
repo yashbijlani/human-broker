@@ -4,10 +4,11 @@
 
 @layer base {
   :root {
-    /* Warm paper, not white: a peach-tinted off-white keeps a long reading session calm. */
-    --background: 34 38% 96.5%;
+    /* Warm paper. One hue family (hsl ~24-40, low saturation as steps deepen),
+       lightness stepped evenly so surfaces separate by value, not by tint. */
+    --background: 36 34% 96%;
     --foreground: 24 12% 11%;
-    --card: 33 38% 98%;
+    --card: 38 38% 98%;
     --card-foreground: 24 12% 11%;
     --primary: 24 12% 12%;
     --primary-foreground: 38 30% 97%;
@@ -17,55 +18,57 @@
     --muted-foreground: 26 9% 42%;
     --accent: 32 30% 91.5%;
     --accent-foreground: 24 12% 13%;
-    --border: 29 22% 85%;
+    --border: 32 22% 85%;
     --input: 30 18% 84%;
     --ring: 24 12% 15%;
     --radius: 0.625rem;
 
-    --surface: 252 248 241;
-    --stone-50: 251 246 238;
-    --stone-100: 245 237 226;
-    --stone-200: 233 222 208;
-    --stone-300: 215 201 185;
-    --stone-400: 134 120 106;
-    --stone-500: 108 96 85;
-    --stone-600: 89 80 71;
-    --stone-700: 69 62 55;
-    --stone-800: 42 38 34;
-    --stone-900: 29 26 23;
-    --stone-950: 14 12 10;
+    --surface: 40 42% 99%;
+    --stone-50: 40 40% 98%;
+    --stone-100: 36 36% 95%;
+    --stone-200: 34 30% 90%;
+    --stone-300: 32 24% 84%;
+    --stone-400: 30 17% 68%;
+    --stone-500: 28 13% 53%;
+    --stone-600: 26 12% 41%;
+    --stone-700: 24 12% 32%;
+    --stone-800: 24 13% 22%;
+    --stone-900: 24 14% 14%;
+    --stone-950: 24 16% 10%;
   }
 
   .dark {
-    /* Warm charcoal rather than blue-black: the product is paper and wood, not a terminal. */
-    --background: 24 9% 7%;
-    --foreground: 38 22% 94%;
-    --card: 24 9% 10%;
-    --card-foreground: 38 22% 94%;
-    --primary: 38 22% 94%;
-    --primary-foreground: 24 9% 8%;
-    --secondary: 24 7% 15%;
-    --secondary-foreground: 38 18% 92%;
-    --muted: 24 7% 14%;
-    --muted-foreground: 32 8% 65%;
-    --accent: 24 8% 16%;
-    --accent-foreground: 38 18% 93%;
-    --border: 24 6% 19%;
-    --input: 24 6% 22%;
-    --ring: 38 18% 80%;
+    /* Warm charcoal, same hue family as light. The scale inverts (low numbers are
+       the dark surfaces, high numbers the light text) with even lightness steps:
+       50/100/200 are the three stepped surfaces (rail < thread < panel). */
+    --background: 30 10% 17%;
+    --foreground: 32 14% 92%;
+    --card: 30 10% 19%;
+    --card-foreground: 32 14% 92%;
+    --primary: 32 14% 92%;
+    --primary-foreground: 30 10% 12%;
+    --secondary: 28 9% 24%;
+    --secondary-foreground: 30 12% 88%;
+    --muted: 28 9% 23%;
+    --muted-foreground: 30 9% 68%;
+    --accent: 28 10% 25%;
+    --accent-foreground: 30 12% 90%;
+    --border: 30 10% 28%;
+    --input: 28 10% 26%;
+    --ring: 32 14% 80%;
 
-    --surface: 27 25 23;
-    --stone-50: 18 17 16;
-    --stone-100: 26 24 23;
-    --stone-200: 43 40 38;
-    --stone-300: 61 57 54;
-    --stone-400: 139 131 125;
-    --stone-500: 168 159 152;
-    --stone-600: 193 184 176;
-    --stone-700: 213 204 196;
-    --stone-800: 228 220 213;
-    --stone-900: 245 239 233;
-    --stone-950: 252 250 247;
+    --surface: 30 10% 20%;
+    --stone-50: 30 8% 15%;
+    --stone-100: 30 9% 18%;
+    --stone-200: 30 10% 23%;
+    --stone-300: 28 9% 32%;
+    --stone-400: 26 8% 46%;
+    --stone-500: 24 8% 58%;
+    --stone-600: 24 9% 70%;
+    --stone-700: 26 10% 79%;
+    --stone-800: 28 11% 87%;
+    --stone-900: 30 12% 93%;
+    --stone-950: 32 14% 97%;
   }
 
   * {
