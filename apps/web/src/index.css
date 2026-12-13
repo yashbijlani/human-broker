@@ -6,9 +6,9 @@
   :root {
     /* Warm paper. One hue family (hsl ~24-40, low saturation as steps deepen),
        lightness stepped evenly so surfaces separate by value, not by tint. */
-    --background: 36 18% 97%;
+    --background: 34 38% 96.5%;
     --foreground: 24 12% 11%;
-    --card: 38 20% 99%;
+    --card: 33 38% 98%;
     --card-foreground: 24 12% 11%;
     --primary: 24 12% 12%;
     --primary-foreground: 38 30% 97%;
@@ -18,32 +18,32 @@
     --muted-foreground: 26 9% 42%;
     --accent: 32 30% 91.5%;
     --accent-foreground: 24 12% 13%;
-    --border: 32 12% 88%;
+    --border: 29 22% 85%;
     --input: 30 18% 84%;
     --ring: 24 12% 15%;
     --radius: 0.625rem;
 
-    --surface: 254 254 253;
-    --stone-50: 252 251 250;
-    --stone-100: 247 245 243;
-    --stone-200: 239 236 233;
-    --stone-300: 228 225 221;
-    --stone-400: 192 186 180;
-    --stone-500: 154 145 137;
-    --stone-600: 121 111 103;
-    --stone-700: 97 88 81;
-    --stone-800: 70 62 57;
-    --stone-900: 45 40 36;
-    --stone-950: 31 27 25;
+    --surface: 252 248 241;
+    --stone-50: 251 246 238;
+    --stone-100: 245 237 226;
+    --stone-200: 233 222 208;
+    --stone-300: 215 201 185;
+    --stone-400: 134 120 106;
+    --stone-500: 108 96 85;
+    --stone-600: 89 80 71;
+    --stone-700: 69 62 55;
+    --stone-800: 42 38 34;
+    --stone-900: 29 26 23;
+    --stone-950: 14 12 10;
   }
 
   .dark {
     /* Warm charcoal, same hue family as light. The scale inverts (low numbers are
        the dark surfaces, high numbers the light text) with even lightness steps:
        50/100/200 are the three stepped surfaces (rail < thread < panel). */
-    --background: 36 6% 15.5%;
+    --background: 32 11% 16.5%;
     --foreground: 32 14% 92%;
-    --card: 36 6% 18%;
+    --card: 32 11% 19%;
     --card-foreground: 32 14% 92%;
     --primary: 32 14% 92%;
     --primary-foreground: 30 10% 12%;
@@ -53,20 +53,20 @@
     --muted-foreground: 30 9% 68%;
     --accent: 28 10% 25%;
     --accent-foreground: 30 12% 90%;
-    --border: 34 7% 27%;
+    --border: 30 11% 28%;
     --input: 28 10% 26%;
     --ring: 32 14% 80%;
 
-    --surface: 51 49 46;
-    --stone-50: 35 33 31;
-    --stone-100: 45 43 40;
-    --stone-200: 57 54 50;
-    --stone-300: 78 75 70;
-    --stone-400: 114 108 101;
-    --stone-500: 150 143 136;
-    --stone-600: 179 173 168;
-    --stone-700: 203 199 194;
-    --stone-800: 225 222 219;
+    --surface: 57 51 45;
+    --stone-50: 39 36 32;
+    --stone-100: 49 45 40;
+    --stone-200: 62 57 50;
+    --stone-300: 84 76 69;
+    --stone-400: 122 112 102;
+    --stone-500: 158 147 138;
+    --stone-600: 184 175 168;
+    --stone-700: 207 201 196;
+    --stone-800: 226 222 218;
     --stone-900: 239 237 235;
     --stone-950: 248 247 246;
   }
