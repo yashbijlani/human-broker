@@ -920,7 +920,7 @@ export function App() {
         )}
 
         {activeTab === "messages" && (
-          <div className="min-h-0 flex-1 bg-white dark:bg-[#0a1120]">
+          <div className="min-h-0 flex-1 bg-white dark:bg-stone-100">
             <div className="h-full w-full">
               <MessagesSection
                 conversations={conversations}

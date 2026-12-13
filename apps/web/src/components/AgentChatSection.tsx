@@ -421,7 +421,7 @@ export function AgentChatSection({
       </div>
 
       {/* Composer: docked at the bottom of the viewport, centered with the transcript. */}
-      <div className="shrink-0 bg-white px-4 pb-4 pt-2 dark:bg-[#0a1120]">
+      <div className="shrink-0 bg-white px-4 pb-4 pt-2 dark:bg-stone-100">
         <div className="mx-auto w-full max-w-3xl">
           <form
             onSubmit={handleSubmit}

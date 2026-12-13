@@ -209,7 +209,7 @@ export function MessagesSection({
   return (
     <div className="flex h-full min-h-0">
       <div
-        className={`w-full shrink-0 overflow-y-auto border-r border-stone-300/70 bg-stone-50 dark:border-stone-600/40 dark:bg-[#111c33] md:w-80 ${
+        className={`w-full shrink-0 overflow-y-auto border-r border-stone-300/70 bg-stone-100 dark:border-stone-600/40 dark:bg-stone-200 md:w-80 ${
           selected ? "hidden md:block" : "block"
         }`}
       >
@@ -238,13 +238,13 @@ export function MessagesSection({
                 <button
                   type="button"
                   onClick={() => void openThread(item.id)}
-                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-stone-200/70 dark:hover:bg-[#1d2c4d] ${
+                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-stone-200/70 dark:hover:bg-stone-300 ${
                     item.id === selectedId
-                      ? "bg-stone-200 dark:bg-[#22345c]"
+                      ? "bg-stone-200 dark:bg-stone-300"
                       : item.unread > 0
-                        ? "bg-white dark:bg-[#1a2745]"
+                        ? "bg-white dark:bg-stone-300/70"
                         : !item.last_message
-                          ? "bg-stone-200/50 dark:bg-[#141f38]"
+                          ? "bg-stone-200/50 dark:bg-stone-200/50"
                           : ""
                   }`}
                 >
@@ -267,7 +267,7 @@ export function MessagesSection({
                     <span
                       className={`mt-0.5 block truncate text-[12px] ${
                         item.unread > 0
-                          ? "font-medium text-stone-800 dark:text-stone-100"
+                          ? "font-medium text-stone-800 dark:text-stone-700"
                           : "text-stone-500"
                       }`}
                     >
@@ -277,7 +277,7 @@ export function MessagesSection({
                     </span>
                   </span>
                   {item.unread > 0 && (
-                    <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-stone-900 ring-2 ring-white dark:bg-stone-50 dark:ring-[#111c33]" />
+                    <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-stone-900 ring-2 ring-white dark:bg-stone-900 dark:ring-stone-200" />
                   )}
                 </button>
               </li>

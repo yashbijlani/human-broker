@@ -25,7 +25,7 @@ export function Avatar({
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-stone-200 font-medium text-stone-600 dark:bg-stone-300/30 dark:text-stone-300 ${className}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-stone-200 font-medium text-stone-600 dark:bg-stone-400/40 dark:text-stone-800 ${className}`}
     >
       {showImage ? (
         <img
