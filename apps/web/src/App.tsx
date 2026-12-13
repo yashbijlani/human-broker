@@ -310,6 +310,7 @@ export function App() {
     null,
   );
   const [outgoingTotal, setOutgoingTotal] = useState(0);
+  const [incomingTotal, setIncomingTotal] = useState(0);
   const [newIncoming, setNewIncoming] = useState(0);
   const [newOutgoing, setNewOutgoing] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -325,7 +326,11 @@ export function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
+  // Generation guard: overlapping loads (boot, poll, post-action refresh) must not let a
+  // slower earlier response overwrite fresher state.
+  const loadGen = useRef(0);
   const loadWorkspaceData = useCallback(async () => {
+    const gen = ++loadGen.current;
     setLoadingRequests(true);
     setErrorBanner(null);
     try {
@@ -336,6 +341,7 @@ export function App() {
         api.getIncomingRequests(),
         api.getConversations(),
       ]);
+      if (gen !== loadGen.current) return;
       setUser(meRes.user);
       setProfileSummary(chatRes.profile_summary);
       setProfileApproved(chatRes.profile_approved);
@@ -367,14 +373,16 @@ export function App() {
       setNewOutgoing(outRes.new_count);
       setIncomingRequests(incRes.incoming_requests);
       setIncomingNextOffset(incRes.next_offset);
+      setIncomingTotal(incRes.total_count);
       setNewIncoming(incRes.new_count);
       setConversations(convRes.conversations);
     } catch (err) {
+      if (gen !== loadGen.current) return;
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to load data",
       );
     } finally {
-      setLoadingRequests(false);
+      if (gen === loadGen.current) setLoadingRequests(false);
     }
   }, []);
 
@@ -537,6 +545,7 @@ export function App() {
       setNewOutgoing(outRes.new_count);
       setIncomingRequests(incRes.incoming_requests);
       setIncomingNextOffset(incRes.next_offset);
+      setIncomingTotal(incRes.total_count);
       setNewIncoming(incRes.new_count);
       setConversations(convRes.conversations);
     } catch (err) {
@@ -613,6 +622,7 @@ export function App() {
       const incRes = await api.getIncomingRequests(incomingNextOffset);
       setIncomingRequests((prev) => [...prev, ...incRes.incoming_requests]);
       setIncomingNextOffset(incRes.next_offset);
+      setIncomingTotal(incRes.total_count);
     } catch (err) {
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to load requests",
@@ -964,6 +974,7 @@ export function App() {
               {activeTab === "incoming" && (
                 <IncomingRequestsSection
                   requests={incomingRequests}
+                  totalCount={incomingTotal}
                   loading={loadingRequests}
                   hasMore={incomingNextOffset != null}
                   loadingMore={loadingMore}

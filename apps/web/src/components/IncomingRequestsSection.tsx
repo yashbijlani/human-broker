@@ -7,6 +7,7 @@ import { PersonProfileModal } from "@/components/PersonProfileModal";
 
 interface IncomingRequestsSectionProps {
   requests: IntroductionRequestItem[];
+  totalCount: number;
   loading: boolean;
   hasMore: boolean;
   loadingMore: boolean;
@@ -42,6 +43,7 @@ const statusLabels: Record<string, string> = {
 
 export function IncomingRequestsSection({
   requests,
+  totalCount,
   loading,
   hasMore,
   loadingMore,
@@ -66,7 +68,8 @@ export function IncomingRequestsSection({
     }
   };
 
-  if (loading) {
+  // A refresh with rows already on screen must not blank the tab back to a spinner.
+  if (loading && requests.length === 0) {
     return (
       <div className="py-20 text-center text-sm text-stone-500">
         One moment — your agent is reading these…
@@ -82,9 +85,9 @@ export function IncomingRequestsSection({
             Introductions for you
           </h2>
         </div>
-        {requests.length > 0 && (
-          <span className="hidden shrink-0 text-[13px] text-stone-500 sm:inline">
-            {requests.length} {requests.length === 1 ? "person" : "people"}
+        {totalCount > 0 && (
+          <span className="shrink-0 text-[13px] text-stone-500">
+            {totalCount} received
           </span>
         )}
       </div>

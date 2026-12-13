@@ -55,7 +55,8 @@ export function OutgoingRequestsSection({
   const [profileRequest, setProfileRequest] =
     useState<IntroductionRequestItem | null>(null);
 
-  if (loading) {
+  // A refresh with rows already on screen must not blank the tab back to a spinner.
+  if (loading && requests.length === 0) {
     return (
       <div className="py-20 text-center text-sm text-stone-500">
         One moment — gathering your introductions…

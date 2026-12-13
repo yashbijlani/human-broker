@@ -26,6 +26,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
 
   useEffect(() => {
     setSent(false);
+    setBusy(false);
     setDetails("");
     setReason("spam");
     setError(null);
