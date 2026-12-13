@@ -11,12 +11,18 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, user_rate_limit
+from app.api.deps import get_current_user, limiter, user_rate_limit
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.moderation import blocked_user_ids
-from app.models.entities import Conversation, ConversationMessage, Profile, User
+from app.models.entities import (
+    Conversation,
+    ConversationMessage,
+    IntroductionRequest,
+    Profile,
+    User,
+)
 from app.services import realtime
 from app.services.conversations import touch_last_message
 
@@ -102,6 +108,14 @@ async def list_conversations(
     ids = [row.id for row in rows]
     people = await _people(db, {_other_id(row, current_user.id) for row in rows})
 
+    # Why they matched: the sender agent's one-line reason from the original request.
+    reason_rows = await db.execute(
+        select(IntroductionRequest.id, IntroductionRequest.sender_reason).where(
+            IntroductionRequest.id.in_([row.request_id for row in rows])
+        )
+    )
+    reason_by_request = {row[0]: row[1] for row in reason_rows.all()}
+
     newest = (
         await db.execute(
             select(
@@ -170,6 +184,7 @@ async def list_conversations(
                 "last_message": previews.get(row.id, ""),
                 "last_message_at": activity.isoformat(),
                 "matched_at": row.created_at.isoformat(),
+                "matched_reason": reason_by_request.get(row.request_id, ""),
                 "unread": int(unread.get(row.id, 0)),
             }
         )
@@ -255,6 +270,42 @@ async def list_messages(
         "person": next(iter(other.values()), None),
         "messages": [_serialize_message(m, current_user.id) for m in messages],
     }
+
+
+class TypingPayload(BaseModel):
+    typing: bool
+
+
+@router.post("/{conversation_id}/typing")
+async def set_typing(
+    conversation_id: UUID,
+    payload: TypingPayload,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Fan a typing heartbeat out to the other participant; nothing is stored."""
+    conversation = await _participant(db, conversation_id, current_user.id)
+    other_id = _other_id(conversation, current_user.id)
+    if other_id in await blocked_user_ids(db, current_user.id):
+        return {"ok": True}
+    await limiter.check(
+        f"typing:{current_user.id}:{conversation_id}",
+        max_requests=30,
+        window_seconds=60,
+    )
+    await realtime.publish(
+        [other_id],
+        {
+            "type": "typing",
+            "conversation_id": str(conversation.id),
+            "typing": payload.typing,
+            "sender": {
+                "id": str(current_user.id),
+                "display_name": current_user.display_name,
+            },
+        },
+    )
+    return {"ok": True}
 
 
 @router.post("/{conversation_id}/messages")

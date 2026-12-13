@@ -289,6 +289,12 @@ export function App() {
     message: { id: string; body: string; mine: boolean; created_at: string };
     sender: { id: string; display_name: string };
   } | null>(null);
+  const [typingEvent, setTypingEvent] = useState<{
+    conversation_id: string;
+    typing: boolean;
+    sender: { id: string; display_name: string };
+    at: number;
+  } | null>(null);
 
   // Requests state
   const [outgoingRequests, setOutgoingRequests] = useState<
@@ -464,7 +470,9 @@ export function App() {
                   : item,
               ),
             );
-          }, controller.signal);
+          }, controller.signal, (payload) => {
+            setTypingEvent({ ...payload, at: Date.now() });
+          });
           delay = 1000;
         } catch {
           /* fall through to the wait below */
@@ -916,6 +924,7 @@ export function App() {
                 conversations={conversations}
                 loading={loadingRequests}
                 liveEvent={liveMessage}
+                typingEvent={typingEvent}
                 onRefresh={() => void loadWorkspaceData()}
                 onReport={(messageId, senderName) => {
                   const person = conversations

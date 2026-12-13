@@ -27,6 +27,7 @@ export interface ConversationItem {
   last_message: string;
   last_message_at: string;
   matched_at: string;
+  matched_reason: string;
   unread: number;
 }
 
@@ -567,6 +568,12 @@ export const api = {
       { method: "POST", body: JSON.stringify({ body }) },
     ),
 
+  sendTyping: (conversationId: string, typing: boolean) =>
+    apiFetch<{ ok: boolean }>(`/conversations/${conversationId}/typing`, {
+      method: "POST",
+      body: JSON.stringify({ typing }),
+    }).catch(() => null),
+
   streamConversations: async (
     onMessage: (payload: {
       conversation_id: string;
@@ -574,6 +581,11 @@ export const api = {
       sender: { id: string; display_name: string };
     }) => void,
     signal: AbortSignal,
+    onTyping?: (payload: {
+      conversation_id: string;
+      typing: boolean;
+      sender: { id: string; display_name: string };
+    }) => void,
   ) => {
     const localToken = getStoredToken();
     const token =
@@ -603,7 +615,9 @@ export const api = {
         }
         if (event !== "message" || !data) continue;
         try {
-          onMessage(JSON.parse(data));
+          const parsed = JSON.parse(data);
+          if (parsed?.type === "typing") onTyping?.(parsed);
+          else onMessage(parsed);
         } catch {
           /* a malformed frame is not worth closing the stream over */
         }

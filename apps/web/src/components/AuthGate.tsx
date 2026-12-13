@@ -13,12 +13,8 @@ interface AuthGateProps {
 }
 
 export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateProps) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [acceptTerms, setAcceptTerms] = useState(false);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,10 +28,7 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
     setError(null);
     setLoading(true);
     try {
-      const res =
-        mode === "signup"
-          ? await api.signup(email, password, displayName, dateOfBirth, acceptTerms)
-          : await api.login(email, password);
+      const res = await api.login(email, password);
       onAuthenticated(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
@@ -133,21 +126,8 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
         )}
 
         <Card className="p-6 space-y-4 bg-white">
-          <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-            <h2 className="text-sm font-medium text-stone-900">
-              {mode === "login" ? "Sign in with account" : "Create your personal agent"}
-            </h2>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setMode(mode === "login" ? "signup" : "login");
-                setError(null);
-              }}
-            >
-              {mode === "login" ? "Sign up" : "Sign in"}
-            </Button>
+          <div className="border-b border-stone-100 pb-3">
+            <h2 className="text-sm font-medium text-stone-900">Sign in</h2>
           </div>
 
           {error && (
@@ -193,17 +173,6 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
           )}
 
           <form onSubmit={handleSubmit} className="space-y-3">
-            {mode === "signup" && (
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-stone-700">Your Name</label>
-                <Input
-                  required
-                  placeholder="e.g. Alex Rivera"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                />
-              </div>
-            )}
             <div className="space-y-1">
               <label className="text-xs font-medium text-stone-700">Email</label>
               <Input
@@ -225,52 +194,11 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            {mode === "signup" && (
-              <>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-stone-700">
-                    Date of birth
-                  </label>
-                  <Input
-                    type="date"
-                    required
-                    max={new Date().toISOString().slice(0, 10)}
-                    value={dateOfBirth}
-                    onChange={(e) => setDateOfBirth(e.target.value)}
-                  />
-                </div>
-                <label className="flex items-start gap-2 text-[12px] leading-relaxed text-stone-600">
-                  <input
-                    type="checkbox"
-                    required
-                    checked={acceptTerms}
-                    onChange={(e) => setAcceptTerms(e.target.checked)}
-                    className="mt-0.5 h-3.5 w-3.5 accent-stone-900"
-                  />
-                  <span>
-                    I am 18 or older and agree to the{" "}
-                    <a className="underline" href="/?page=terms">
-                      terms
-                    </a>{" "}
-                    and{" "}
-                    <a className="underline" href="/?page=privacy">
-                      privacy policy
-                    </a>
-                    .
-                  </span>
-                </label>
-              </>
-            )}
             <Button type="submit" className="w-full h-9" disabled={loading}>
-              {loading
-                ? "Connecting to agent..."
-                : mode === "login"
-                  ? "Sign In"
-                  : "Create Account & Initialize Agent"}
+              {loading ? "Connecting to agent..." : "Sign In"}
             </Button>
           </form>
-          {mode === "login" && (
-            <div className="mt-3 text-center text-[12px] text-stone-500">
+          <div className="mt-3 text-center text-[12px] text-stone-500">
               <button
                 type="button"
                 onClick={() => void handleForgot()}
@@ -281,8 +209,7 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
               {resetNotice && (
                 <p className="mt-2 text-stone-600">{resetNotice}</p>
               )}
-            </div>
-          )}
+          </div>
         </Card>
       </div>
     </div>

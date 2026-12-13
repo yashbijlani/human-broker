@@ -15,8 +15,8 @@ interface PersonProfileModalProps {
 
 function TagPill({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-800">
-      <span className="h-1.5 w-1.5 rounded-full bg-stone-400 dark:bg-stone-500" />
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-800 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100">
+      <span className="h-1.5 w-1.5 rounded-full bg-stone-500 dark:bg-stone-300" />
       {label}
     </span>
   );

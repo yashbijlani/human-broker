@@ -17,6 +17,11 @@ interface MessagesSectionProps {
     message: ConversationMessageItem;
     sender: { id: string; display_name: string };
   } | null;
+  typingEvent?: {
+    conversation_id: string;
+    typing: boolean;
+    sender: { id: string; display_name: string };
+  } | null;
   onRefresh: () => void;
   onReport: (messageId: string, senderName: string) => void;
 }
@@ -34,6 +39,7 @@ export function MessagesSection({
   conversations,
   loading,
   liveEvent,
+  typingEvent,
   onRefresh,
   onReport,
 }: MessagesSectionProps) {
@@ -44,11 +50,41 @@ export function MessagesSection({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
+  const [peerTyping, setPeerTyping] = useState(false);
+  const typingTimer = useRef<number | null>(null);
+  const lastTypingSent = useRef(0);
+  const typingActive = useRef(false);
   const threadRef = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const selected = conversations.find((item) => item.id === selectedId) ?? null;
+
+  const announceTyping = useCallback(
+    (typing: boolean) => {
+      if (!selectedId) return;
+      if (typing === typingActive.current) return;
+      typingActive.current = typing;
+      void api.sendTyping(selectedId, typing);
+    },
+    [selectedId],
+  );
+
+  useEffect(() => {
+    if (!typingEvent || typingEvent.conversation_id !== selectedId) return;
+    setPeerTyping(typingEvent.typing);
+    if (typingTimer.current) window.clearTimeout(typingTimer.current);
+    if (typingEvent.typing) {
+      // A heartbeat that stops arriving (tab closed mid-type) must not stick.
+      typingTimer.current = window.setTimeout(() => setPeerTyping(false), 4000);
+    }
+  }, [typingEvent, selectedId]);
+
+  useEffect(() => {
+    setPeerTyping(false);
+    typingActive.current = false;
+    lastTypingSent.current = 0;
+  }, [selectedId]);
 
   const openThread = useCallback(
     async (id: string) => {
@@ -129,6 +165,7 @@ export function MessagesSection({
           : [...prev, res.message],
       );
       setBody("");
+      announceTyping(false);
       onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send that message");
@@ -184,7 +221,7 @@ export function MessagesSection({
             </p>
           </div>
         ) : (
-          <ul className="pb-2">
+          <ul className="divide-y divide-stone-200/70 pb-2 dark:divide-stone-200/10">
             {conversations.map((item) => (
               <li key={item.id}>
                 <button
@@ -207,7 +244,9 @@ export function MessagesSection({
                       </span>
                     </span>
                     <span className="mt-0.5 block truncate text-[12px] text-stone-500">
-                      {item.last_message || "Say hello"}
+                      {typingEvent?.conversation_id === item.id && typingEvent.typing
+                        ? "typing…"
+                        : item.last_message || "Say hello"}
                     </span>
                   </span>
                   {item.unread > 0 && (
@@ -273,11 +312,16 @@ export function MessagesSection({
             >
               <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
                 {selected?.matched_at && (
-                  <p className="flex justify-center">
-                    <span className="rounded-full bg-stone-100 dark:bg-stone-800 px-3 py-1 text-[11px] text-stone-600 dark:text-stone-300">
+                  <div className="pb-1 text-center">
+                    <p className="text-[11px] text-stone-400 dark:text-stone-500">
                       Matched {formatWhen(selected.matched_at)}
-                    </span>
-                  </p>
+                    </p>
+                    {selected.matched_reason && (
+                      <p className="mx-auto mt-1 max-w-md text-[12px] italic leading-relaxed text-stone-500 dark:text-stone-400">
+                        &ldquo;{selected.matched_reason}&rdquo;
+                      </p>
+                    )}
+                  </div>
                 )}
                 {loadingThread ? (
                   <p className="text-center text-[13px] text-stone-500">Opening…</p>
@@ -295,7 +339,7 @@ export function MessagesSection({
                       }`}
                     >
                       <div
-                        className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[13.5px] leading-relaxed ${
+                        className={`max-w-[80%] whitespace-pre-wrap rounded-[20px] px-4 py-2.5 text-[13.5px] leading-relaxed ${
                           message.mine
                             ? "rounded-br-md bg-stone-900 text-stone-50 dark:bg-stone-300 dark:text-stone-950"
                             : "rounded-bl-md bg-stone-100 text-stone-800 dark:bg-stone-200/70 dark:text-stone-900"
@@ -318,6 +362,22 @@ export function MessagesSection({
                       )}
                     </div>
                   ))
+                )}
+                {peerTyping && (
+                  <div className="flex justify-start" data-testid="typing-indicator">
+                    <div
+                      aria-label="They are typing"
+                      className="flex items-center gap-1 rounded-[20px] rounded-bl-md bg-stone-100 px-4 py-3 dark:bg-stone-200/70"
+                    >
+                      {[0, 1, 2].map((i) => (
+                        <span
+                          key={i}
+                          className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 dark:bg-stone-600"
+                          style={{ animationDelay: `${i * 150}ms` }}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
@@ -342,12 +402,26 @@ export function MessagesSection({
                   event.preventDefault();
                   void send();
                 }}
-                className="mx-auto flex w-full max-w-2xl items-end gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm focus-within:border-stone-400 dark:border-stone-700"
+                className="mx-auto flex w-full max-w-2xl items-end gap-2 rounded-[20px] border border-stone-300 bg-stone-50 p-2 transition-all focus-within:border-stone-900 focus-within:bg-white focus-within:shadow-md dark:border-stone-700 dark:bg-stone-900 dark:focus-within:border-stone-100"
               >
                 <textarea
                   ref={composerRef}
                   value={body}
-                  onChange={(event) => setBody(event.target.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setBody(value);
+                    if (!value.trim()) {
+                      announceTyping(false);
+                    } else {
+                      const now = Date.now();
+                      if (now - lastTypingSent.current > 2500) {
+                        lastTypingSent.current = now;
+                        typingActive.current = false;
+                        announceTyping(true);
+                      }
+                    }
+                  }}
+                  onBlur={() => announceTyping(false)}
                   onKeyDown={(event) => {
                     if (event.nativeEvent.isComposing) return;
                     if (event.key === "Enter" && !event.shiftKey) {
@@ -367,11 +441,12 @@ export function MessagesSection({
                   size="sm"
                   disabled={sending || !body.trim()}
                   aria-label="Send message"
-                  className="h-8 w-8 rounded-full p-0"
+                  className="h-9 shrink-0 gap-1 rounded-full px-4 text-[13px] font-medium disabled:opacity-40"
                   // A button takes focus on tap, which blurs the textarea and closes the
                   // keyboard mid-conversation. Keep the caret in the message box.
                   onPointerDown={(event) => event.preventDefault()}
                 >
+                  Send
                   <ArrowUp className="h-4 w-4" />
                 </Button>
               </form>

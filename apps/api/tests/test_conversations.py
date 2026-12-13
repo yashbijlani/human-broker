@@ -111,6 +111,8 @@ async def test_accepting_opens_a_thread_and_only_the_pair_can_use_it():
                 assert len(listed["conversations"]) == 1
                 thread = listed["conversations"][0]
                 assert thread["person"]["display_name"] == "Talk Recipient"
+                assert thread["matched_reason"] == "They overlap on woodworking."
+                assert thread["matched_at"]
 
                 sent = await client.post(
                     f"/api/conversations/{thread['id']}/messages",
@@ -147,6 +149,32 @@ async def test_accepting_opens_a_thread_and_only_the_pair_can_use_it():
                     headers=_auth(stranger),
                 )
                 assert denied_send.status_code == 404
+
+                # Typing heartbeats reach only the other participant, and store nothing.
+                from app.services import realtime
+
+                queue = realtime.subscribe(recipient.id)
+                try:
+                    typing = await client.post(
+                        f"/api/conversations/{thread['id']}/typing",
+                        json={"typing": True},
+                        headers=_auth(sender),
+                    )
+                    assert typing.status_code == 200
+                    frame = queue.get_nowait()
+                    assert frame["type"] == "typing"
+                    assert frame["typing"] is True
+                    assert frame["conversation_id"] == thread["id"]
+                    assert frame["sender"]["id"] == str(sender.id)
+                finally:
+                    realtime.unsubscribe(recipient.id, queue)
+
+                denied_typing = await client.post(
+                    f"/api/conversations/{thread['id']}/typing",
+                    json={"typing": True},
+                    headers=_auth(stranger),
+                )
+                assert denied_typing.status_code == 404
         finally:
             await _cleanup(db, [sender, recipient, stranger], [request.id])
 
