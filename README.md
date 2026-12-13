@@ -29,10 +29,9 @@ Google sign-in uses a dedicated OAuth client (web) whose authorised redirect URI
 `https://xcytgbkvdtkkrtzhklry.supabase.co/auth/v1/callback`, with Supabase's Site URL set to
 https://nameone.ai and `https://nameone.ai/**` in its redirect list.
 The OAuth client lives in the dedicated Google Cloud project **`human-broker`**, whose Google
-Auth Platform app is **External** with publishing status **Testing**. In Testing, only accounts
-on the *Test users* list (Audience → Test users) can sign in — add people there, up to 100.
-Removing that limit requires publishing the app, which needs a custom domain you own (Google
-will not accept `*.vercel.app` as an authorised domain) plus a privacy-policy URL.
+Auth Platform app is **External** and **In production** (published; home page and privacy-policy
+URL on `nameone.ai` set in Branding). Any Google account can sign in — no test-user list, no
+100-user cap; only Google's default daily token-grant rate limit applies.
 
 Schema history is recorded both in Supabase (`supabase/migrations/*.sql`) and Alembic
 (`alembic_version` = `0004_read_state_and_constraints`).
