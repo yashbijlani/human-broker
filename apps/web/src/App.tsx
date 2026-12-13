@@ -459,16 +459,18 @@ export function App() {
           await api.streamConversations((payload) => {
             setLiveMessage(payload);
             setConversations((prev) =>
-              prev.map((item) =>
-                item.id === payload.conversation_id
-                  ? {
-                      ...item,
-                      last_message: payload.message.body,
-                      last_message_at: payload.message.created_at,
-                      unread: payload.message.mine ? item.unread : item.unread + 1,
-                    }
-                  : item,
-              ),
+              prev
+                .map((item) =>
+                  item.id === payload.conversation_id
+                    ? {
+                        ...item,
+                        last_message: payload.message.body,
+                        last_message_at: payload.message.created_at,
+                        unread: payload.message.mine ? item.unread : item.unread + 1,
+                      }
+                    : item,
+                )
+                .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at)),
             );
           }, controller.signal, (payload) => {
             setTypingEvent({ ...payload, at: Date.now() });
@@ -721,7 +723,7 @@ export function App() {
       style={{ top: "var(--app-top, 0px)", height: "var(--app-height, 100dvh)" }}
     >
       {/* Desktop rail: navigation lives here, the conversation owns the rest of the page. */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-200/80 bg-stone-200/60 md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-300/70 bg-stone-200/70 dark:border-stone-600/40 dark:bg-[#0a1120] md:flex">
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-stone-200/60 px-4">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-stone-50">
             <Terminal className="h-3.5 w-3.5" />
@@ -918,7 +920,7 @@ export function App() {
         )}
 
         {activeTab === "messages" && (
-          <div className="min-h-0 flex-1 bg-white dark:bg-stone-100">
+          <div className="min-h-0 flex-1 bg-white dark:bg-[#0a1120]">
             <div className="h-full w-full">
               <MessagesSection
                 conversations={conversations}

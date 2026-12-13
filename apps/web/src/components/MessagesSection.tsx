@@ -209,7 +209,7 @@ export function MessagesSection({
   return (
     <div className="flex h-full min-h-0">
       <div
-        className={`w-full shrink-0 overflow-y-auto border-r border-stone-200/80 bg-stone-100 md:w-80 ${
+        className={`w-full shrink-0 overflow-y-auto border-r border-stone-300/70 bg-stone-50 dark:border-stone-600/40 dark:bg-[#111c33] md:w-80 ${
           selected ? "hidden md:block" : "block"
         }`}
       >
@@ -238,8 +238,14 @@ export function MessagesSection({
                 <button
                   type="button"
                   onClick={() => void openThread(item.id)}
-                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-stone-100/70 ${
-                    item.id === selectedId ? "bg-stone-100/80" : ""
+                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-stone-200/70 dark:hover:bg-[#1d2c4d] ${
+                    item.id === selectedId
+                      ? "bg-stone-200 dark:bg-[#22345c]"
+                      : item.unread > 0
+                        ? "bg-white dark:bg-[#1a2745]"
+                        : !item.last_message
+                          ? "bg-stone-200/50 dark:bg-[#141f38]"
+                          : ""
                   }`}
                 >
                   <Avatar
@@ -250,18 +256,28 @@ export function MessagesSection({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[13px] font-medium text-stone-900">
+                      <span
+                        className={`truncate text-[13px] text-stone-900 ${
+                          item.unread > 0 ? "font-semibold" : "font-medium"
+                        }`}
+                      >
                         {item.person.display_name}
                       </span>
                     </span>
-                    <span className="mt-0.5 block truncate text-[12px] text-stone-500">
+                    <span
+                      className={`mt-0.5 block truncate text-[12px] ${
+                        item.unread > 0
+                          ? "font-medium text-stone-800 dark:text-stone-100"
+                          : "text-stone-500"
+                      }`}
+                    >
                       {typingEvent?.conversation_id === item.id && typingEvent.typing
                         ? "typing…"
-                        : item.last_message || "Say hello"}
+                        : item.last_message || "New match"}
                     </span>
                   </span>
                   {item.unread > 0 && (
-                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-stone-900" />
+                    <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-stone-900 ring-2 ring-white dark:bg-stone-50 dark:ring-[#111c33]" />
                   )}
                 </button>
               </li>
@@ -336,11 +352,7 @@ export function MessagesSection({
                 )}
                 {loadingThread ? (
                   <p className="text-center text-[13px] text-stone-500">Opening…</p>
-                ) : messages.length === 0 ? (
-                  <p className="text-center text-[13px] text-stone-500">
-                    Say hello.
-                  </p>
-                ) : (
+                ) : messages.length === 0 ? null : (
                   messages.map((message) => (
                     <div
                       key={message.id}

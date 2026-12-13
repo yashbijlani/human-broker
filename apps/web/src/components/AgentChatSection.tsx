@@ -292,7 +292,7 @@ export function AgentChatSection({
                     type="button"
                     disabled={sending}
                     onClick={() => void submit(prompt)}
-                    className="rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-left text-xs leading-relaxed text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
+                    className="rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-left text-xs leading-relaxed text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 dark:border-stone-500 dark:bg-stone-200 dark:text-stone-600 dark:hover:border-stone-400 dark:hover:bg-stone-300"
                   >
                     {prompt}
                   </button>
@@ -308,7 +308,7 @@ export function AgentChatSection({
             if (isUser) {
               return (
                 <div key={msg.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-stone-100 px-4 py-2.5 text-[13.5px] leading-relaxed text-stone-900 dark:bg-stone-200/70">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-stone-200 px-4 py-2.5 text-[13.5px] leading-relaxed text-stone-900 dark:bg-stone-500 dark:text-stone-100">
                     <p className="whitespace-pre-wrap">{msg.content}</p>
                   </div>
                 </div>
@@ -421,11 +421,11 @@ export function AgentChatSection({
       </div>
 
       {/* Composer: docked at the bottom of the viewport, centered with the transcript. */}
-      <div className="shrink-0 bg-white px-4 pb-4 pt-2">
+      <div className="shrink-0 bg-white px-4 pb-4 pt-2 dark:bg-[#0a1120]">
         <div className="mx-auto w-full max-w-3xl">
           <form
             onSubmit={handleSubmit}
-            className="flex items-end gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-colors focus-within:border-stone-300"
+            className="flex items-end gap-2 rounded-2xl border border-stone-300 bg-white p-2 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-colors focus-within:border-stone-900 dark:border-stone-500 dark:bg-stone-200 dark:shadow-none dark:focus-within:border-stone-300"
           >
             <Textarea
               ref={composerRef}
@@ -448,7 +448,7 @@ export function AgentChatSection({
               type="submit"
               size="icon"
               disabled={sending || !input.trim()}
-              className="h-9 w-9 shrink-0 rounded-full"
+              className="h-9 w-9 shrink-0 rounded-full bg-stone-900 text-stone-50 disabled:opacity-35 dark:bg-stone-900 dark:text-stone-100"
               title="Send message"
               aria-label="Send message"
             >
