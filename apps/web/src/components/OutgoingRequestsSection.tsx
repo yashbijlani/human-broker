@@ -154,14 +154,11 @@ export function OutgoingRequestsSection({
                 </div>
               )}
 
-              <div className="mt-4 flex items-center justify-between gap-3 border-t border-stone-100 pt-3 text-[12px] text-stone-400">
-                <span>
-                  Sent {formatWhen(req.created_at)}
-                  {req.responded_at
-                    ? ` · replied ${formatWhen(req.responded_at)}`
-                    : ""}
-                </span>
-              </div>
+              {req.responded_at && (
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-stone-100 pt-3 text-[12px] text-stone-400">
+                  <span>Replied {formatWhen(req.responded_at)}</span>
+                </div>
+              )}
             </article>
           ))}
         </div>

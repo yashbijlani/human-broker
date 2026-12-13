@@ -7,7 +7,6 @@ import {
   type ConversationItem,
   type ConversationMessageItem,
 } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 
 interface MessagesSectionProps {
   conversations: ConversationItem[];
@@ -79,6 +78,18 @@ export function MessagesSection({
       typingTimer.current = window.setTimeout(() => setPeerTyping(false), 4000);
     }
   }, [typingEvent, selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (document.querySelector('[role="dialog"]')) return;
+      announceTyping(false);
+      setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId, announceTyping]);
 
   useEffect(() => {
     setPeerTyping(false);
@@ -221,7 +232,7 @@ export function MessagesSection({
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-stone-200/70 pb-2 dark:divide-stone-200/10">
+          <ul className="divide-y divide-stone-300/70 pb-2 dark:divide-stone-400/50">
             {conversations.map((item) => (
               <li key={item.id}>
                 <button
@@ -341,8 +352,8 @@ export function MessagesSection({
                       <div
                         className={`max-w-[80%] whitespace-pre-wrap rounded-[20px] px-4 py-2.5 text-[13.5px] leading-relaxed ${
                           message.mine
-                            ? "rounded-br-md bg-stone-900 text-stone-50 dark:bg-stone-300 dark:text-stone-950"
-                            : "rounded-bl-md bg-stone-100 text-stone-800 dark:bg-stone-200/70 dark:text-stone-900"
+                            ? "rounded-br-md bg-stone-900 text-stone-50 dark:bg-stone-700 dark:text-stone-100"
+                            : "rounded-bl-md bg-stone-200 text-stone-900 dark:bg-stone-300 dark:text-stone-800"
                         }`}
                       >
                         {message.body}
@@ -367,12 +378,12 @@ export function MessagesSection({
                   <div className="flex justify-start" data-testid="typing-indicator">
                     <div
                       aria-label="They are typing"
-                      className="flex items-center gap-1 rounded-[20px] rounded-bl-md bg-stone-100 px-4 py-3 dark:bg-stone-200/70"
+                      className="flex items-center gap-1 rounded-[20px] rounded-bl-md bg-stone-200 px-4 py-3 dark:bg-stone-300"
                     >
                       {[0, 1, 2].map((i) => (
                         <span
                           key={i}
-                          className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400 dark:bg-stone-600"
+                          className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-500 dark:bg-stone-600"
                           style={{ animationDelay: `${i * 150}ms` }}
                         />
                       ))}
@@ -402,7 +413,7 @@ export function MessagesSection({
                   event.preventDefault();
                   void send();
                 }}
-                className="mx-auto flex w-full max-w-2xl items-end gap-2 rounded-[20px] border border-stone-300 bg-stone-50 p-2 transition-all focus-within:border-stone-900 focus-within:bg-white focus-within:shadow-md dark:border-stone-700 dark:bg-stone-900 dark:focus-within:border-stone-100"
+                className="mx-auto flex w-full max-w-2xl items-end gap-2 rounded-[20px] border border-stone-300 bg-stone-100 p-2 transition-all focus-within:border-stone-900 focus-within:bg-stone-50 focus-within:shadow-md dark:border-stone-300 dark:bg-stone-200 dark:focus-within:border-stone-700 dark:focus-within:bg-stone-100 dark:focus-within:shadow-none"
               >
                 <textarea
                   ref={composerRef}
@@ -436,19 +447,17 @@ export function MessagesSection({
                   enterKeyHint="send"
                   className="max-h-32 min-h-[36px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-[16px] outline-none placeholder:text-stone-400 sm:text-[13.5px]"
                 />
-                <Button
+                <button
                   type="submit"
-                  size="sm"
                   disabled={sending || !body.trim()}
                   aria-label="Send message"
-                  className="h-9 shrink-0 gap-1 rounded-full px-4 text-[13px] font-medium disabled:opacity-40"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-900 text-stone-50 transition-all hover:scale-105 disabled:opacity-35 disabled:hover:scale-100 dark:bg-stone-900 dark:text-stone-100"
                   // A button takes focus on tap, which blurs the textarea and closes the
                   // keyboard mid-conversation. Keep the caret in the message box.
                   onPointerDown={(event) => event.preventDefault()}
                 >
-                  Send
                   <ArrowUp className="h-4 w-4" />
-                </Button>
+                </button>
               </form>
             </div>
             )}
