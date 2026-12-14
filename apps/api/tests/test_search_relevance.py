@@ -37,6 +37,23 @@ def test_negation_excludes_the_named_trait():
     assert _relevant("find people who like jazz", pottery)
 
 
+def test_residence_verbs_are_not_trait_evidence():
+    # "lives in" appears in almost every profile, so counting it as a query hit
+    # made every candidate relevant to every search (live dispatch bug, Dec 2026:
+    # an astronaut-ballerina-in-Antarctica query matched three unrelated people).
+    copenhagen = (
+        "Backend engineer. Lives in Copenhagen. Gender: woman\n\n"
+        "Interests: vinyl, modular synths"
+    )
+    assert not _relevant(
+        "find me a 90-year-old astronaut ballerina who lives in Antarctica", copenhagen
+    )
+    assert not _relevant("find me a fire juggler based somewhere sunny", copenhagen)
+    # Genuine trait queries still match, including with residence framing.
+    assert _relevant("find me a backend engineer based in Copenhagen", copenhagen)
+    assert _relevant("find me someone who collects vinyl and builds modular synths", copenhagen)
+
+
 def test_location_alone_does_not_satisfy_a_trait_query():
     baker = "Baker in Berlin. Gender: woman\n\nInterests: sourdough, cycling"
     assert not _relevant("find me jazz people in Berlin", baker)

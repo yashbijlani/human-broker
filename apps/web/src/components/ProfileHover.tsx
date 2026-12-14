@@ -110,9 +110,7 @@ export function ProfileHover({
             id={tooltipId}
             role="tooltip"
             style={{ top: pos.top, left: pos.left, width: CARD_W }}
-            className="fixed z-50 rounded-xl border border-stone-200 bg-white p-4 shadow-xl dark:border-stone-700 dark:bg-stone-800"
-            onMouseEnter={clearTimers}
-            onMouseLeave={scheduleHide}
+            className="pointer-events-none fixed z-50 rounded-xl border border-stone-200 bg-white p-4 shadow-xl dark:border-stone-700 dark:bg-stone-800"
           >
             <div className="flex items-start gap-3">
               <Avatar

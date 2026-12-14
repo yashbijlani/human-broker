@@ -1914,9 +1914,17 @@ class PersonalAgentEngine:
         wiki_updated = False
         wiki_change_summary = ""
         synthesized_reply = ""
-        # Declined and greeting turns never reach the ingest path, whatever the classifier
-        # said about `shared_new_personal_info`.
-        if classification.intent not in {"out_of_scope", "greeting"} and (
+        # Declined, greeting, question and management turns never reach the ingest path,
+        # whatever the classifier said about `shared_new_personal_info` — asking
+        # "what do you know about me?" must not be stored as a fact about the user.
+        if classification.intent not in {
+            "out_of_scope",
+            "greeting",
+            "ask_memory",
+            "disallowed",
+            "manage_incoming",
+            "manage_outgoing",
+        } and (
             classification.shared_new_personal_info
             or classification.intent == "chat_and_learn"
         ):

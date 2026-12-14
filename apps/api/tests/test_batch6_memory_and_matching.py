@@ -93,6 +93,22 @@ def test_facts_carry_provenance():
     assert "msg-42" in fact.source_message_ids
 
 
+def test_one_clause_is_stored_under_one_category_only():
+    """Buckets are independent `if`s, so a clause matching several must not be
+    stored once per heading (live bug: the Austin fact appeared in both
+    Background & Skills and Interests)."""
+    result = _ingest(
+        "# Eval User\n",
+        {},
+        "I am a backend engineer based in Austin. "
+        "I am currently building a synthesizer and I love modular synths.",
+    )
+    active = [f for f in result.structured_data.facts if f.status == "active"]
+    for needle in ("austin", "synthesizer"):
+        hits = [f for f in active if needle in f.text.lower()]
+        assert len(hits) == 1, f"{needle!r} stored {len(hits)} times: {[f.text for f in hits]}"
+
+
 def test_correction_supersedes_instead_of_deleting():
     base = _ingest("# Eval User\n", {}, "I am a backend engineer based in Austin.")
     corrected = _ingest(

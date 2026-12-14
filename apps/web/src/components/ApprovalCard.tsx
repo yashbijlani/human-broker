@@ -4,6 +4,10 @@ import { type PendingOutreach, type SharedProfileSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
+function selectionKey(pendingId: string): string {
+  return `hb-outreach-selection:${pendingId}`;
+}
+
 interface ApprovalCardProps {
   candidates: PendingOutreach["selected_candidates"];
   pendingId: string;
@@ -37,13 +41,34 @@ export function ApprovalCard({
       return;
     }
     seededFor.current = pendingId;
-    setSelected(candidates.map((c) => c.recipient_user_id));
+    // Restore the user's tick choices when the component remounts (e.g. after a reload):
+    // a stored empty array means "unchecked everyone", not "nothing stored yet".
+    const offered = candidates.map((c) => c.recipient_user_id);
+    let initial = offered;
+    try {
+      const raw = window.localStorage.getItem(selectionKey(pendingId));
+      if (raw !== null) {
+        const stored: unknown = JSON.parse(raw);
+        if (Array.isArray(stored)) {
+          initial = offered.filter((id) => stored.includes(id));
+        }
+      }
+    } catch {
+      initial = offered;
+    }
+    setSelected(initial);
   }, [candidates, pendingId]);
 
   const toggle = (id: string) => {
-    setSelected((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+    setSelected((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        window.localStorage.setItem(selectionKey(pendingId), JSON.stringify(next));
+      } catch {
+        // Storage unavailable (private mode): selection just won't survive a reload.
+      }
+      return next;
+    });
   };
 
   return (
@@ -104,7 +129,14 @@ export function ApprovalCard({
           variant="success"
           size="sm"
           disabled={busy || selected.length === 0}
-          onClick={() => onApprove(selected)}
+          onClick={() => {
+            try {
+              window.localStorage.removeItem(selectionKey(pendingId));
+            } catch {
+              // ignore
+            }
+            onApprove(selected);
+          }}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           {busy

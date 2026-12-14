@@ -13,6 +13,10 @@ interface AuthGateProps {
 }
 
 export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateProps) {
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [displayName, setDisplayName] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [resetNotice, setResetNotice] = useState<string | null>(null);
@@ -28,7 +32,10 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
     setError(null);
     setLoading(true);
     try {
-      const res = await api.login(email, password);
+      const res =
+        mode === "signup"
+          ? await api.signup(email, password, displayName.trim(), dateOfBirth, acceptTerms)
+          : await api.login(email, password);
       onAuthenticated(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
@@ -127,7 +134,9 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
 
         <Card className="p-6 space-y-4 bg-white">
           <div className="border-b border-stone-100 pb-3">
-            <h2 className="text-sm font-medium text-stone-900">Sign in</h2>
+            <h2 className="text-sm font-medium text-stone-900">
+              {mode === "signup" ? "Create account" : "Sign in"}
+            </h2>
           </div>
 
           {error && (
@@ -173,6 +182,20 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
           )}
 
           <form onSubmit={handleSubmit} className="space-y-3">
+            {mode === "signup" && (
+              <div className="space-y-1">
+                <label htmlFor="auth-name" className="text-xs font-medium text-stone-700">Display name</label>
+                <Input
+                  id="auth-name"
+                  type="text"
+                  required
+                  maxLength={80}
+                  placeholder="Your name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                />
+              </div>
+            )}
             <div className="space-y-1">
               <label htmlFor="auth-email" className="text-xs font-medium text-stone-700">Email</label>
               <Input
@@ -196,20 +219,73 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+            {mode === "signup" && (
+              <>
+                <div className="space-y-1">
+                  <label htmlFor="auth-dob" className="text-xs font-medium text-stone-700">
+                    Date of birth
+                  </label>
+                  <Input
+                    id="auth-dob"
+                    type="date"
+                    required
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                  />
+                  <p className="text-[11px] text-stone-500">
+                    NameOne is for adults (18+). Your date of birth only gates access — it is
+                    never shared with other agents.
+                  </p>
+                </div>
+                <label className="flex items-start gap-2.5 text-[12.5px] leading-relaxed text-stone-600">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-stone-900"
+                  />
+                  <span>
+                    I accept the terms of service and confirm I am at least 18 years old.
+                  </span>
+                </label>
+              </>
+            )}
             <Button type="submit" className="w-full h-9" disabled={loading}>
-              {loading ? "Connecting to agent..." : "Sign In"}
+              {loading
+                ? "Connecting to agent..."
+                : mode === "signup"
+                  ? "Create account"
+                  : "Sign In"}
             </Button>
           </form>
-          <div className="mt-3 text-center text-[12px] text-stone-500">
+          <div className="mt-3 text-center text-[12px] text-stone-500 space-y-2">
               <button
                 type="button"
-                onClick={() => void handleForgot()}
+                onClick={() => {
+                  setMode(mode === "signin" ? "signup" : "signin");
+                  setError(null);
+                  setResetNotice(null);
+                }}
                 className="underline underline-offset-4 hover:text-stone-900"
               >
-                Forgot password?
+                {mode === "signin"
+                  ? "New here? Create an account"
+                  : "Already have an account? Sign in"}
               </button>
-              {resetNotice && (
-                <p className="mt-2 text-stone-600">{resetNotice}</p>
+              {mode === "signin" && (
+                <>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => void handleForgot()}
+                      className="underline underline-offset-4 hover:text-stone-900"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  {resetNotice && <p className="text-stone-600">{resetNotice}</p>}
+                </>
               )}
           </div>
         </Card>

@@ -627,6 +627,28 @@ def deterministic_profile_ingest(
             target[:] = kept
 
         new_terms = _content_terms(cleaned_item)
+        # Cross-category dedupe: the clause buckets below are independent `if`s, so one
+        # clause can match several categories ("I build modular synths" → skills AND
+        # interests). A fact already stored under any heading must not be stored again
+        # under another — the summary would show the same sentence twice.
+        if new_terms:
+            for other in (
+                "skills",
+                "interests",
+                "goals",
+                "personality",
+                "preferences",
+                "looking_for",
+            ):
+                if other == category:
+                    continue
+                for existing in getattr(data, other):
+                    ex_terms = _content_terms(existing)
+                    if ex_terms and (new_terms <= ex_terms or ex_terms <= new_terms):
+                        if source_message_id:
+                            _attach_provenance(data, other, existing, source_message_id)
+                        return False
+
         for existing in list(target):
             ex_terms = _content_terms(existing)
             if not new_terms or not ex_terms:

@@ -410,6 +410,10 @@ GENERIC_VERB_TERMS = frozenset(
     {
         "play", "like", "love", "enjoy", "find", "meet", "look", "make", "want",
         "interest", "interested", "get", "go", "watch", "listen", "read",
+        # Residence framing is present in nearly every profile ("lives in …",
+        # "based in …") and must never count as evidence a candidate matches
+        # a query — otherwise every profile is "relevant" to every search.
+        "live", "lives", "living", "based", "located",
     }
 )
 
