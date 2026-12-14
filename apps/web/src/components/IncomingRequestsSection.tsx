@@ -4,6 +4,7 @@ import { Avatar } from "@/components/Avatar";
 import { type IntroductionRequestItem } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { PersonProfileModal } from "@/components/PersonProfileModal";
+import { ProfileHover } from "@/components/ProfileHover";
 
 interface IncomingRequestsSectionProps {
   requests: IntroductionRequestItem[];
@@ -124,6 +125,13 @@ export function IncomingRequestsSection({
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
+                  <ProfileHover
+                    name={req.sender_name}
+                    userId={req.sender_id}
+                    avatarVersion={req.sender_avatar_version}
+                    summary={req.sender_profile_summary}
+                    reason={req.sender_reason}
+                  >
                   <div className="flex min-w-0 items-start gap-3.5">
                     <button
                       type="button"
@@ -140,7 +148,13 @@ export function IncomingRequestsSection({
                     </button>
                     <div className="min-w-0">
                       <h3 className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-stone-900">
-                        {req.sender_name}
+                        <button
+                          type="button"
+                          onClick={() => setProfileRequest(req)}
+                          className="text-left underline-offset-2 hover:underline hover:decoration-stone-400"
+                        >
+                          {req.sender_name}
+                        </button>
                       </h3>
                       {headline && (
                         <p className="mt-0.5 line-clamp-2 text-[13px] text-stone-500">
@@ -149,6 +163,7 @@ export function IncomingRequestsSection({
                       )}
                     </div>
                   </div>
+                  </ProfileHover>
 
                   <div className="flex shrink-0 items-center gap-2">
                     {req.status === "pending" ? (

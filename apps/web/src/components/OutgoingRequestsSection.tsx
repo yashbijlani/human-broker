@@ -4,6 +4,7 @@ import { Avatar } from "@/components/Avatar";
 import { type IntroductionRequestItem } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { PersonProfileModal } from "@/components/PersonProfileModal";
+import { ProfileHover } from "@/components/ProfileHover";
 
 interface OutgoingRequestsSectionProps {
   requests: IntroductionRequestItem[];
@@ -108,6 +109,12 @@ export function OutgoingRequestsSection({
               className="rounded-2xl border border-stone-200/80 bg-white p-5 transition-colors hover:border-stone-300/90"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
+                <ProfileHover
+                  name={req.recipient_name}
+                  userId={req.recipient_id}
+                  avatarVersion={req.recipient_avatar_version}
+                  summary={req.recipient_profile_summary}
+                >
                 <div className="flex min-w-0 flex-1 items-start gap-3.5">
                   <button
                     type="button"
@@ -124,7 +131,13 @@ export function OutgoingRequestsSection({
                   </button>
                   <div className="min-w-0">
                     <h3 className="text-[15px] font-semibold text-stone-900">
-                      {req.recipient_name}
+                      <button
+                        type="button"
+                        onClick={() => setProfileRequest(req)}
+                        className="text-left underline-offset-2 hover:underline hover:decoration-stone-400"
+                      >
+                        {req.recipient_name}
+                      </button>
                     </h3>
                     <p className="mt-0.5 text-[13px] text-stone-500">
                       You asked for{" "}
@@ -134,6 +147,7 @@ export function OutgoingRequestsSection({
                     </p>
                   </div>
                 </div>
+                </ProfileHover>
 
                 <span
                   className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset ${
