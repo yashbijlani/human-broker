@@ -315,7 +315,8 @@ export function App() {
   const [incomingTotal, setIncomingTotal] = useState(0);
   const [newIncoming, setNewIncoming] = useState(0);
   const [newOutgoing, setNewOutgoing] = useState(0);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingMoreIncoming, setLoadingMoreIncoming] = useState(false);
+  const [loadingMoreOutgoing, setLoadingMoreOutgoing] = useState(false);
   const [reportTarget, setReportTarget] = useState<{
     userId: string;
     displayName: string;
@@ -439,8 +440,19 @@ export function App() {
             setUser(meRes.user);
           }
         }
-      } catch {
-        await api.logout();
+      } catch (err) {
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 401) {
+          await api.logout();
+        } else if (mounted) {
+          // Transient failure (offline, 5xx, asleep worker): keep the stored session
+          // and say so, instead of destroying it and forcing a fresh sign-in.
+          setAuthError(
+            err instanceof Error && err.message
+              ? `Couldn\u2019t reach NameOne (${err.message}). Your session is saved \u2014 try again.`
+              : "Couldn\u2019t reach NameOne. Your session is saved \u2014 try again.",
+          );
+        }
       } finally {
         if (mounted) {
           setInitializing(false);
@@ -497,6 +509,10 @@ export function App() {
     })();
     return () => controller.abort();
   }, [userId]);
+
+  const refreshWorkspace = useCallback(() => {
+    void loadWorkspaceData();
+  }, [loadWorkspaceData]);
 
   const handleSendMessage = async (content: string) => {
     // Show the human's message immediately; the server copy replaces it when the turn ends.
@@ -619,11 +635,14 @@ export function App() {
   };
 
   const loadMoreIncoming = async () => {
-    if (incomingNextOffset == null) return;
-    setLoadingMore(true);
+    if (loadingMoreIncoming || incomingNextOffset == null) return;
+    setLoadingMoreIncoming(true);
     try {
       const incRes = await api.getIncomingRequests(incomingNextOffset);
-      setIncomingRequests((prev) => [...prev, ...incRes.incoming_requests]);
+      setIncomingRequests((prev) => {
+        const seen = new Set(prev.map((r) => r.id));
+        return [...prev, ...incRes.incoming_requests.filter((r) => !seen.has(r.id))];
+      });
       setIncomingNextOffset(incRes.next_offset);
       setIncomingTotal(incRes.total_count);
     } catch (err) {
@@ -631,16 +650,19 @@ export function App() {
         err instanceof Error ? err.message : "Failed to load requests",
       );
     } finally {
-      setLoadingMore(false);
+      setLoadingMoreIncoming(false);
     }
   };
 
   const loadMoreOutgoing = async () => {
-    if (outgoingNextOffset == null) return;
-    setLoadingMore(true);
+    if (loadingMoreOutgoing || outgoingNextOffset == null) return;
+    setLoadingMoreOutgoing(true);
     try {
       const outRes = await api.getOutgoingRequests(outgoingNextOffset);
-      setOutgoingRequests((prev) => [...prev, ...outRes.outgoing_requests]);
+      setOutgoingRequests((prev) => {
+        const seen = new Set(prev.map((r) => r.id));
+        return [...prev, ...outRes.outgoing_requests.filter((r) => !seen.has(r.id))];
+      });
       setOutgoingNextOffset(outRes.next_offset);
       setOutgoingTotal(outRes.total_count);
     } catch (err) {
@@ -648,7 +670,7 @@ export function App() {
         err instanceof Error ? err.message : "Failed to load requests",
       );
     } finally {
-      setLoadingMore(false);
+      setLoadingMoreOutgoing(false);
     }
   };
 
@@ -666,14 +688,30 @@ export function App() {
   };
 
   const handleSignOut = async () => {
+    // Invalidate any in-flight load first: a slow response must not resurrect this
+    // account after sign-out, and no private state may leak into the next account.
+    loadGen.current += 1;
     await api.logout();
     setUser(null);
     setProfileSummary(null);
     setProfileApproved(false);
     setMessages([]);
     setChatLoaded(false);
+    setPendingOutreaches([]);
+    setConversations([]);
     setOutgoingRequests([]);
     setIncomingRequests([]);
+    setOutgoingTotal(0);
+    setIncomingTotal(0);
+    setNewOutgoing(0);
+    setNewIncoming(0);
+    setOutgoingNextOffset(null);
+    setIncomingNextOffset(null);
+    setReportTarget(null);
+    setStreamingText("");
+    setChatStage(null);
+    seenMessageIds.current.clear();
+    setActiveTab("chat");
   };
 
   if (initializing) {
@@ -847,7 +885,7 @@ export function App() {
               <div className="truncate text-xs font-medium text-stone-800">
                 {user.display_name}
               </div>
-              <div className="truncate text-[10px] text-stone-400">
+              <div className="truncate text-[10px] text-stone-500 dark:text-stone-400">
                 {user.email}
               </div>
             </div>
@@ -946,7 +984,7 @@ export function App() {
                 loading={loadingRequests}
                 liveEvent={liveMessage}
                 typingEvent={typingEvent}
-                onRefresh={() => void loadWorkspaceData()}
+                onRefresh={refreshWorkspace}
                 onReport={(messageId, senderName) => {
                   const person = conversations
                     .map((item) => item.person)
@@ -984,7 +1022,7 @@ export function App() {
                   totalCount={outgoingTotal}
                   loading={loadingRequests}
                   hasMore={outgoingNextOffset != null}
-                  loadingMore={loadingMore}
+                  loadingMore={loadingMoreOutgoing}
                   onLoadMore={loadMoreOutgoing}
                   onGoToChat={() => setActiveTab("chat")}
                 />
@@ -996,7 +1034,7 @@ export function App() {
                   totalCount={incomingTotal}
                   loading={loadingRequests}
                   hasMore={incomingNextOffset != null}
-                  loadingMore={loadingMore}
+                  loadingMore={loadingMoreIncoming}
                   onLoadMore={loadMoreIncoming}
                   onRespond={handleRespondIncoming}
                   onReport={(userId, displayName) =>

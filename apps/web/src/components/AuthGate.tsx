@@ -174,8 +174,9 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
 
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-stone-700">Email</label>
+              <label htmlFor="auth-email" className="text-xs font-medium text-stone-700">Email</label>
               <Input
+                id="auth-email"
                 type="email"
                 required
                 placeholder="you@example.com"
@@ -184,8 +185,9 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-stone-700">Password</label>
+              <label htmlFor="auth-password" className="text-xs font-medium text-stone-700">Password</label>
               <Input
+                id="auth-password"
                 type="password"
                 required
                 minLength={10}

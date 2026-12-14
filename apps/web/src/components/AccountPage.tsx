@@ -183,13 +183,13 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
                 Shown wherever your name appears. Downscaled to 320px on upload.
               </p>
               <div className="mt-1.5 flex items-center gap-2">
-                <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-stone-200 px-2 text-[11px] text-stone-700 hover:bg-stone-50">
+                <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-stone-200 px-2 text-[11px] text-stone-700 hover:bg-stone-50 focus-within:ring-2 focus-within:ring-stone-400">
                   <Camera className="h-3.5 w-3.5" />
                   {avatarBusy ? "Working…" : "Upload"}
                   <input
+                    className="sr-only"
                     type="file"
                     accept="image/jpeg,image/png"
-                    className="hidden"
                     disabled={avatarBusy}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
@@ -300,6 +300,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
             </div>
             <div className="flex items-center gap-2">
               <Input
+                aria-label="Type DELETE to confirm account deletion"
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}
                 placeholder="DELETE"

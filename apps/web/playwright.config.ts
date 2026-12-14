@@ -21,6 +21,15 @@ export default defineConfig({
     {
       command: apiCommand,
       cwd: "../api",
+      env: {
+        DEBUG: "true",
+        DEMO_MODE: "true",
+        LLM_PROVIDER: "mock",
+        LLM_FALLBACK_TO_MOCK: "true",
+        ...(process.env.JWT_SECRET
+          ? {}
+          : { JWT_SECRET: "e2e-secret-at-least-32-characters!" }),
+      },
       url: "http://127.0.0.1:8000/health",
       reuseExistingServer: true,
       timeout: 120_000,

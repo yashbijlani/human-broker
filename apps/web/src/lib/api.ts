@@ -245,14 +245,38 @@ export interface IntroductionRequestItem {
 }
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+  const current = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+  if (current) return current;
+  // One-time migration off localStorage (previous builds persisted there; a token in
+  // localStorage outlives the tab and is readable by any script on the origin).
+  try {
+    const legacy = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (legacy) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, legacy);
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      return legacy;
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return null;
 }
 
 export function setStoredToken(token: string | null): void {
   if (token) {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
   } else {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
   }
 }
 
@@ -286,7 +310,12 @@ async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false
       payload?.error?.message ||
       payload?.detail ||
       `Request failed (${res.status})`;
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: res.status });
+  }
+  if (payload === null || typeof payload !== "object") {
+    throw Object.assign(new Error("Unexpected response from the server."), {
+      status: 502,
+    });
   }
   return payload as T;
 }
@@ -456,8 +485,6 @@ export const api = {
       method: "DELETE",
     }),
 
-  getProfile: () => apiFetch<ProfileSummary>("/profile"),
-
   approveProfile: (pendingOutreachId?: string, selectedRecipientIds?: string[]) =>
     apiFetch<{
       profile_approved: boolean;
@@ -526,8 +553,6 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
-
-  exportAccount: () => apiFetch<Record<string, unknown>>("/account/export"),
 
   uploadAvatar: async (file: File) => {
     const body = await prepareAvatar(file);

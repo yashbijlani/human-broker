@@ -5,7 +5,15 @@ import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-function Backdrop({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
+function Backdrop({ children, onClose, labelledBy }: { children: React.ReactNode; onClose?: () => void; labelledBy?: string }) {
+  React.useEffect(() => {
+    if (!onClose) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px] dark:bg-black/70"
@@ -17,6 +25,7 @@ function Backdrop({ children, onClose }: { children: React.ReactNode; onClose?: 
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={labelledBy}
       >
         {children}
       </div>
@@ -51,11 +60,11 @@ export function ResetPasswordDialog({
   };
 
   return (
-    <Backdrop onClose={done ? undefined : onClose}>
+    <Backdrop onClose={done ? undefined : onClose} labelledBy="reset-pw-title">
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-stone-600" />
-          <h2 className="text-[15px] font-semibold">Set a new password</h2>
+          <h2 id="reset-pw-title" className="text-[15px] font-semibold">Set a new password</h2>
         </div>
         <button
           type="button"
@@ -79,6 +88,7 @@ export function ResetPasswordDialog({
         <form onSubmit={submit} className="mt-4 space-y-3">
           <Input
             type="password"
+            aria-label="New password"
             required
             minLength={10}
             placeholder="At least 10 characters"
@@ -120,10 +130,10 @@ export function AgeAttestationDialog({
   };
 
   return (
-    <Backdrop>
+    <Backdrop labelledBy="age-title">
       <div className="flex items-center gap-2">
         <CalendarDays className="h-4 w-4 text-stone-600" />
-        <h2 className="text-[15px] font-semibold">Confirm your age</h2>
+        <h2 id="age-title" className="text-[15px] font-semibold">Confirm your age</h2>
       </div>
       <p className="mt-2 text-[13px] leading-relaxed text-stone-600">
         NameOne is for adults. We keep only your date of birth, and never show it to
@@ -131,6 +141,7 @@ export function AgeAttestationDialog({
       </p>
       <form onSubmit={submit} className="mt-4 space-y-3">
         <Input
+          aria-label="Date of birth"
           type="date"
           required
           max={new Date().toISOString().slice(0, 10)}

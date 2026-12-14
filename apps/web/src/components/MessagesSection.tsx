@@ -54,6 +54,18 @@ export function MessagesSection({
   const lastTypingSent = useRef(0);
   const typingActive = useRef(false);
   const threadRef = useRef<HTMLDivElement | null>(null);
+  const onRefreshRef = useRef(onRefresh);
+  onRefreshRef.current = onRefresh;
+  const threadGen = useRef(0);
+  const selectedIdRef = useRef<string | null>(null);
+
+  // Seed blocked state from the server: it must survive reload, not reset with the tab.
+  useEffect(() => {
+    api
+      .getBlocks()
+      .then((res) => setBlockedIds(res.blocks.map((b) => b.user_id)))
+      .catch(() => undefined);
+  }, []);
   const stickToBottom = useRef(true);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -92,30 +104,38 @@ export function MessagesSection({
   }, [selectedId, announceTyping]);
 
   useEffect(() => {
+    selectedIdRef.current = selectedId;
     setPeerTyping(false);
     typingActive.current = false;
     lastTypingSent.current = 0;
   }, [selectedId]);
 
-  const openThread = useCallback(
-    async (id: string) => {
-      setSelectedId(id);
-      stickToBottom.current = true;
-      setLoadingThread(true);
-      setError(null);
-      try {
-        const res = await api.getConversationMessages(id);
-        setMessages(res.messages);
-        onRefresh();
+  const openThread = useCallback(async (id: string) => {
+    const gen = ++threadGen.current;
+    selectedIdRef.current = id;
+    setSelectedId(id);
+    stickToBottom.current = true;
+    setMessages([]);
+    setLoadingThread(true);
+    setError(null);
+    const isCurrent = () => gen === threadGen.current && selectedIdRef.current === id;
+    try {
+      const res = await api.getConversationMessages(id);
+      if (!isCurrent()) return;
+      setMessages(res.messages);
+      onRefreshRef.current();
+      // Auto-focus only with a real keyboard; on touch it pops the keyboard unasked.
+      if (!window.matchMedia("(pointer: coarse)").matches) {
         window.setTimeout(() => composerRef.current?.focus(), 0);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not open the conversation");
-      } finally {
-        setLoadingThread(false);
       }
-    },
-    [onRefresh],
-  );
+    } catch (err) {
+      if (!isCurrent()) return;
+      setMessages([]);
+      setError(err instanceof Error ? err.message : "Could not open the conversation");
+    } finally {
+      if (isCurrent()) setLoadingThread(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!liveEvent || liveEvent.conversation_id !== selectedId) return;
@@ -128,10 +148,10 @@ export function MessagesSection({
       // The thread is on screen, so it is read; this also tells the server.
       void api
         .getConversationMessages(liveEvent.conversation_id)
-        .then(() => onRefresh())
+        .then(() => onRefreshRef.current())
         .catch(() => undefined);
     }
-  }, [liveEvent, selectedId, onRefresh]);
+  }, [liveEvent, selectedId]);
 
   // Move the thread, not the page: scrolling the document drops the phone keyboard. The
   // extra frame matters because the newest bubble is measured after this effect runs.
@@ -340,7 +360,7 @@ export function MessagesSection({
               <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
                 {selected?.matched_at && (
                   <div className="pb-1 text-center">
-                    <p className="text-[11px] text-stone-400 dark:text-stone-500">
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400 dark:text-stone-500">
                       Matched {formatWhen(selected.matched_at)}
                     </p>
                     {selected.matched_reason && (
@@ -378,7 +398,7 @@ export function MessagesSection({
                           }
                           aria-label="Report message"
                           title="Report this message"
-                          className="rounded-md p-1 text-stone-400 opacity-0 transition-opacity hover:bg-stone-100 hover:text-stone-700 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-stone-200/20"
+                          className="rounded-md p-2.5 text-stone-400 opacity-0 transition-opacity hover:bg-stone-100 hover:text-stone-700 focus:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 dark:hover:bg-stone-200/20"
                         >
                           <Flag className="h-3.5 w-3.5" />
                         </button>
