@@ -27,11 +27,16 @@ EMBEDDING_DIM = get_settings().embedding_dim
 
 class User(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "users"
-    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    # Unique constraints named as Postgres auto-names them in migration 0001.
+    __table_args__ = (
+        UniqueConstraint("email", name="users_email_key"),
+        UniqueConstraint("agent_handle", name="users_agent_handle_key"),
+    )
+    email: Mapped[str] = mapped_column(String(320))
     password_hash: Mapped[str] = mapped_column(String(255), default="")
     display_name: Mapped[str] = mapped_column(String(120))
     agent_name: Mapped[str] = mapped_column(String(120))
-    agent_handle: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    agent_handle: Mapped[str] = mapped_column(String(120))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     # Seeded background population (app/synthetic.py). Demo-adjacent but excluded from the
     # demo login picker so the four real demo personas stay easy to find.
@@ -107,7 +112,7 @@ class DeletedIdentity(Base):
 class Profile(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "profiles"
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True
+        ForeignKey("users.id", ondelete="CASCADE")
     )
     display_name: Mapped[str] = mapped_column(String(120))
     headline: Mapped[str] = mapped_column(String(240), default="")
@@ -131,6 +136,7 @@ class Profile(UUIDMixin, TimestampMixin, Base):
     )
 
     __table_args__ = (
+        UniqueConstraint("user_id", name="profiles_user_id_key"),
         Index("ix_profiles_search_vector", "search_vector", postgresql_using="gin"),
         Index("ix_profiles_updated_at", text("updated_at DESC")),
     )
