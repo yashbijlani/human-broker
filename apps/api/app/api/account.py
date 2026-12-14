@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
 from app.api.deps import email_fingerprint, get_current_user, user_rate_limit
-from app.api.requests import _serialize_request
+from app.api.requests import _serialize_request, _synthetic_flags
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
@@ -94,6 +94,7 @@ async def export_account(
     ) or 0
 
     await db.commit()
+    synthetic_flags = await _synthetic_flags(db, [*outgoing, *incoming], current_user.id)
     return {
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "account": {
@@ -124,8 +125,12 @@ async def export_account(
             }
             for m in messages
         ],
-        "outgoing_requests": [_serialize_request(r, current_user.id) for r in outgoing],
-        "incoming_requests": [_serialize_request(r, current_user.id) for r in incoming],
+        "outgoing_requests": [
+            _serialize_request(r, current_user.id, synthetic=synthetic_flags) for r in outgoing
+        ],
+        "incoming_requests": [
+            _serialize_request(r, current_user.id, synthetic=synthetic_flags) for r in incoming
+        ],
         "pending_outreaches": [
             {
                 "search_intent": p.search_intent,

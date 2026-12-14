@@ -3,7 +3,7 @@ import { ArrowUpRight, Send } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { type IntroductionRequestItem } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { PersonProfileModal } from "@/components/PersonProfileModal";
+import { DemoProfileChip, PersonProfileModal } from "@/components/PersonProfileModal";
 import { ProfileHover } from "@/components/ProfileHover";
 
 interface OutgoingRequestsSectionProps {
@@ -114,6 +114,7 @@ export function OutgoingRequestsSection({
                   userId={req.recipient_id}
                   avatarVersion={req.recipient_avatar_version}
                   summary={req.recipient_profile_summary}
+                  isSynthetic={req.recipient_is_synthetic}
                 >
                 <div className="flex min-w-0 flex-1 items-start gap-3.5">
                   <button
@@ -138,6 +139,7 @@ export function OutgoingRequestsSection({
                       >
                         {req.recipient_name}
                       </button>
+                      {req.recipient_is_synthetic && <DemoProfileChip />}
                     </h3>
                     <p className="mt-0.5 text-[13px] text-stone-500">
                       You asked for{" "}
@@ -199,6 +201,7 @@ export function OutgoingRequestsSection({
         userId={profileRequest?.recipient_id}
         avatarVersion={profileRequest?.recipient_avatar_version}
         summary={profileRequest?.recipient_profile_summary}
+        isSynthetic={profileRequest?.recipient_is_synthetic}
         reason={profileRequest?.sender_reason}
       />
     </div>

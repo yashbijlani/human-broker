@@ -3,7 +3,7 @@ import { Check, Inbox, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { type IntroductionRequestItem } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { PersonProfileModal } from "@/components/PersonProfileModal";
+import { DemoProfileChip, PersonProfileModal } from "@/components/PersonProfileModal";
 import { ProfileHover } from "@/components/ProfileHover";
 
 interface IncomingRequestsSectionProps {
@@ -131,6 +131,7 @@ export function IncomingRequestsSection({
                     avatarVersion={req.sender_avatar_version}
                     summary={req.sender_profile_summary}
                     reason={req.sender_reason}
+                    isSynthetic={req.sender_is_synthetic}
                   >
                   <div className="flex min-w-0 items-start gap-3.5">
                     <button
@@ -155,6 +156,7 @@ export function IncomingRequestsSection({
                         >
                           {req.sender_name}
                         </button>
+                        {req.sender_is_synthetic && <DemoProfileChip />}
                       </h3>
                       {headline && (
                         <p className="mt-0.5 line-clamp-2 text-[13px] text-stone-500">
@@ -263,6 +265,7 @@ export function IncomingRequestsSection({
         avatarVersion={profileRequest?.sender_avatar_version}
         summary={profileRequest?.sender_profile_summary}
         reason={profileRequest?.sender_reason}
+        isSynthetic={profileRequest?.sender_is_synthetic}
       />
     </div>
   );

@@ -1,3 +1,4 @@
+import { DemoProfileChip } from "@/components/PersonProfileModal";
 import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ShieldAlert } from "lucide-react";
 import { type PendingOutreach, type SharedProfileSummary } from "@/lib/api";
@@ -114,6 +115,7 @@ export function ApprovalCard({
                   <span className="font-medium text-stone-900">
                     {candidate.recipient_name}
                   </span>
+                  {candidate.is_synthetic && <DemoProfileChip />}
                 </span>
                 <span className="mt-1 block leading-relaxed text-stone-600">
                   {candidate.sender_reason}

@@ -55,6 +55,7 @@ def _serialize_request(
     viewer_id: UUID,
     counterparty_contact: str | None = None,
     avatars: dict[UUID, int] | None = None,
+    synthetic: dict[UUID, bool] | None = None,
 ) -> dict:
     """One request, serialized for whoever is looking at it.
 
@@ -71,6 +72,8 @@ def _serialize_request(
         "sender_id": str(r.sender_id),
         "recipient_id": str(r.recipient_id),
         "sender_name": r.sender_name,
+        "sender_is_synthetic": bool((synthetic or {}).get(r.sender_id, False)),
+        "recipient_is_synthetic": bool((synthetic or {}).get(r.recipient_id, False)),
         "sender_agent_handle": r.sender_agent_handle,
         "sender_avatar_version": (avatars or {}).get(r.sender_id, 0),
         "recipient_name": r.recipient_name,
@@ -125,6 +128,22 @@ async def _contacts_for(
         return {}
     users = (await db.scalars(select(User).where(User.id.in_(ids)))).all()
     return {user.id: user.contact_note for user in users}
+
+
+async def _synthetic_flags(
+    db: AsyncSession, rows: list[IntroductionRequest], viewer_id: UUID
+) -> dict[UUID, bool]:
+    """Live `is_synthetic` per sender/recipient, so rows dispatched before the flag was
+    serialized still label synthetic counterparties correctly."""
+    ids = {
+        (r.sender_id if r.recipient_id == viewer_id else r.recipient_id) for r in rows
+    }
+    ids |= {r.sender_id for r in rows}
+    ids |= {r.recipient_id for r in rows}
+    if not ids:
+        return {}
+    result = await db.execute(select(User.id, User.is_synthetic).where(User.id.in_(ids)))
+    return {user_id: bool(flag) for user_id, flag in result.all()}
 
 
 async def _avatar_versions(
@@ -209,6 +228,7 @@ async def list_outgoing_requests(
     )
     contacts = await _contacts_for(db, rows, current_user.id)
     avatars = await _avatar_versions(db, rows, current_user.id)
+    synthetic = await _synthetic_flags(db, rows, current_user.id)
 
     pending_outreaches = (
         await db.scalars(
@@ -229,6 +249,7 @@ async def list_outgoing_requests(
                 current_user.id,
                 contacts.get(r.recipient_id if r.sender_id == current_user.id else r.sender_id),
                 avatars,
+                synthetic,
             )
             for r in rows
         ],
@@ -292,6 +313,7 @@ async def list_incoming_requests(
     )
     contacts = await _contacts_for(db, rows, current_user.id)
     avatars = await _avatar_versions(db, rows, current_user.id)
+    synthetic = await _synthetic_flags(db, rows, current_user.id)
 
     return {
         "active_filter_instruction": current_user.incoming_filter_instruction,
@@ -304,6 +326,7 @@ async def list_incoming_requests(
                 current_user.id,
                 contacts.get(r.sender_id if r.recipient_id == current_user.id else r.recipient_id),
                 avatars,
+                synthetic,
             )
             for r in rows
         ],
@@ -411,6 +434,11 @@ async def respond_to_incoming_request(
             current_user.id,
             sender.contact_note if sender else None,
             {sender.id: sender.avatar_version or 0} if sender else {},
+            (
+                {sender.id: bool(sender.is_synthetic), current_user.id: bool(current_user.is_synthetic)}
+                if sender
+                else {current_user.id: bool(current_user.is_synthetic)}
+            ),
         )
     }
 

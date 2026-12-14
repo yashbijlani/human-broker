@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "@/components/Avatar";
-import { TagPill } from "@/components/PersonProfileModal";
+import { DemoProfileChip, TagPill } from "@/components/PersonProfileModal";
 import { type SharedProfileSummary } from "@/lib/api";
 
 interface ProfileHoverProps {
@@ -10,6 +10,7 @@ interface ProfileHoverProps {
   avatarVersion?: number;
   summary?: SharedProfileSummary | null;
   reason?: string;
+  isSynthetic?: boolean;
   children: React.ReactNode;
 }
 
@@ -25,6 +26,7 @@ export function ProfileHover({
   avatarVersion = 0,
   summary,
   reason,
+  isSynthetic,
   children,
 }: ProfileHoverProps) {
   const [open, setOpen] = useState(false);
@@ -120,8 +122,9 @@ export function ProfileHover({
                 className="h-10 w-10 shrink-0 text-[13px]"
               />
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-semibold text-stone-900 dark:text-stone-100">
-                  {name}
+                <p className="flex flex-wrap items-center gap-x-1.5 text-[14px] font-semibold text-stone-900 dark:text-stone-100">
+                  <span className="truncate">{name}</span>
+                  {isSynthetic && <DemoProfileChip />}
                 </p>
                 <p className="truncate text-[12px] text-stone-500 dark:text-stone-400">
                   {name.split(" ")[0]}&apos;s agent

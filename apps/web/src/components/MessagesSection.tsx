@@ -1,3 +1,4 @@
+import { DemoProfileChip } from "@/components/PersonProfileModal";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { linkifyText } from "@/components/ui/markdown-view";
 import { ArrowLeft, ArrowUp, Flag, MessagesSquare, ShieldOff } from "lucide-react";
@@ -284,6 +285,7 @@ export function MessagesSection({
                       >
                         {item.person.display_name}
                       </span>
+                      {item.person.is_synthetic && <DemoProfileChip />}
                     </span>
                     <span
                       className={`mt-0.5 block truncate text-[12px] ${

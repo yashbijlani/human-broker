@@ -11,6 +11,18 @@ interface PersonProfileModalProps {
   avatarVersion?: number;
   summary?: SharedProfileSummary | null;
   reason?: string;
+  isSynthetic?: boolean;
+}
+
+export function DemoProfileChip() {
+  return (
+    <span
+      title="Demo profile — nobody is reading this"
+      className="inline-flex shrink-0 items-center rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-800"
+    >
+      Demo profile
+    </span>
+  );
 }
 
 export function TagPill({ label }: { label: string }) {
@@ -30,6 +42,7 @@ export function PersonProfileModal({
   avatarVersion = 0,
   summary,
   reason,
+  isSynthetic,
 }: PersonProfileModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -68,8 +81,9 @@ export function PersonProfileModal({
               className="h-10 w-10 text-[13px]"
             />
             <div className="min-w-0">
-              <h2 className="truncate text-[15px] font-semibold text-stone-900">
-                {name}
+              <h2 className="flex flex-wrap items-center gap-x-2 text-[15px] font-semibold text-stone-900">
+                <span className="truncate">{name}</span>
+                {isSynthetic && <DemoProfileChip />}
               </h2>
               <p className="mt-0.5 truncate text-[12.5px] text-stone-500">
                 {`${name.split(" ")[0]}'s agent`}

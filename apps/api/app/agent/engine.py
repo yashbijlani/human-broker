@@ -794,6 +794,7 @@ class PersonalAgentEngine:
             scored_candidates.append(
                 {
                     "user_id": str(candidate_user.id),
+                    "is_synthetic": bool(getattr(candidate_user, "is_synthetic", False)),
                     "display_name": candidate_user.display_name,
                     "agent_handle": candidate_user.agent_handle,
                     "headline": cand_profile.headline,
@@ -887,6 +888,7 @@ class PersonalAgentEngine:
             selected.append(
                 {
                     "recipient_user_id": cand["user_id"],
+                    "is_synthetic": bool(cand.get("is_synthetic")),
                     "recipient_name": cand["display_name"],
                     "recipient_agent_handle": cand["agent_handle"],
                     "recipient_headline": cand["headline"],
@@ -933,6 +935,7 @@ class PersonalAgentEngine:
             selected.append(
                 {
                     "recipient_user_id": strongest["user_id"],
+                    "is_synthetic": bool(strongest.get("is_synthetic")),
                     "recipient_name": strongest["display_name"],
                     "recipient_agent_handle": strongest["agent_handle"],
                     "recipient_headline": strongest["headline"],

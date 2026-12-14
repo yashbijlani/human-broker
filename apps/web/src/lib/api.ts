@@ -158,6 +158,7 @@ export interface PendingOutreach {
   search_intent: string;
   selected_candidates: Array<{
     recipient_user_id: string;
+    is_synthetic?: boolean;
     recipient_name: string;
     recipient_agent_handle: string;
   recipient_avatar_version?: number;
@@ -207,6 +208,8 @@ export interface IntroductionRequestItem {
   sender_id: string;
   recipient_id: string;
   sender_name: string;
+  sender_is_synthetic?: boolean;
+  recipient_is_synthetic?: boolean;
   sender_agent_handle: string;
   sender_avatar_version?: number;
   recipient_name: string;
