@@ -203,3 +203,49 @@ async def test_a_declined_request_creates_no_conversation():
                 ) is None
         finally:
             await _cleanup(db, [sender, recipient], [request.id])
+
+
+@pytest.mark.asyncio
+async def test_blocked_participants_cannot_read_thread_history():
+    await db_engine.dispose()
+    async with SessionLocal() as db:
+        sender, recipient = await _user(db, "Block Sender"), await _user(db, "Block Recipient")
+        request = await _request(db, sender, recipient)
+        try:
+            transport = ASGITransport(app=app)
+            async with AsyncClient(
+                transport=transport, base_url="http://test", timeout=60.0
+            ) as client:
+                r = await client.post(
+                    f"/api/requests/{request.id}/respond",
+                    json={"decision": "accepted"},
+                    headers=_auth(recipient),
+                )
+                assert r.status_code == 200
+                conv = await db.scalar(
+                    select(Conversation).where(Conversation.request_id == request.id)
+                )
+                assert conv is not None
+                r = await client.post(
+                    f"/api/conversations/{conv.id}/messages",
+                    json={"body": "hello before the block"},
+                    headers=_auth(sender),
+                )
+                assert r.status_code == 200
+                r = await client.get(
+                    f"/api/conversations/{conv.id}/messages", headers=_auth(recipient)
+                )
+                assert r.status_code == 200
+
+                r = await client.post(f"/api/blocks/{recipient.id}", headers=_auth(sender))
+                assert r.status_code == 200
+
+                # The list hides the thread and sends are refused; reads must stop too,
+                # from both sides, or the history leaks through a direct request.
+                for headers in (_auth(sender), _auth(recipient)):
+                    r = await client.get(
+                        f"/api/conversations/{conv.id}/messages", headers=headers
+                    )
+                    assert r.status_code == 404
+        finally:
+            await _cleanup(db, [sender, recipient], [request.id])

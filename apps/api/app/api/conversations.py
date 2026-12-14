@@ -243,6 +243,11 @@ async def list_messages(
     _: None = Depends(user_rate_limit("read")),
 ):
     conversation = await _participant(db, conversation_id, current_user.id)
+    # Blocks close the thread in both directions: the list hides it, sends and typing are
+    # refused, and reads stop here. Without this a blocked participant could still pull the
+    # full history with a direct request.
+    if _other_id(conversation, current_user.id) in await blocked_user_ids(db, current_user.id):
+        raise AppError(404, "not_found", "Conversation not found.")
     query = select(ConversationMessage).where(
         ConversationMessage.conversation_id == conversation_id
     )
