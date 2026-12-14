@@ -66,9 +66,21 @@ def render_incoming_notification(
     recipient_name: str,
     sender_name: str,
     sender_handle: str,
-    score: int,
-    explanation: str,
+    score: int | None,
+    explanation: str | None,
 ) -> tuple[str, str]:
+    # `score=None` means the recipient-side evaluation is still provisional (dispatch writes a
+    # deterministic placeholder that the background enrichment later replaces). Quoting that
+    # number in an email would tell the recipient a score that is about to change.
+    if score is None:
+        subject = f"{sender_name} would like to be introduced"
+        body = (
+            f"Hi {recipient_name},\n\n"
+            f"{sender_name} ({sender_handle}) sent you an introduction request, and your agent "
+            "is sizing it up.\n\n"
+            "Review every request and decide in NameOne.\n"
+        )
+        return subject, body
     subject = f"{sender_name} would like to be introduced ({score}% match)"
     body = (
         f"Hi {recipient_name},\n\n"

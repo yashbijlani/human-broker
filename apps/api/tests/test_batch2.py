@@ -143,6 +143,19 @@ async def test_notification_rendering_and_disabled_delivery():
     assert "Maya Lin" in subject and "91%" in subject
     assert "maya-agent" in body and "calm AI interfaces" in body
 
+    # Provisional evaluations (dispatch-time placeholders) must never be quoted in email:
+    # the real score lands later via background enrichment.
+    subject, body = render_incoming_notification(
+        recipient_name="Julian Vance",
+        sender_name="Maya Lin",
+        sender_handle="maya-agent",
+        score=None,
+        explanation=None,
+    )
+    assert "%" not in subject and "%" not in body
+    assert "evaluated it at" not in body
+    assert "sizing it up" in body
+
     # Notifications are off in the test environment: delivery is a safe no-op.
     assert await send_email("nobody@example.com", "subject", "body") is False
 

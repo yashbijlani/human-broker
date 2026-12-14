@@ -1275,12 +1275,14 @@ class PersonalAgentEngine:
             self.pending_compatibility_ids.append(str(intro_req.id))
 
             if get_settings().notifications_enabled and recipient.notifications_enabled:
+                # The row just written is provisional; its score is a deterministic placeholder
+                # the background enrichment will replace, so the email must not quote it.
                 subject, body = render_incoming_notification(
                     recipient_name=recipient.display_name,
                     sender_name=sender.display_name,
                     sender_handle=sender.agent_handle,
-                    score=intro_req.compatibility_score,
-                    explanation=intro_req.compatibility_explanation,
+                    score=None,
+                    explanation=None,
                 )
                 self.notifications.append(
                     {"to": recipient.email, "subject": subject, "body": body, "user_id": recipient.id}
