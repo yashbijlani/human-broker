@@ -346,8 +346,13 @@ export function AgentChatSection({
                     <MarkdownView content={msg.content} />
                   </div>
 
-                  {/* First outgoing request: review what is shared, deselect, approve */}
+                  {/* First outgoing request: review what is shared, deselect, approve.
+                      Only while the draft is still active: the message metadata is permanent,
+                      so after dispatch the card must not render (or re-send) again. */}
                   {meta.pending_outreach_id &&
+                    pendingOutreaches.some(
+                      (pending) => pending.id === meta.pending_outreach_id,
+                    ) &&
                     (meta.matched_candidates?.length ?? 0) > 0 && (
                     <ApprovalCard
                       candidates={meta.matched_candidates ?? []}
