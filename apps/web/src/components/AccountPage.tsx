@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Camera, LogOut, Send, ShieldOff, UserX } from "lucide-react";
+import { AlertTriangle, Camera, LogOut, Send, UserX } from "lucide-react";
 import { api, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,44 +43,21 @@ function Toggle({
 }
 
 export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
-  const [notifications, setNotifications] = useState(user.notifications_enabled ?? true);
   const [autoSend, setAutoSend] = useState(user.auto_send_outreach ?? false);
   const [avatarVersion, setAvatarVersion] = useState(user.avatar_version ?? 0);
   const [avatarBusy, setAvatarBusy] = useState(false);
-  const [blocks, setBlocks] = useState<
-    Array<{ user_id: string; display_name: string; agent_handle: string }>
-  >([]);
   const [confirmText, setConfirmText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    setNotifications(user.notifications_enabled ?? true);
     setAutoSend(user.auto_send_outreach ?? false);
     setError(null);
     setNotice(null);
     setConfirmText("");
-    api
-      .getBlocks()
-      .then((res) => setBlocks(res.blocks))
-      .catch(() => setBlocks([]));
     setAvatarVersion(user.avatar_version ?? 0);
-  }, [user.notifications_enabled, user.auto_send_outreach, user.avatar_version]);
-
-  const toggleNotifications = async () => {
-    const next = !notifications;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.updatePreferences({ notifications_enabled: next });
-      setNotifications(next);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update preferences");
-    } finally {
-      setBusy(false);
-    }
-  };
+  }, [user.auto_send_outreach, user.avatar_version]);
 
   const toggleAutoSend = async () => {
     const next = !autoSend;
@@ -122,18 +99,6 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     }
   };
 
-  const unblock = async (userId: string) => {
-    setBusy(true);
-    try {
-      await api.unblockUser(userId);
-      setBlocks((prev) => prev.filter((b) => b.user_id !== userId));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to unblock");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const deleteAccount = async () => {
     if (confirmText !== "DELETE") return;
     setBusy(true);
@@ -154,7 +119,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
         <div>
           <h1 className="text-base font-semibold text-stone-900">Account</h1>
           <p className="mt-0.5 text-[11px] text-stone-500">
-            {user.email} · {user.agent_name}
+            {user.email}
           </p>
         </div>
 
@@ -214,24 +179,6 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
 
           <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
             <div className="flex items-start gap-2">
-              <Bell className="mt-0.5 h-4 w-4 text-stone-500" />
-              <div>
-                <div className="text-xs font-medium text-stone-900">Email notifications</div>
-                <p className="text-[11px] text-stone-500">
-                  Get an email when an agent sends you an introduction request.
-                </p>
-              </div>
-            </div>
-            <Toggle
-              checked={notifications}
-              onChange={toggleNotifications}
-              disabled={busy}
-              label="Email notifications"
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
-            <div className="flex items-start gap-2">
               <Send className="mt-0.5 h-4 w-4 text-stone-500" />
               <div>
                 <div className="text-xs font-medium text-stone-900">
@@ -249,43 +196,6 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               disabled={busy}
               label="Send introductions without asking"
             />
-          </div>
-
-          <div className="border-t border-stone-100 pt-3 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-stone-900">
-              <UserX className="h-3.5 w-3.5 text-stone-500" />
-              Blocked people
-            </div>
-            {blocks.length === 0 ? (
-              <p className="text-[11px] text-stone-500">
-                No one is blocked. Blocking someone removes them from discovery and your inbox.
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {blocks.map((b) => (
-                  <li
-                    key={b.user_id}
-                    className="flex items-center justify-between rounded border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                  >
-                    <span>
-                      {b.display_name}{" "}
-                      <span className="font-mono text-[11px] text-stone-400">
-                        {b.agent_handle}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => unblock(b.user_id)}
-                      disabled={busy}
-                      className="inline-flex items-center gap-1 text-[11px] text-stone-600 hover:text-stone-900 underline"
-                    >
-                      <ShieldOff className="h-3 w-3" />
-                      Unblock
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
 
           <div className="rounded-md border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/40 p-3.5 space-y-2">
