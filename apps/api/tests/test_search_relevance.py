@@ -31,6 +31,31 @@ def test_gender_terms_match_the_stated_gender_line():
     assert _relevant("find me men who like pottery", man)
 
 
+def test_gender_conflict_overrides_trait_overlap():
+    man_climate = "Climate data scientist in Singapore. Gender: man\nInterests: botany"
+    woman_climate = "Climate data scientist in Zurich. Gender: woman\nInterests: botany"
+    other_climate = "Climate data scientist in Zurich. Gender: other\nInterests: botany"
+    # The live-testing failure: trait + city hit, gender wrong.
+    assert not _relevant("find me a woman who works in climate data in Zurich", man_climate)
+    assert not _relevant("find me a woman who works in climate data in Zurich", other_climate)
+    assert _relevant("find me a woman who works in climate data in Zurich", woman_climate)
+    # No conflict when the query asks for both, and browse queries stay ungated.
+    assert _relevant("find me women and men who work in climate data", man_climate)
+    assert _relevant("find me 3 more random people", man_climate)
+
+
+def test_multilingual_search_openers_are_discovery():
+    from app.agent.text import classify_user_message
+
+    for text in (
+        "finde mir einen Robotik-Ingenieur in Tokio",
+        "búscame una diseñadora que sepa Rust",
+        "trouve-moi quelqu'un qui aime la rando",
+        "estou procurando um engenheiro backend",
+    ):
+        assert classify_user_message(text).intent == "discover_people", text
+
+
 def test_negation_excludes_the_named_trait():
     pottery = "Designer in Austin. Gender: woman\n\nInterests: pottery, jazz"
     assert not _relevant("find people who do not like pottery", pottery)
@@ -140,3 +165,12 @@ async def test_discovery_excludes_the_unsent_draft(monkeypatch):
             if person is not None:
                 await db.delete(person)
         await db.commit()
+
+
+def test_i_need_a_person_is_discovery():
+    from app.agent.text import classify_user_message
+
+    found = classify_user_message("I need a technical writer for API documentation")
+    assert found.intent == "discover_people"
+    # Artifact requests still win: needing a thing is not needing a person.
+    assert classify_user_message("I need a recipe for pancakes").intent != "discover_people"

@@ -693,6 +693,10 @@ def score_candidate_profile(
     section_hits_adj = max(0, query_section_hits - len(negated_hit_terms))
     cand_gender = candidate_gender_from_text(candidate_text)
     gender_hit = bool(cand_gender and cand_gender in q_genders)
+    # An explicit gender in the query is a filter, not a hint: a stated-gender mismatch
+    # stays irrelevant even when trait terms hit ("a woman in climate data" vs a man who
+    # does climate data). Unknown gender never conflicts.
+    gender_conflict = bool(cand_gender and q_genders and cand_gender not in q_genders)
     location_hit = bool(query_loc and cand_loc == query_loc)
     loc_tokens = extract_normalized_terms(query_loc) if query_loc else set()
     # The city name and gender words appear as ordinary keywords too; they must not count
@@ -708,7 +712,7 @@ def score_candidate_profile(
         (query_norm - set(FILLER_TERMS) - set(q_negated) - set(_GENDER_TERMS) - loc_tokens)
         - set(q_genders)
     )
-    if negated_hit:
+    if negated_hit or gender_conflict:
         query_relevant = False
     elif ctx.browse:
         # No filter was asked for ("3 random people"): anyone in the pool answers the query.
@@ -785,6 +789,17 @@ _PERSONAL_CONTEXT_RE = re.compile(
     r"\b(i|i'm|i've|i'd|me|my|we|our|us|myself)\b"
     r"|\b(people|person|friend|friends|network|networking|connect|connecting|intro|"
     r"introduce|introduction|meet|meeting|career|job|hiring|cofounder|collaborator)\b",
+    re.IGNORECASE,
+)
+
+# "I need a technical writer" is a people search; "I need a recipe" is not.
+_NEED_PERSON_RE = re.compile(
+    r"\bi need (?:a|an|some)\b.{0,30}?\b"
+    r"(engineer|developer|designer|writer|author|teacher|tutor|mentor|coach|partner|"
+    r"photographer|scientist|researcher|chef|baker|doctor|lawyer|architect|planner|"
+    r"maker|builder|specialist|consultant|freelancer|contractor|collaborator|cofounder|"
+    r"co-founder|therapist|accountant|electrician|plumber|carpenter|musician|artist|"
+    r"analyst|manager|gardener|farmer|pilot|sailor|soldier)\b",
     re.IGNORECASE,
 )
 
@@ -1001,6 +1016,8 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "i'm looking to meet",
             "im looking to meet",
             "looking to connect",
+            "i need someone",
+            "i need people",
             "find a ",
             "find an ",
             "meet someone",
@@ -1009,11 +1026,28 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "who do you recommend",
             "anyone you'd recommend",
             "anyone you recommend",
+            # German / Spanish / French / Portuguese searchopeners, same idea as above.
+            "finde mir",
+            "ich suche",
+            "suche einen",
+            "suche eine",
+            "búscame",
+            "busco a",
+            "encuéntrame",
+            "recomiéndame a",
+            "trouve-moi",
+            "cherche un",
+            "cherche une",
+            "je cherche",
+            "procura-me",
+            "estou procurando",
         )
     )
     # Recommendation asks only count when they are about people: "recommend a book" is not
     # a discovery turn.
     if not is_discovery and _RECOMMEND_PEOPLE_RE.search(lower):
+        is_discovery = True
+    if not is_discovery and _NEED_PERSON_RE.search(lower):
         is_discovery = True
     shared_info = any(
         phrase in lower
