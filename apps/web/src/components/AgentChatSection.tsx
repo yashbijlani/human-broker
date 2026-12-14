@@ -14,7 +14,7 @@ import {
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { MarkdownView } from "@/components/ui/markdown-view";
+import { linkifyText, MarkdownView } from "@/components/ui/markdown-view";
 import { ApprovalCard } from "@/components/ApprovalCard";
 
 interface AgentChatSectionProps {
@@ -320,7 +320,7 @@ export function AgentChatSection({
               return (
                 <div key={msg.id} className="flex justify-end">
                   <div className="max-w-[85%] rounded-2xl rounded-br-md bg-stone-200 px-4 py-2.5 text-[13.5px] leading-relaxed text-stone-900 dark:bg-stone-500 dark:text-stone-100">
-                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                    <p className="whitespace-pre-wrap">{linkifyText(msg.content)}</p>
                   </div>
                 </div>
               );

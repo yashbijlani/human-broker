@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { linkifyText } from "@/components/ui/markdown-view";
 import { ArrowLeft, ArrowUp, Flag, MessagesSquare, ShieldOff } from "lucide-react";
 
 import { Avatar } from "@/components/Avatar";
@@ -388,7 +389,7 @@ export function MessagesSection({
                             : "rounded-bl-md bg-stone-200 text-stone-900 dark:bg-stone-300 dark:text-stone-800"
                         }`}
                       >
-                        {message.body}
+                        {linkifyText(message.body)}
                       </div>
                       {!message.mine && (
                         <button
