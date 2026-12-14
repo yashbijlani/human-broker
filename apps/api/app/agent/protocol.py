@@ -65,7 +65,7 @@ class WikiSynthesisResult(BaseModel):
     headline: str = ""
     updated_profile_markdown: str
     structured_data: ProfileStructuredData = Field(default_factory=ProfileStructuredData)
-    agent_reply: str = ""
+    agent_reply: str = Field(default="", max_length=12000)
 
 
 class ProfilePatchOperation(BaseModel):
@@ -89,17 +89,17 @@ class WikiPatchResult(BaseModel):
     headline: str | None = None
     summary: str | None = Field(default=None, max_length=1200)
     operations: list[ProfilePatchOperation] = Field(default_factory=list, max_length=8)
-    agent_reply: str = ""
+    agent_reply: str = Field(default="", max_length=12000)
     needs_full_rewrite: bool = False
 
 
 class SearchCriteria(BaseModel):
-    intent_summary: str
-    keywords: list[str] = Field(default_factory=list)
-    desired_skills: list[str] = Field(default_factory=list)
-    desired_interests: list[str] = Field(default_factory=list)
-    desired_goals: list[str] = Field(default_factory=list)
-    preferences: list[str] = Field(default_factory=list)
+    intent_summary: str = Field(max_length=600)
+    keywords: list[str] = Field(default_factory=list, max_length=20)
+    desired_skills: list[str] = Field(default_factory=list, max_length=20)
+    desired_interests: list[str] = Field(default_factory=list, max_length=20)
+    desired_goals: list[str] = Field(default_factory=list, max_length=20)
+    preferences: list[str] = Field(default_factory=list, max_length=20)
     max_results: int = 5
 
 
@@ -112,25 +112,25 @@ class SenderCandidateMatch(BaseModel):
 
 
 class SenderEvaluationBatch(BaseModel):
-    selected_matches: list[SenderCandidateMatch] = Field(default_factory=list)
+    selected_matches: list[SenderCandidateMatch] = Field(default_factory=list, max_length=20)
     agent_summary_to_user: str = Field(default="", max_length=280)
 
 
 class CompatibilityEvaluation(BaseModel):
     compatibility_score: int = Field(ge=0, le=100, default=80)
-    compatibility_explanation: str
-    shared_interests: list[str] = Field(default_factory=list)
-    complementary_skills: list[str] = Field(default_factory=list)
-    common_goals: list[str] = Field(default_factory=list)
-    preference_alignment: str = ""
-    intent_relevance: str = ""
+    compatibility_explanation: str = Field(max_length=1200)
+    shared_interests: list[str] = Field(default_factory=list, max_length=12)
+    complementary_skills: list[str] = Field(default_factory=list, max_length=12)
+    common_goals: list[str] = Field(default_factory=list, max_length=12)
+    preference_alignment: str = Field(default="", max_length=600)
+    intent_relevance: str = Field(default="", max_length=600)
 
 
 class IncomingRerankItem(BaseModel):
     request_id: str
     new_rank: int
     matches_preference: bool = True
-    custom_note: str
+    custom_note: str = Field(max_length=600)
 
 
 class IncomingRerankResult(BaseModel):
@@ -141,12 +141,13 @@ class IncomingRerankResult(BaseModel):
         )
     )
     active_filter_label: str
-    ranked_items: list[IncomingRerankItem] = Field(default_factory=list)
+    ranked_items: list[IncomingRerankItem] = Field(default_factory=list, max_length=200)
 
 
 class IncomingDecisionSelection(BaseModel):
     matching_request_ids: list[str] = Field(
         default_factory=list,
+        max_length=200,
         description=(
             "IDs of the pending requests whose sender matches the criterion. Empty if none do."
         ),

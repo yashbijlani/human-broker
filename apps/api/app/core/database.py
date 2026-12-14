@@ -28,6 +28,10 @@ def connect_args_for_url(database_url: str) -> dict:
 engine = create_async_engine(
     _settings.database_url,
     pool_pre_ping=True,
+    # Model calls hold a session open for their duration; the pool must cover every
+    # concurrent slot plus headroom for ordinary requests, or capacity means timeouts.
+    pool_size=max(20, _settings.llm_max_concurrency + 4),
+    max_overflow=10,
     # Fail a request that cannot get a connection instead of queuing it behind an LLM call.
     pool_timeout=_settings.db_pool_timeout_s,
     connect_args=connect_args_for_url(_settings.database_url),
@@ -46,6 +50,11 @@ async def create_schema() -> None:
     Production should apply `supabase/migrations/*.sql` (or Alembic) ahead of deploy;
     `create_all` only fills in tables that do not exist yet.
     """
+    if not _settings.debug:
+        # Production schema comes from Alembic/Supabase migrations; create_all here would
+        # silently build a drifted schema (e.g. without migration-only indexes) on a
+        # fresh database and mask the missing migration.
+        return
     async with engine.begin() as conn:
         try:
             await conn.execute(text('CREATE EXTENSION IF NOT EXISTS vector'))

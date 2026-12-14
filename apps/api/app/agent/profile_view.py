@@ -77,7 +77,7 @@ def build_profile_summary(
         if summary.lower() in ("", display_name.lower()):
             summary = ""
     hl = _clip(headline or "", 240)
-    if hl.lower() == f"{display_name} on nameone":
+    if hl.lower() == f"{display_name.lower()} on nameone":
         hl = ""
 
     return {

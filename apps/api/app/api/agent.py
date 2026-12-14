@@ -148,7 +148,7 @@ async def stream_chat_message(
     """
     req_id = getattr(request.state, "request_id", None)
     engine = PersonalAgentEngine(db=db, request_id=req_id)
-    queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue()
+    queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue(maxsize=128)
 
     async def on_stage(stage: str) -> None:
         await queue.put(("stage", stage))
@@ -332,6 +332,24 @@ async def receive_external_agent_packet(
         }
     )
 
+    # Budget and duplicate-pair checks run before the (paid) evaluation: a packet to an
+    # exhausted recipient, or one duplicating a pending request, must not burn tokens on
+    # work that is then discarded — and the daily counter only counts committed calls.
+    await enforce_llm_budget(db, recipient)
+    already_pending = await db.scalar(
+        select(IntroductionRequest.id).where(
+            IntroductionRequest.sender_id == current_user.id,
+            IntroductionRequest.recipient_id == recipient.id,
+            IntroductionRequest.status == "pending",
+        )
+    )
+    if already_pending is not None:
+        raise AppError(
+            409,
+            "request_already_pending",
+            "An introduction request to this person is already pending.",
+        )
+
     recipient_profile = await engine.ensure_profile(recipient)
     evaluation = await engine.evaluate_incoming_compatibility(
         packet=trusted_packet,
@@ -377,9 +395,6 @@ async def receive_external_agent_packet(
             "request_already_pending",
             "An introduction request to this person is already pending.",
         ) from None
-
-    # The evaluation is charged to the recipient; an external sender must not drain it.
-    await enforce_llm_budget(db, recipient)
 
     if get_settings().notifications_enabled and recipient.notifications_enabled:
         from app.services.notifications import render_incoming_notification

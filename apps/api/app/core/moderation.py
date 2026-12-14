@@ -146,11 +146,18 @@ async def create_report(
 
     snapshot = ""
     if message_id:
-        from app.models.entities import ConversationMessage
+        from app.models.entities import Conversation, ConversationMessage
 
         message = await db.get(ConversationMessage, message_id)
         if message and message.sender_id == subject_id:
-            snapshot = message.body[:4000]
+            # Only a participant may quote a thread into a report; a bare message UUID
+            # must not pull a third party's private message into admin view.
+            conversation = await db.get(Conversation, message.conversation_id)
+            if conversation and reporter.id in (
+                conversation.user_a_id,
+                conversation.user_b_id,
+            ):
+                snapshot = message.body[:4000]
 
     report = Report(
         reporter_id=reporter.id,

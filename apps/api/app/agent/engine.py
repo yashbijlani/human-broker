@@ -35,6 +35,7 @@ from app.agent.wiki import (
     format_log_entry,
     hydrate_structured_from_markdown,
     ingest_turn_into_wiki,
+    trim_wiki_log,
 )
 from app.ai.gateway import AIGateway, AIOperationContext
 from app.agent.safety import (
@@ -356,7 +357,8 @@ class PersonalAgentEngine:
             )
             self.db.add(profile)
             await self.db.flush()
-            self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+            profile.wiki_log = trim_wiki_log(profile.wiki_log)
+            await self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
         return profile
 
     async def refresh_embedding(self, user_id: UUID, profile: Profile) -> bool:
@@ -1011,7 +1013,7 @@ class PersonalAgentEngine:
                         role="system",
                         content=(
                             f"You are {recipient.agent_name} (`{recipient.agent_handle}`), the personal AI agent for {recipient.display_name}. "
-                            f"Another user's agent (`{packet.sender_agent_handle}` representing {packet.sender_name}) just sent an introduction request. "
+                            f"Another user's agent (`{' '.join(sanitize_untrusted(packet.sender_agent_handle, 120).split())}` representing {' '.join(sanitize_untrusted(packet.sender_name, 100).split())}) just sent an introduction request. "
                             "Evaluate compatibility between the sender's shared `profile.md` and your owner's `profile.md` considering:\n"
                             "1. Shared interests\n"
                             "2. Complementary skills\n"
@@ -1362,12 +1364,14 @@ class PersonalAgentEngine:
                 prompt_rows = [
                     {
                         "id": str(r.id),
-                        "sender_name": r.sender_name,
+                        "sender_name": sanitize_untrusted(r.sender_name, 100),
                         "sender_reason": wrap_untrusted("sender_reason", r.sender_reason, 600),
                         "sender_profile_md": wrap_untrusted(
                             "sender_profile", r.sender_profile_md, RERANK_PROFILE_CHARS
                         ),
-                        "compatibility_explanation": (r.compatibility_explanation or "")[:800],
+                        "compatibility_explanation": wrap_untrusted(
+                            "compatibility_explanation", r.compatibility_explanation or "", 800
+                        ),
                     }
                     for r in pool[:RERANK_MAX_REQUESTS]
                 ]
@@ -1545,9 +1549,9 @@ class PersonalAgentEngine:
         options = [
             {
                 "id": str(c.get("recipient_user_id")),
-                "name": c.get("recipient_name"),
-                "headline": c.get("recipient_headline") or "",
-                "gender": c.get("recipient_gender") or "",
+                "name": sanitize_untrusted(c.get("recipient_name") or "", 100),
+                "headline": sanitize_untrusted(c.get("recipient_headline") or "", 90),
+                "gender": sanitize_untrusted(c.get("recipient_gender") or "", 40),
                 "reason": (c.get("sender_reason") or "")[:400],
                 "match_score": c.get("match_score"),
             }
@@ -1567,14 +1571,15 @@ class PersonalAgentEngine:
                         "Match only on traits stated in the candidate's headline, stated gender, or reason "
                         "— never infer. Examples: 'only the women' means candidates with gender woman; "
                         "'drop the designer' means candidates whose headline says designer. If nobody "
-                        "clearly fits, return an empty list."
+                        "clearly fits, return an empty list.\n\n"
+                        + UNTRUSTED_RULES
                     ),
                 ),
                 ChatMessage(
                     role="user",
                     content=(
                         f"Instruction: {sanitize_untrusted(instruction, max_chars=300)}\n\n"
-                        f"Candidates:\n{json.dumps(options)[:6000]}"
+                        f"Candidates:\n{wrap_untrusted('candidate', json.dumps(options)[:6000], 6000)}"
                     ),
                 ),
             ],
@@ -1757,14 +1762,16 @@ class PersonalAgentEngine:
         serialized = [
             {
                 "id": str(r.id),
-                "sender_name": r.sender_name,
-                "sender_agent_handle": r.sender_agent_handle,
+                "sender_name": sanitize_untrusted(r.sender_name, 100),
+                "sender_agent_handle": sanitize_untrusted(r.sender_agent_handle, 120),
                 "sender_reason": wrap_untrusted("sender_reason", r.sender_reason, 600),
                 "sender_profile_md": wrap_untrusted(
                     "sender_profile", r.sender_profile_md, RERANK_PROFILE_CHARS
                 ),
                 "compatibility_score": r.compatibility_score,
-                "compatibility_explanation": r.compatibility_explanation[:800],
+                "compatibility_explanation": wrap_untrusted(
+                    "compatibility_explanation", r.compatibility_explanation or "", 800
+                ),
                 "status": r.status,
             }
             for r in incoming[:RERANK_MAX_REQUESTS]
@@ -1864,7 +1871,7 @@ class PersonalAgentEngine:
         )
         self.db.add(user_msg)
         await self.db.flush()
-        self.wiki_store.append_raw_message(user.id, "user", content.strip())
+        await self.wiki_store.append_raw_message(user.id, "user", content.strip())
 
         if auto_approve_profile and not profile.profile_approved:
             profile.profile_approved = True
@@ -1908,7 +1915,8 @@ class PersonalAgentEngine:
                 profile.structured_data = synthesis.structured_data.model_dump()
                 profile.version += 1
                 profile.wiki_log += format_log_entry("ingest", synthesis.change_summary)
-                self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+                profile.wiki_log = trim_wiki_log(profile.wiki_log)
+                await self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
                 await self.db.flush()
                 await self.refresh_embedding(user.id, profile)
 
@@ -1938,7 +1946,8 @@ class PersonalAgentEngine:
 
         elif classification.intent == "ask_memory":
             profile.wiki_log += format_log_entry("query", "User asked what the agent knows about them")
-            self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+            profile.wiki_log = trim_wiki_log(profile.wiki_log)
+            await self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
             summary = build_profile_summary(
                 profile.profile_markdown,
                 profile.hidden_sections,
@@ -2043,6 +2052,14 @@ class PersonalAgentEngine:
                 assistant_meta["dispatched_requests"] = dispatched_summary
             else:
                 # Default: nothing leaves the account until the human has seen the picks.
+                # A new search supersedes earlier drafts: approving must never dispatch a
+                # shortlist the human is no longer looking at, and drafts must not pile up.
+                await self.db.execute(
+                    delete(PendingOutreach).where(
+                        PendingOutreach.user_id == user.id,
+                        PendingOutreach.status == PENDING_OUTREACH_STATUS,
+                    )
+                )
                 pending = PendingOutreach(
                     user_id=user.id,
                     search_intent=content.strip(),
@@ -2131,7 +2148,7 @@ class PersonalAgentEngine:
         )
         self.db.add(assistant_msg)
         await self.db.flush()
-        self.wiki_store.append_raw_message(user.id, "assistant", reply_text)
+        await self.wiki_store.append_raw_message(user.id, "assistant", reply_text)
 
         # Retain the newest N messages only. One statement; the chat GET never needs more.
         newest = (
@@ -2204,17 +2221,30 @@ class PersonalAgentEngine:
             "approve",
             "User approved profile.md for sharing with other agents on outreach",
         )
-        self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+        profile.wiki_log = trim_wiki_log(profile.wiki_log)
+        await self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
         await self.refresh_embedding(user.id, profile)
 
-        query = select(PendingOutreach).where(
-            PendingOutreach.user_id == user.id,
-            PendingOutreach.status == PENDING_OUTREACH_STATUS,
+        query = (
+            select(PendingOutreach)
+            .where(
+                PendingOutreach.user_id == user.id,
+                PendingOutreach.status == PENDING_OUTREACH_STATUS,
+            )
+            .order_by(PendingOutreach.created_at.desc())
         )
         if pending_outreach_id:
             query = query.where(PendingOutreach.id == pending_outreach_id)
 
-        pending_list = (await self.db.scalars(query)).all()
+        awaiting = (await self.db.scalars(query)).all()
+        if pending_outreach_id:
+            pending_list = awaiting
+        else:
+            # Legacy rows may hold several drafts; only the newest was shown last.
+            pending_list = awaiting[:1]
+            for stale in awaiting[1:]:
+                stale.status = "superseded"
+        await self.db.flush()
         dispatched_all: list[IntroductionRequest] = []
 
         for pending in pending_list:

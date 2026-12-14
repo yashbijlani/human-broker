@@ -65,12 +65,13 @@ def test_blend_scores_caps_injection_influence():
             assert max(0, baseline - 20) <= result <= min(100, baseline + 20)
 
 
-def test_wiki_storage_backends(tmp_path):
+@pytest.mark.asyncio
+async def test_wiki_storage_backends(tmp_path):
     disk = DiskWikiStorage(tmp_path, schema_document="# schema")
     store = PersistentWikiStore(backend=disk)
     user_id = uuid.uuid4()
-    store.sync_to_disk(user_id, "# Profile\n\n- Rust", "## [now] init | ok")
-    store.append_raw_message(user_id, "user", "hello")
+    await store.sync_to_disk(user_id, "# Profile\n\n- Rust", "## [now] init | ok")
+    await store.append_raw_message(user_id, "user", "hello")
 
     user_dir = tmp_path / str(user_id)
     assert (user_dir / "profile.md").read_text() == "# Profile\n\n- Rust"
@@ -78,18 +79,19 @@ def test_wiki_storage_backends(tmp_path):
     assert "hello" in (user_dir / "raw" / "conversations.jsonl").read_text()
 
     noop = PersistentWikiStore(backend=NoopWikiStorage())
-    noop.sync_to_disk(user_id, "# ignored", "ignored")
-    noop.append_raw_message(user_id, "user", "ignored")
+    await noop.sync_to_disk(user_id, "# ignored", "ignored")
+    await noop.append_raw_message(user_id, "user", "ignored")
     assert not (tmp_path / "nonexistent").exists()
 
 
-def test_wiki_mirror_failures_are_non_fatal(tmp_path):
+@pytest.mark.asyncio
+async def test_wiki_mirror_failures_are_non_fatal(tmp_path):
     blocker = tmp_path / "blocker"
     blocker.write_text("not a directory")
     store = PersistentWikiStore(backend=DiskWikiStorage(blocker / "wiki"))
     # Must not raise: the database copy stays authoritative.
-    store.sync_to_disk(uuid.uuid4(), "# Profile", "log")
-    store.append_raw_message(uuid.uuid4(), "user", "hello")
+    await store.sync_to_disk(uuid.uuid4(), "# Profile", "log")
+    await store.append_raw_message(uuid.uuid4(), "user", "hello")
 
 
 @pytest.mark.asyncio
@@ -114,6 +116,8 @@ def test_demo_endpoints_require_explicit_dev_configuration():
             jwt_secret="x" * 40,
             llm_provider="openai_compatible",
             llm_api_key="test-key",
+            llm_fallback_to_mock=False,
+            redis_url="redis://127.0.0.1:6379/0",
         ).demo_endpoints_enabled
         is False
     )
@@ -167,6 +171,8 @@ def test_production_configuration_fails_fast():
         jwt_secret="x" * 40,
         llm_provider="openai_compatible",
         llm_api_key="test-key",
+        llm_fallback_to_mock=False,
+        redis_url="redis://127.0.0.1:6379/0",
     )
     assert prod.demo_endpoints_enabled is False
 

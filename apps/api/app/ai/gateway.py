@@ -261,9 +261,8 @@ class AIGateway:
                 success=False,
                 error_code=type(exc).__name__,
             )
-            if self.settings.llm_fallback_to_mock and not isinstance(self.provider, MockLLMProvider):
-                fallback_res = await self.fallback_provider.structured_output(messages, schema, model=selected)
-                return fallback_res.data
+            # No mock fallback for structured output, ever: a fabricated compatibility
+            # score is worse than an honest 502 the caller can retry.
             raise AppError(
                 502,
                 "ai_provider_unavailable",

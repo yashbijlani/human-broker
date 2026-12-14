@@ -14,7 +14,7 @@ from sqlalchemy import delete, select
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal, engine as db_engine
-from app.core.security import LOCAL_ISSUER, _normalize_secret
+from app.core.security import LOCAL_ISSUER
 from app.main import app
 from app.api.deps import email_fingerprint as _email_fingerprint
 from app.models.entities import AgentMessage, DeletedIdentity, IntroductionRequest, User
@@ -31,7 +31,7 @@ def _supabase_token(subject: uuid.UUID, email: str, **claims) -> str:
         **claims,
     }
     return jwt.encode(
-        payload, _normalize_secret(get_settings().jwt_secret), algorithm="HS256"
+        payload, get_settings().jwt_secret.encode(), algorithm="HS256"
     )
 
 
@@ -285,7 +285,7 @@ def test_local_tokens_are_still_accepted():
     token = create_token(uuid.uuid4(), email="local@test.local")
     decoded = jwt.decode(
         token,
-        _normalize_secret(get_settings().jwt_secret),
+        get_settings().jwt_secret.encode(),
         algorithms=["HS256"],
         options={"verify_aud": False},
     )

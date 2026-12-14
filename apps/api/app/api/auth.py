@@ -1,10 +1,12 @@
 import asyncio
 import secrets
+
+import httpx
 from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header
-from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, Response
+from pydantic import BaseModel, EmailStr, Field, field_validator
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -17,8 +19,8 @@ from app.api.deps import (
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.core.security import create_token, hash_password, verify_password
-from app.models.entities import IntroductionRequest, Profile, User
+from app.core.security import create_token, hash_password, verify_password, verify_token
+from app.models.entities import EmailToken, IntroductionRequest, Profile, User
 from app.services.account_email import (
     consume_token,
     issue_token,
@@ -33,6 +35,15 @@ class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
     display_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("display_name")
+    @classmethod
+    def _clean_display_name(cls, value: str) -> str:
+        # Names flow into other users' agent system prompts; keep them single-line.
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Display name must not be blank.")
+        return cleaned[:100]
     date_of_birth: date
     accept_terms: bool = False
 
@@ -48,6 +59,82 @@ class LoginRequest(BaseModel):
 
 class DemoLoginRequest(BaseModel):
     email: str = Field(max_length=320)
+
+
+class SessionExchangeRequest(BaseModel):
+    access_token: str = Field(min_length=10, max_length=4096)
+    refresh_token: str = Field(min_length=10, max_length=4096)
+
+
+REFRESH_COOKIE = "nb_refresh"
+
+
+def _cookie_kwargs() -> dict:
+    settings = get_settings()
+    return {
+        "httponly": True,
+        # Cross-site in production (apex -> onrender.com API): Lax would drop the cookie
+        # on POST. Local debug over http needs Lax + non-Secure to work at all.
+        "secure": not settings.debug,
+        "samesite": "lax" if settings.debug else "none",
+        "path": "/api/auth",
+        "max_age": 30 * 24 * 3600,
+    }
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    response.set_cookie(REFRESH_COOKIE, refresh_token, **_cookie_kwargs())
+
+
+@router.post("/session")
+async def exchange_session(
+    payload: SessionExchangeRequest, response: Response
+):
+    """Hand the browser's Supabase tokens to an httpOnly cookie.
+
+    The refresh token never needs to live in localStorage again: the browser keeps only
+    the short-lived access token in memory, and this cookie (invisible to JS) carries
+    the refresh grant that /auth/refresh exchanges server-side.
+    """
+    settings = get_settings()
+    if not settings.supabase_url:
+        raise AppError(400, "supabase_not_configured", "Supabase sign-in is not configured.")
+    try:
+        verify_token(payload.access_token)
+    except Exception as exc:
+        raise AppError(401, "invalid_token", "Invalid or expired authentication token.") from exc
+    _set_refresh_cookie(response, payload.refresh_token)
+    return {"status": "ok"}
+
+
+@router.post("/refresh")
+async def refresh_session(response: Response, nb_refresh: str | None = Cookie(default=None)):
+    settings = get_settings()
+    if not settings.supabase_url or not nb_refresh:
+        raise AppError(401, "no_session", "No session to refresh.")
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            upstream = await client.post(
+                f"{settings.supabase_url.rstrip('/')}/auth/v1/token",
+                params={"grant_type": "refresh_token"},
+                headers={"apikey": settings.supabase_anon_key, "content-type": "application/json"},
+                json={"refresh_token": nb_refresh},
+            )
+    except httpx.HTTPError as exc:
+        raise AppError(502, "auth_upstream_unavailable", "Could not reach the identity provider.") from exc
+    if upstream.status_code != 200:
+        response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+        raise AppError(401, "session_expired", "Your session has expired. Please sign in again.")
+    data = upstream.json()
+    if data.get("refresh_token"):
+        _set_refresh_cookie(response, data["refresh_token"])
+    return {"access_token": data.get("access_token"), "expires_in": data.get("expires_in", 3600)}
+
+
+@router.post("/session/clear")
+async def clear_session(response: Response):
+    response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+    return {"status": "cleared"}
 
 
 class TokenPayload(BaseModel):
@@ -136,7 +223,7 @@ async def signup(
     background.add_task(send_verification_email, user, raw_token)
     user_data = await _serialize_user(db, user)
     return {
-        "token": create_token(user.id, email=user.email),
+        "token": create_token(user.id, email=user.email, token_version=user.token_version),
         "user": user_data,
     }
 
@@ -163,7 +250,7 @@ async def login(
 
     user_data = await _serialize_user(db, user)
     return {
-        "token": create_token(user.id, email=user.email),
+        "token": create_token(user.id, email=user.email, token_version=user.token_version),
         "user": user_data,
     }
 
@@ -227,6 +314,14 @@ async def reset_password(
     if not user:
         raise AppError(400, "invalid_token", "That link is invalid or has expired.")
     user.password_hash = await asyncio.to_thread(hash_password, payload.password)
+    # Revoke every outstanding local session and any sibling emailed tokens: the reset is
+    # proof of mailbox control, so nothing minted before it may survive.
+    user.token_version = (user.token_version or 0) + 1
+    await db.execute(
+        delete(EmailToken).where(
+            EmailToken.user_id == user.id, EmailToken.used_at.is_(None)
+        )
+    )
     await db.commit()
     return {"status": "reset"}
 
@@ -308,7 +403,7 @@ async def demo_login(
         raise AppError(404, "demo_user_not_found", "Requested demo account was not found.")
     user_data = await _serialize_user(db, user)
     return {
-        "token": create_token(user.id, email=user.email),
+        "token": create_token(user.id, email=user.email, token_version=user.token_version),
         "user": user_data,
     }
 

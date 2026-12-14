@@ -32,6 +32,7 @@ class OpenAICompatibleProvider(AIProvider):
                     "model": selected_model,
                     "messages": [message.model_dump() for message in messages],
                     "temperature": 0.2,
+                    "max_tokens": 4096,
                 },
             )
         except httpx.HTTPError as exc:
@@ -40,6 +41,8 @@ class OpenAICompatibleProvider(AIProvider):
             raise AIProviderError(
                 self.name, "chat_completions", response.status_code, response.text[:300]
             )
+        if len(response.content) > 4_000_000:
+            raise AIProviderError(self.name, "chat_completions", response.status_code, "Provider response exceeded size cap")
         payload = response.json()
         usage = payload.get("usage", {})
         return AIResponse(

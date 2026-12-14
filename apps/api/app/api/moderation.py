@@ -87,6 +87,7 @@ async def admin_reports(
     limit: int = Query(default=100, ge=1, le=500),
     x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(ip_rate_limit("auth")),
 ):
     settings = get_settings()
     # Constant-time comparison: the operator token must not be guessable byte by byte.

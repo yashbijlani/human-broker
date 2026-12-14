@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
-    jwt_secret: str = "development-only-change-me"
+    jwt_secret: str = ""
 
     # LLM configuration (configurable via LLM_* or AI_* env variables)
     llm_provider: str = ""
@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     ai_fast_model: str = "muse-ember-1.1-free"
     ai_embedding_model: str = ""
     ai_evaluator_model: str = "glm-5.3-flash"
-    llm_fallback_to_mock: bool = True
+    llm_fallback_to_mock: bool = False
 
     # Semantic recall (pgvector). Embeddings are optional: when the provider has no embedding
     # model or the table is unavailable, discovery falls back to lexical retrieval alone.
@@ -58,7 +58,7 @@ class Settings(BaseSettings):
 
     # Demo mode: seeding, account switcher and /auth/reset-demo.
     # Production must run with DEMO_MODE=false and DEBUG=false.
-    demo_mode: bool = True
+    demo_mode: bool = False
     demo_reset_token: str = ""
     # Populate a fresh database with the synthetic discovery population at boot. Unlike
     # DEMO_MODE this exposes no endpoints (no account picker, no reset), so production can
@@ -136,9 +136,9 @@ class Settings(BaseSettings):
     db_pool_timeout_s: int = 10
     # Trust the right-most `X-Forwarded-For` hop (what an edge proxy appends). Turn this off
     # when the API is reachable directly, otherwise a client can choose its own limiter key.
-    trust_proxy_headers: bool = True
+    trust_proxy_headers: bool = False
 
-    debug: bool = True
+    debug: bool = False
     cors_origins: str = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000"
 
     model_config = SettingsConfigDict(env_file=ROOT_ENV, extra="ignore")
@@ -173,9 +173,17 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def enforce_production_posture(self) -> "Settings":
         """Refuse to boot with development defaults when DEBUG is off."""
-        if self.debug:
-            return self
         problems: list[str] = []
+        # Baseline (every mode): no signing secret, no boot. The old fallback padded a known
+        # default to 32 chars, which made every deployment's tokens forgeable by anyone.
+        if not self.debug and not self.jwt_secret:
+            problems.append("JWT_SECRET must be set")
+        if self.admin_token and len(self.admin_token.encode("utf-8")) < 32:
+            problems.append("ADMIN_TOKEN must be at least 32 random characters when set")
+        if self.debug:
+            if problems:
+                raise ValueError("Invalid configuration: " + "; ".join(problems))
+            return self
         if len(self.jwt_secret.encode("utf-8")) < 32 or self.jwt_secret == "development-only-change-me":
             problems.append("JWT_SECRET must be at least 32 random characters")
         if self.demo_mode:
@@ -186,6 +194,12 @@ class Settings(BaseSettings):
             problems.append("LLM_PROVIDER must not be 'mock' when DEBUG=false")
         if not self.ai_api_key:
             problems.append("LLM_API_KEY must be set when DEBUG=false")
+        # Silent mock fallback fabricates scores during an outage; never in production.
+        if self.llm_fallback_to_mock:
+            problems.append("LLM_FALLBACK_TO_MOCK must be false when DEBUG=false")
+        # In-process limits multiply per replica; production must share them via Redis.
+        if not self.redis_url:
+            problems.append("REDIS_URL must be set when DEBUG=false")
         if problems:
             raise ValueError("Invalid production configuration: " + "; ".join(problems))
         return self

@@ -64,6 +64,8 @@ class User(UUIDMixin, TimestampMixin, Base):
     )
     # Bumped whenever the uploaded avatar changes, so the public URL can be cached forever.
     avatar_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Bumped on password reset; local JWTs carry it, so a reset revokes prior sessions.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class UserAvatar(Base):
@@ -130,11 +132,15 @@ class Profile(UUIDMixin, TimestampMixin, Base):
 
     __table_args__ = (
         Index("ix_profiles_search_vector", "search_vector", postgresql_using="gin"),
+        Index("ix_profiles_updated_at", text("updated_at DESC")),
     )
 
 
 class AgentMessage(UUIDMixin, Base):
     __tablename__ = "agent_messages"
+    __table_args__ = (
+        Index("ix_agent_messages_user_created", "user_id", "created_at"),
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
@@ -166,17 +172,6 @@ class PendingOutreach(UUIDMixin, TimestampMixin, Base):
 
 class IntroductionRequest(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "introduction_requests"
-    # The partial index lives in migration 0004; declaring it here keeps a create_all
-    # database (seed/demo) from accepting two pending requests for the same pair.
-    __table_args__ = (
-        Index(
-            "uq_pending_intro_pair",
-            "sender_id",
-            "recipient_id",
-            unique=True,
-            postgresql_where=text("status = 'pending'"),
-        ),
-    )
     sender_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
@@ -206,20 +201,41 @@ class IntroductionRequest(UUIDMixin, TimestampMixin, Base):
     matches_active_filter: Mapped[bool] = mapped_column(Boolean, default=True)
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Declared to match migrations 0001/0004/0015 exactly (alembic check-clean).
+    __table_args__ = (
+        Index(
+            "uq_pending_intro_pair",
+            "sender_id",
+            "recipient_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index("ix_intro_sender", "sender_id", text("created_at DESC")),
+        Index(
+            "ix_intro_recipient",
+            "recipient_id",
+            "agent_rank",
+            text("compatibility_score DESC"),
+        ),
+    )
 
 
 class Block(UUIDMixin, Base):
     __tablename__ = "blocks"
     blocker_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
+        ForeignKey("users.id", ondelete="CASCADE")
     )
     blocked_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
+        ForeignKey("users.id", ondelete="CASCADE")
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    __table_args__ = (UniqueConstraint("blocker_id", "blocked_id", name="uq_blocks_pair"),)
+    __table_args__ = (
+        UniqueConstraint("blocker_id", "blocked_id", name="uq_blocks_pair"),
+        Index("ix_blocks_blocker", "blocker_id"),
+        Index("ix_blocks_blocked", "blocked_id"),
+    )
 
 
 class Report(UUIDMixin, TimestampMixin, Base):
@@ -237,7 +253,8 @@ class Report(UUIDMixin, TimestampMixin, Base):
         ForeignKey("conversation_messages.id", ondelete="SET NULL"), nullable=True
     )
     body_snapshot: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(30), default="open", index=True)
+    status: Mapped[str] = mapped_column(String(30), default="open")
+    __table_args__ = (Index("ix_reports_status", "status", text("created_at DESC")),)
 
 
 class IdempotencyKey(UUIDMixin, Base):
@@ -254,11 +271,21 @@ class IdempotencyKey(UUIDMixin, Base):
     )
     __table_args__ = (
         UniqueConstraint("user_id", "endpoint", "key", name="uq_idempotency_user_endpoint_key"),
+        Index("ix_idempotency_lookup", "user_id", "endpoint", "key"),
     )
 
 
 class ProfileEmbedding(Base):
     __tablename__ = "profile_embeddings"
+    __table_args__ = (
+        Index(
+            "ix_profile_embeddings_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_with={"m": 16, "ef_construction": 64},
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -276,6 +303,9 @@ class ProfileEmbedding(Base):
 
 class AIInvocation(UUIDMixin, Base):
     __tablename__ = "ai_invocations"
+    __table_args__ = (
+        Index("ix_ai_invocations_user_created", "user_id", "created_at"),
+    )
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
     )
@@ -336,11 +366,14 @@ class EmailToken(UUIDMixin, Base):
     """
 
     __tablename__ = "email_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_email_tokens_token_hash"),
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     purpose: Mapped[str] = mapped_column(String(20), index=True)
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(

@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 import structlog
 
 from app.api import (
@@ -93,6 +93,7 @@ app = FastAPI(
 
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(DBAPIError, database_error_handler)
+app.add_exception_handler(SQLAlchemyError, database_error_handler)
 app.add_exception_handler(ConnectionError, database_error_handler)
 
 class BodySizeLimitMiddleware:

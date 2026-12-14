@@ -27,12 +27,23 @@ async def issue_token(
     db: AsyncSession, user_id: UUID, purpose: str, ttl_minutes: int
 ) -> str:
     # Expired and spent tokens are useless; resending a mail is the natural moment to tidy up.
+    # Outstanding tokens for the same purpose are invalidated too: only the newest emailed
+    # link may work, so a forwarded or superseded reset link dies when a new one is issued.
+    now = datetime.now(timezone.utc)
     await db.execute(
         delete(EmailToken).where(
             EmailToken.user_id == user_id,
-            (EmailToken.expires_at < datetime.now(timezone.utc))
-            | (EmailToken.used_at.is_not(None)),
+            (EmailToken.expires_at < now) | (EmailToken.used_at.is_not(None)),
         )
+    )
+    await db.execute(
+        update(EmailToken)
+        .where(
+            EmailToken.user_id == user_id,
+            EmailToken.purpose == purpose,
+            EmailToken.used_at.is_(None),
+        )
+        .values(used_at=now)
     )
     raw = secrets.token_urlsafe(32)
     db.add(
@@ -48,16 +59,24 @@ async def issue_token(
 
 
 async def consume_token(db: AsyncSession, raw: str, purpose: str) -> EmailToken:
-    token = await db.scalar(
-        select(EmailToken).where(
-            EmailToken.token_hash == _hash(raw),
-            EmailToken.purpose == purpose,
-        )
-    )
+    # Atomic claim: the UPDATE only matches a still-unused, unexpired row, and the row lock
+    # serializes concurrent spends of the same link. A read-check-set would let both wins.
     now = datetime.now(timezone.utc)
-    if not token or token.used_at is not None or token.expires_at < now:
+    token = (
+        await db.execute(
+            update(EmailToken)
+            .where(
+                EmailToken.token_hash == _hash(raw),
+                EmailToken.purpose == purpose,
+                EmailToken.used_at.is_(None),
+                EmailToken.expires_at > now,
+            )
+            .values(used_at=now)
+            .returning(EmailToken)
+        )
+    ).scalar_one_or_none()
+    if not token:
         raise AppError(400, "invalid_token", "That link is invalid or has expired.")
-    token.used_at = now
     return token
 
 

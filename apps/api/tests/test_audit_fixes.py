@@ -7,7 +7,7 @@ import pytest
 
 from app.agent.engine import PersonalAgentEngine
 from app.core.errors import AppError
-from app.core.security import LOCAL_ISSUER, _normalize_secret
+from app.core.security import LOCAL_ISSUER
 from app.core.config import get_settings
 from app.core.security import verify_token
 from app.models.entities import User
@@ -21,7 +21,7 @@ def _token(issuer: str) -> str:
         "iss": issuer,
         "exp": 4_102_444_800,
     }
-    return jwt.encode(payload, _normalize_secret(get_settings().jwt_secret), algorithm="HS256")
+    return jwt.encode(payload, get_settings().jwt_secret.encode(), algorithm="HS256")
 
 
 def test_tokens_from_a_foreign_issuer_are_refused():

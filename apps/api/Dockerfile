@@ -1,20 +1,15 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install runtime dependencies straight from pyproject.toml so there is one source of truth.
-COPY apps/api/pyproject.toml /tmp/pyproject.toml
-RUN python - <<'EOF' > /tmp/requirements.txt
-import tomllib
-data = tomllib.load(open("/tmp/pyproject.toml", "rb"))
-print("\n".join(data["project"]["dependencies"]))
-EOF
+# Exact-pinned lockfile (regenerate: pip freeze minus dev packages — see requirements.lock).
+COPY apps/api/requirements.lock /tmp/requirements.lock
 # BuildKit cache mount: dependency wheels persist across image builds on the same
 # builder (Render's cache profile permitting) instead of re-downloading every deploy.
-RUN --mount=type=cache,target=/root/.cache/pip pip install -r /tmp/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r /tmp/requirements.lock
 
 COPY apps/api/app ./app
 COPY apps/api/alembic.ini ./alembic.ini

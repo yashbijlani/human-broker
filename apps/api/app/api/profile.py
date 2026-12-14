@@ -105,7 +105,7 @@ async def update_profile(
         profile.wiki_log += format_log_entry("approve", "User approved the shared summary")
     profile.version += 1
     profile.wiki_log += format_log_entry("edit", "Profile edited server-side")
-    engine.wiki_store.sync_to_disk(current_user.id, profile.profile_markdown, profile.wiki_log)
+    await engine.wiki_store.sync_to_disk(current_user.id, profile.profile_markdown, profile.wiki_log)
     # Embedding refresh on write (no-op until an embedding model is configured);
     # runs pre-commit so the outer commit persists it, matching chat ingest.
     await engine.refresh_embedding(current_user.id, profile)

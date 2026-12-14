@@ -54,7 +54,9 @@ class DiskWikiStorage:
         if self.schema_document:
             (directory / "SCHEMA.md").write_text(self.schema_document, encoding="utf-8")
         (directory / "profile.md").write_text(profile_markdown, encoding="utf-8")
-        (directory / "log.md").write_text(wiki_log, encoding="utf-8")
+        # The mirror log is capped the same way the DB log is: last 300 lines.
+        log_lines = (wiki_log or "").splitlines()
+        (directory / "log.md").write_text("\n".join(log_lines[-300:]), encoding="utf-8")
 
     def append_raw(self, user_id: UUID | str, role: str, content: str) -> None:
         directory = self.user_dir(user_id)
@@ -63,5 +65,13 @@ class DiskWikiStorage:
             "role": role,
             "content": content,
         }
-        with (directory / "raw" / "conversations.jsonl").open("a", encoding="utf-8") as handle:
+        raw_path = directory / "raw" / "conversations.jsonl"
+        with raw_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record) + "\n")
+        # Rotate: a chatty account's raw log must not grow without bound on disk.
+        try:
+            if raw_path.stat().st_size > 2_000_000:
+                lines = raw_path.read_text(encoding="utf-8").splitlines()
+                raw_path.write_text("\n".join(lines[-500:]) + "\n", encoding="utf-8")
+        except OSError:
+            pass

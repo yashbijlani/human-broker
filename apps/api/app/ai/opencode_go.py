@@ -79,6 +79,8 @@ class OpenCodeGoProvider(AIProvider):
             raise AIProviderError(self.name, protocol.value, None, type(exc).__name__) from exc
         if response.is_error:
             raise AIProviderError(self.name, protocol.value, response.status_code, self._error_detail(response))
+        if len(response.content) > 4_000_000:
+            raise AIProviderError(self.name, protocol.value, response.status_code, "Provider response exceeded size cap")
         try:
             return response.json()
         except ValueError as exc:
@@ -87,7 +89,7 @@ class OpenCodeGoProvider(AIProvider):
     async def chat_completions(self, messages: list[ChatMessage], model: str) -> AIResponse:
         payload = await self._post(
             "chat/completions",
-            {"model": model, "messages": [message.model_dump() for message in messages], "temperature": 0.2},
+            {"model": model, "messages": [message.model_dump() for message in messages], "temperature": 0.2, "max_tokens": 4096},
             OpenCodeProtocol.CHAT_COMPLETIONS,
         )
         try:
@@ -99,7 +101,7 @@ class OpenCodeGoProvider(AIProvider):
     async def responses(self, messages: list[ChatMessage], model: str) -> AIResponse:
         payload = await self._post(
             "responses",
-            {"model": model, "input": [message.model_dump() for message in messages]},
+            {"model": model, "input": [message.model_dump() for message in messages], "max_output_tokens": 4096},
             OpenCodeProtocol.RESPONSES,
         )
         content = payload.get("output_text")
@@ -127,7 +129,7 @@ class OpenCodeGoProvider(AIProvider):
             response = await self.chat(messages, model=selected)
             yield response.content
             return
-        payload = {"model": selected, "messages": [m.model_dump() for m in messages], "temperature": 0.2, "stream": True}
+        payload = {"model": selected, "messages": [m.model_dump() for m in messages], "temperature": 0.2, "stream": True, "max_tokens": 4096}
         try:
             async with self.client.stream(
                 "POST", "chat/completions", json=payload,
@@ -137,7 +139,11 @@ class OpenCodeGoProvider(AIProvider):
                     await response.aread()
                     raise AIProviderError(self.name, OpenCodeProtocol.CHAT_COMPLETIONS.value, response.status_code, self._error_detail(response))
                 buffer = ""
+                streamed_chars = 0
                 async for chunk in response.aiter_text():
+                    streamed_chars += len(chunk)
+                    if streamed_chars > 1_000_000 or len(buffer) > 1_000_000:
+                        raise AIProviderError(self.name, OpenCodeProtocol.CHAT_COMPLETIONS.value, 200, "Provider stream exceeded size cap")
                     buffer += chunk
                     while "\n" in buffer:
                         line, buffer = buffer.split("\n", 1)

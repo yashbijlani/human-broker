@@ -109,6 +109,9 @@ async def provision_user_records(
     is_demo: bool = False,
     auth_subject: str | None = None,
 ) -> User:
+    # Single-line, whitespace-collapsed: names are interpolated into other agents'
+    # prompts, and embedded newlines are a prompt-injection vector.
+    display_name = " ".join((display_name or "Personal").split())[:100] or "Personal"
     base_handle = make_agent_handle(display_name)
     handle = base_handle
     suffix = 1
@@ -168,7 +171,7 @@ async def provision_user_records(
     db.add(welcome)
     await db.flush()
 
-    PersistentWikiStore().sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+    await PersistentWikiStore().sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
     return user
 
 
@@ -287,8 +290,10 @@ async def _resolve_external_identity(
         auth_subject=subject_str,
     )
     if user.email_verified_at is None and email:
-        # Supabase only issues this path for a confirmed identity.
-        user.email_verified_at = datetime.now(timezone.utc)
+        # Only an authoritative signal counts (Admin API confirmation or verified claim);
+        # a project with email confirmation disabled must not mint "verified" accounts.
+        if await _supabase_email_confirmed(subject_str, payload):
+            user.email_verified_at = datetime.now(timezone.utc)
     await db.commit()
     return user
 
@@ -312,6 +317,16 @@ async def get_current_user(
 
     if not user:
         raise AppError(401, "user_not_found", "Authenticated user record not found.")
+
+    # Local tokens carry the user's token version; a password reset bumps it, revoking
+    # every session minted before. Tokens without the claim predate the bump (version 0).
+    if payload.get("iss") == LOCAL_ISSUER:
+        try:
+            token_version = int(payload.get("tv") or 0)
+        except (TypeError, ValueError):
+            token_version = -1
+        if token_version != (user.token_version or 0):
+            raise AppError(401, "token_revoked", "This session is no longer valid. Please sign in again.")
 
     return user
 

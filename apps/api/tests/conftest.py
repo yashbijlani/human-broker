@@ -12,6 +12,8 @@ import os
 
 import pytest
 
+os.environ.setdefault("DEBUG", "true")
+os.environ.setdefault("DEMO_MODE", "true")
 os.environ.setdefault("LLM_PROVIDER", "mock")
 os.environ.setdefault("LLM_FALLBACK_TO_MOCK", "true")
 if not os.environ.get("TEST_USE_REDIS"):

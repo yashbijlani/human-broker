@@ -276,9 +276,9 @@ async def seed_demo_data(db: AsyncSession) -> None:
                     metadata_={"intent": "seed_history", "wiki_updated": role == "assistant"},
                 )
             )
-            wiki_store.append_raw_message(user.id, role, msg_text)
+            await wiki_store.append_raw_message(user.id, role, msg_text)
 
-        wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+        await wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
         created_users[spec["email"]] = (user, profile)
 
     await db.flush()
@@ -495,9 +495,9 @@ async def seed_synthetic_profiles(db: AsyncSession, count: int = 100) -> None:
                     metadata_={"intent": "seed_history", "wiki_updated": role == "assistant"},
                 )
             )
-            wiki_store.append_raw_message(user.id, role, msg_text)
+            await wiki_store.append_raw_message(user.id, role, msg_text)
 
-        wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+        await wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
 
     await db.commit()
 

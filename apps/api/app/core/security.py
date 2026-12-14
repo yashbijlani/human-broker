@@ -33,13 +33,9 @@ def verify_password(value: str, hashed: str) -> bool:
     return passwords.verify(value, hashed)
 
 
-def _normalize_secret(secret: str) -> str:
-    return secret if len(secret.encode("utf-8")) >= 32 else secret.ljust(32, "0")
-
-
 def _hs256_secrets() -> list[str]:
     settings = get_settings()
-    secrets = [_normalize_secret(settings.jwt_secret), settings.jwt_secret]
+    secrets = [settings.jwt_secret]
     if settings.supabase_jwt_secret and settings.supabase_jwt_secret not in secrets:
         secrets.insert(0, settings.supabase_jwt_secret)
     return secrets
@@ -52,15 +48,18 @@ def _jwks_client(supabase_url: str) -> PyJWKClient:
     return PyJWKClient(f"{base}/auth/v1/.well-known/jwks.json")
 
 
-def create_token(user_id: UUID, email: str | None = None) -> str:
+def create_token(
+    user_id: UUID, email: str | None = None, token_version: int = 0
+) -> str:
     payload = {
         "sub": str(user_id),
         "iss": LOCAL_ISSUER,
+        "tv": token_version,
         "exp": datetime.now(timezone.utc) + timedelta(hours=72),
     }
     if email:
         payload["email"] = email
-    return jwt.encode(payload, _normalize_secret(get_settings().jwt_secret), algorithm="HS256")
+    return jwt.encode(payload, get_settings().jwt_secret, algorithm="HS256")
 
 
 def verify_token(token: str) -> dict:

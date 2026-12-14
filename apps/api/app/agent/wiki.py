@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import asyncio
 import hashlib
 import logging
 from pathlib import Path
@@ -490,22 +491,53 @@ class PersistentWikiStore:
             logger.warning("wiki_mirror_unavailable", extra={"user_id": str(user_id)})
             return Path(".")
 
-    def sync_to_disk(
+    async def sync_to_disk(
         self,
         user_id: UUID | str,
         profile_markdown: str,
         wiki_log: str,
     ) -> None:
         try:
-            self.backend.sync(user_id, profile_markdown, wiki_log)
+            await asyncio.to_thread(self.backend.sync, user_id, profile_markdown, wiki_log)
         except OSError:
             logger.warning("wiki_mirror_sync_failed", extra={"user_id": str(user_id)})
 
-    def append_raw_message(self, user_id: UUID | str, role: str, content: str) -> None:
+    async def append_raw_message(self, user_id: UUID | str, role: str, content: str) -> None:
         try:
-            self.backend.append_raw(user_id, role, content)
+            await asyncio.to_thread(self.backend.append_raw, user_id, role, content)
         except OSError:
             logger.warning("wiki_mirror_append_failed", extra={"user_id": str(user_id)})
+
+
+WIKI_LOG_MAX_LINES = 300
+FACT_SUPERSEDED_PER_CATEGORY = 25
+FACT_SOURCE_IDS_MAX = 50
+
+
+def trim_wiki_log(log: str, max_lines: int = WIKI_LOG_MAX_LINES) -> str:
+    """Keep the newest log lines. The log is append-only; without a cap the profile row
+    grows forever and is rewritten to disk in full on every turn."""
+    lines = (log or "").splitlines()
+    if len(lines) <= max_lines:
+        return log or ""
+    return "\n".join(lines[-max_lines:])
+
+
+def _cap_fact_ledger(facts: list) -> list:
+    """Bound the ledger: newest superseded facts per category, capped provenance."""
+    kept: list = []
+    superseded_by_category: dict[str, int] = {}
+    for fact in reversed(facts):
+        if len(fact.source_message_ids) > FACT_SOURCE_IDS_MAX:
+            fact.source_message_ids = fact.source_message_ids[-FACT_SOURCE_IDS_MAX:]
+        if fact.status == "superseded":
+            count = superseded_by_category.get(fact.category, 0)
+            if count >= FACT_SUPERSEDED_PER_CATEGORY:
+                continue
+            superseded_by_category[fact.category] = count + 1
+        kept.append(fact)
+    kept.reverse()
+    return kept
 
 
 def _attach_provenance(
@@ -1049,6 +1081,7 @@ async def ingest_turn_into_wiki(
                     old_copy = old_f.model_copy(deep=True)
                     old_copy.status = "superseded"
                     merged_data.facts.append(old_copy)
+            merged_data.facts = _cap_fact_ledger(merged_data.facts)
             sync_fact_ledger(merged_data, source_message_id=source_message_id)
             md_headline, md_summary, _, _ = parse_profile_markdown(
                 result.updated_profile_markdown
