@@ -1,0 +1,105 @@
+# Blueprint codification of the two Docker web services.
+# Deploys are CI-gated (.github/workflows/ci.yml deploy-api job curls the deploy hook
+# after api+web+e2e+docker are green); autoDeploy stays off so Render never builds an
+# ungated commit. NOTE: nameone-worker currently has autoDeploy=yes in the dashboard —
+# syncing this blueprint flips it to the CI-gated model.
+# All env values are managed in the dashboard (sync: false = prompt/keep existing).
+services:
+  - type: web
+    name: nameone-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    autoDeploy: false
+    envVars:
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: AI_FAST_MODEL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DEBUG
+        sync: false
+      - key: DEMO_MODE
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_FALLBACK_TO_MOCK
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_PROVIDER
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: RUN_MIGRATIONS
+        sync: false
+      - key: SEED_SYNTHETIC_PROFILES
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: TRUST_PROXY_HEADERS
+        sync: false
+      - key: WIKI_STORAGE_BACKEND
+        sync: false
+  - type: web
+    name: nameone-worker
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    autoDeploy: false
+    envVars:
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: AI_FAST_MODEL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DEBUG
+        sync: false
+      - key: DEMO_MODE
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_FALLBACK_TO_MOCK
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_PROVIDER
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: RUN_MIGRATIONS
+        sync: false
+      - key: SEED_SYNTHETIC_PROFILES
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: TRUST_PROXY_HEADERS
+        sync: false
+      - key: WIKI_STORAGE_BACKEND
+        sync: false
