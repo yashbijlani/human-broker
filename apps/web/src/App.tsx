@@ -28,7 +28,7 @@ import {
 } from "@/lib/supabaseAuth";
 import { Avatar } from "@/components/Avatar";
 import { AgentChatSection } from "@/components/AgentChatSection";
-import { AccountModal } from "@/components/AccountModal";
+import { AccountPage } from "@/components/AccountPage";
 import { AuthGate } from "@/components/AuthGate";
 import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
 import { MessagesSection } from "@/components/MessagesSection";
@@ -39,7 +39,7 @@ import { AboutYouModal } from "@/components/AboutYouModal";
 import { ReportDialog } from "@/components/ReportDialog";
 import { Button } from "@/components/ui/button";
 
-type SectionTab = "chat" | "messages" | "outgoing" | "incoming";
+type SectionTab = "chat" | "messages" | "outgoing" | "incoming" | "account";
 
 function NavButton({
   active,
@@ -244,7 +244,8 @@ export function App() {
         saved === "chat" ||
         saved === "messages" ||
         saved === "incoming" ||
-        saved === "outgoing"
+        saved === "outgoing" ||
+        saved === "account"
       ) {
         setActiveTab(saved);
       }
@@ -270,6 +271,7 @@ export function App() {
   );
   const [profileApproved, setProfileApproved] = useState(false);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [chatLoaded, setChatLoaded] = useState(false);
   // Every server message id seen this session. A persisted copy of an optimistic message is
   // by definition one we have never seen; older identical messages are not.
   const seenMessageIds = useRef<Set<string>>(new Set());
@@ -323,7 +325,6 @@ export function App() {
 
   // "What your agent knows" modal + account modal
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // Generation guard: overlapping loads (boot, poll, post-action refresh) must not let a
@@ -366,6 +367,7 @@ export function App() {
           ? [...chatRes.messages, ...stillPending]
           : chatRes.messages;
       });
+      setChatLoaded(true);
       setPendingOutreaches(outRes.pending_outreaches);
       setOutgoingRequests(outRes.outgoing_requests);
       setOutgoingNextOffset(outRes.next_offset);
@@ -378,6 +380,7 @@ export function App() {
       setConversations(convRes.conversations);
     } catch (err) {
       if (gen !== loadGen.current) return;
+      setChatLoaded(true);
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to load data",
       );
@@ -668,6 +671,7 @@ export function App() {
     setProfileSummary(null);
     setProfileApproved(false);
     setMessages([]);
+    setChatLoaded(false);
     setOutgoingRequests([]);
     setIncomingRequests([]);
   };
@@ -821,8 +825,12 @@ export function App() {
 
           <button
             type="button"
-            onClick={() => setAccountOpen(true)}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-stone-600 transition-colors hover:bg-stone-200/40 hover:text-stone-900 dark:hover:bg-stone-200/10"
+            onClick={() => setActiveTab("account")}
+            className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors hover:bg-stone-200/40 hover:text-stone-900 dark:hover:bg-stone-200/10 ${
+              activeTab === "account"
+                ? "bg-stone-200/60 text-stone-900"
+                : "text-stone-600"
+            }`}
           >
             <Settings2 className="h-4 w-4" />
             <span>Account</span>
@@ -917,6 +925,7 @@ export function App() {
             profileSummary={profileSummary}
             profileApproved={profileApproved}
             messages={messages}
+            chatLoading={!chatLoaded}
             pendingOutreaches={pendingOutreaches}
             sending={sendingChat}
             stage={chatStage}
@@ -955,7 +964,17 @@ export function App() {
           </div>
         )}
 
-        {activeTab !== "chat" && activeTab !== "messages" && (
+        {activeTab === "account" && (
+          <AccountPage
+            user={user}
+            onSignOut={() => void handleSignOut()}
+            onDeleted={() => void handleSignOut()}
+          />
+        )}
+
+        {activeTab !== "chat" &&
+          activeTab !== "messages" &&
+          activeTab !== "account" && (
           <div className="min-h-0 flex-1 overflow-y-auto bg-stone-50/60">
             <div className="mx-auto w-full max-w-3xl px-4 py-6">
 
@@ -1022,10 +1041,10 @@ export function App() {
             onClick={openOutgoing}
           />
           <MobileTab
-            active={false}
+            active={activeTab === "account"}
             label="Account"
             icon={<Settings2 className="h-5 w-5" />}
-            onClick={() => setAccountOpen(true)}
+            onClick={() => setActiveTab("account")}
           />
         </nav>
       </div>
@@ -1052,23 +1071,9 @@ export function App() {
       <AboutYouModal
         open={aboutOpen}
         summary={profileSummary}
-        approved={profileApproved}
         onClose={() => setAboutOpen(false)}
       />
 
-      <AccountModal
-        open={accountOpen}
-        user={user}
-        onClose={() => setAccountOpen(false)}
-        onSignOut={() => {
-          setAccountOpen(false);
-          void handleSignOut();
-        }}
-        onDeleted={() => {
-          setAccountOpen(false);
-          void handleSignOut();
-        }}
-      />
 
       <ReportDialog
         target={reportTarget}

@@ -158,7 +158,7 @@ async def provision_user_records(
         user_id=user.id,
         role="assistant",
         content=(
-            f"Hello {user.display_name} — I'm {user.agent_name}, your personal AI broker. "
+            f"Hello {user.display_name} — I'm your personal AI broker. "
             "Tell me about yourself, what you're working on, and the kinds of people you want to meet. "
             "I'll keep track of what you share, search other people's profiles, "
             "send introduction requests to their agents, and rank incoming requests for you."

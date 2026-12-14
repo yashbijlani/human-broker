@@ -22,6 +22,7 @@ interface AgentChatSectionProps {
   profileSummary: ProfileSummary | null;
   profileApproved: boolean;
   messages: ChatMessageItem[];
+  chatLoading?: boolean;
   pendingOutreaches: PendingOutreach[];
   sending: boolean;
   stage?: string | null;
@@ -60,6 +61,7 @@ export function AgentChatSection({
   profileSummary,
   profileApproved,
   messages,
+  chatLoading = false,
   pendingOutreaches,
   sending,
   stage,
@@ -209,6 +211,13 @@ export function AgentChatSection({
     }
   };
 
+  const welcomeOnly =
+    messages.length === 0 ||
+    (messages.length === 1 &&
+      messages[0].role === "assistant" &&
+      messages[0].metadata?.intent === "welcome");
+  const showHero = !chatLoading && welcomeOnly && !sending;
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-white">
       {/* Conversation bar: the agent's identity and the two things that act on the transcript. */}
@@ -272,7 +281,7 @@ export function AgentChatSection({
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
-          {messages.length === 0 && !sending && (
+          {showHero && (
             <div className="mx-auto flex w-full max-w-xl flex-col items-center py-14 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-stone-50">
                 <Sparkles className="h-5 w-5" />
@@ -301,7 +310,8 @@ export function AgentChatSection({
             </div>
           )}
 
-          {messages.map((msg) => {
+          {!showHero &&
+            messages.map((msg) => {
             const isUser = msg.role === "user";
             const meta = msg.metadata || {};
 

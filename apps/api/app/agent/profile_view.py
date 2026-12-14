@@ -68,10 +68,21 @@ def build_profile_summary(
 
     sections = [section for section in sections if section.items][:max_sections]
     summary = _clip(" ".join(summary_parts), max_summary_len)
+    # Boilerplate from the initial profile carries no information; don't render it as fact.
+    boilerplate = (
+        "is building their personal knowledge profile through conversations with their agent."
+    )
+    if summary.lower().endswith(boilerplate):
+        summary = summary[: -len(boilerplate)].rstrip()
+        if summary.lower() in ("", display_name.lower()):
+            summary = ""
+    hl = _clip(headline or "", 240)
+    if hl.lower() == f"{display_name} on nameone":
+        hl = ""
 
     return {
         "display_name": display_name,
-        "headline": _clip(headline or "", 240),
+        "headline": hl,
         "summary": summary,
         "sections": [{"title": s.title, "items": s.items} for s in sections],
         # Discord-style header tags, from the stated profile facts only. Age/attestation

@@ -1,17 +1,15 @@
 import React, { useEffect } from "react";
 import { Eye, X } from "lucide-react";
 import { type ProfileSummary } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 
 interface AboutYouModalProps {
   open: boolean;
   summary: ProfileSummary | null;
-  approved: boolean;
   onClose: () => void;
 }
 
-export function AboutYouModal({ open, summary, approved, onClose }: AboutYouModalProps) {
+export function AboutYouModal({ open, summary, onClose }: AboutYouModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -38,7 +36,6 @@ export function AboutYouModal({ open, summary, approved, onClose }: AboutYouModa
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-stone-900">What your agent knows</h2>
-                {!approved && <Badge variant="pending">Not yet approved</Badge>}
               </div>
               <p className="text-[11px] text-stone-500 mt-0.5">
                 {summary.display_name} · updated through your conversations

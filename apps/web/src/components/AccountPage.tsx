@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Camera, LogOut, Send, ShieldOff, UserX, X } from "lucide-react";
+import { AlertTriangle, Bell, Camera, LogOut, Send, ShieldOff, UserX } from "lucide-react";
 import { api, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/Avatar";
 
-interface AccountModalProps {
-  open: boolean;
+interface AccountPageProps {
   user: UserSummary;
-  onClose: () => void;
   onSignOut: () => void;
   onDeleted: () => void;
 }
@@ -44,7 +42,7 @@ function Toggle({
   );
 }
 
-export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: AccountModalProps) {
+export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [notifications, setNotifications] = useState(user.notifications_enabled ?? true);
   const [autoSend, setAutoSend] = useState(user.auto_send_outreach ?? false);
   const [avatarVersion, setAvatarVersion] = useState(user.avatar_version ?? 0);
@@ -63,25 +61,12 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
     setError(null);
     setNotice(null);
     setConfirmText("");
-    if (open) {
-      api
-        .getBlocks()
-        .then((res) => setBlocks(res.blocks))
-        .catch(() => setBlocks([]));
-    }
+    api
+      .getBlocks()
+      .then((res) => setBlocks(res.blocks))
+      .catch(() => setBlocks([]));
     setAvatarVersion(user.avatar_version ?? 0);
-  }, [open, user.notifications_enabled, user.auto_send_outreach, user.avatar_version]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [user.notifications_enabled, user.auto_send_outreach, user.avatar_version]);
 
   const toggleNotifications = async () => {
     const next = !notifications;
@@ -164,25 +149,16 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/70 backdrop-blur-[1px] p-4">
-      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-stone-200 bg-white shadow-xl">
-        <div className="flex shrink-0 items-start justify-between border-b border-stone-200 px-5 py-3.5 bg-stone-50/70">
-          <div>
-            <h2 className="text-sm font-semibold text-stone-900">Account</h2>
-            <p className="text-[11px] text-stone-500">
-              {user.email} · {user.agent_name}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-stone-400 hover:bg-stone-200/60 hover:text-stone-700"
-          >
-            <X className="h-4 w-4" />
-          </button>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
+        <div>
+          <h1 className="text-base font-semibold text-stone-900">Account</h1>
+          <p className="mt-0.5 text-[11px] text-stone-500">
+            {user.email} · {user.agent_name}
+          </p>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+        <div className="space-y-4">
           {error && (
             <div className="rounded bg-rose-50 border border-rose-200 dark:border-rose-900/70 px-3 py-2 text-xs text-rose-800">
               {error}
@@ -341,13 +317,10 @@ export function AccountModal({ open, user, onClose, onSignOut, onDeleted }: Acco
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-between border-t border-stone-200 px-5 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] bg-stone-50 md:pb-3">
+        <div className="flex items-center border-t border-stone-200 pt-4">
           <Button variant="ghost" size="sm" onClick={onSignOut}>
             <LogOut className="h-3.5 w-3.5" />
             Sign out
-          </Button>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Done
           </Button>
         </div>
       </div>
