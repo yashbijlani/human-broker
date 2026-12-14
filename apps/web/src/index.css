@@ -38,37 +38,38 @@
   }
 
   .dark {
-    /* Warm charcoal, same hue family as light. The scale inverts (low numbers are
-       the dark surfaces, high numbers the light text) with even lightness steps:
-       50/100/200 are the three stepped surfaces (rail < thread < panel). */
-    --background: 32 11% 16.5%;
-    --foreground: 32 14% 92%;
-    --card: 32 11% 19%;
-    --card-foreground: 32 14% 92%;
-    --primary: 32 14% 92%;
-    --primary-foreground: 30 10% 12%;
-    --secondary: 28 9% 24%;
-    --secondary-foreground: 30 12% 88%;
-    --muted: 28 9% 23%;
-    --muted-foreground: 30 9% 68%;
-    --accent: 28 10% 25%;
-    --accent-foreground: 30 12% 90%;
-    --border: 30 11% 28%;
-    --input: 28 10% 26%;
-    --ring: 32 14% 80%;
+    /* Anchored on #282726 / #54504C / #86817C Washes with #D6CAB0 highlights
+       and white text. The scale inverts (low numbers are the dark surfaces,
+       high numbers the light text): 50 = rail/app, 100 = thread, 200 = panel,
+       300 = selected, 400 = mid borders/icons, 900 = primary text. */
+    --background: 60 3% 15%;
+    --foreground: 0 0% 100%;
+    --card: 40 5% 31%;
+    --card-foreground: 0 0% 100%;
+    --primary: 41 32% 76%;
+    --primary-foreground: 60 3% 15%;
+    --secondary: 40 6% 25%;
+    --secondary-foreground: 43 24% 87%;
+    --muted: 40 6% 24%;
+    --muted-foreground: 36 13% 65%;
+    --accent: 40 6% 28%;
+    --accent-foreground: 43 24% 90%;
+    --border: 38 5% 51%;
+    --input: 40 6% 27%;
+    --ring: 41 32% 76%;
 
-    --surface: 57 51 45;
-    --stone-50: 39 36 32;
-    --stone-100: 49 45 40;
-    --stone-200: 62 57 50;
-    --stone-300: 84 76 69;
-    --stone-400: 122 112 102;
-    --stone-500: 158 147 138;
-    --stone-600: 184 175 168;
-    --stone-700: 207 201 196;
-    --stone-800: 226 222 218;
-    --stone-900: 239 237 235;
-    --stone-950: 248 247 246;
+    --surface: 84 80 76;
+    --stone-50: 40 39 38;
+    --stone-100: 62 59 55;
+    --stone-200: 84 80 76;
+    --stone-300: 107 104 100;
+    --stone-400: 134 129 124;
+    --stone-500: 167 158 146;
+    --stone-600: 196 187 169;
+    --stone-700: 214 202 176;
+    --stone-800: 231 226 214;
+    --stone-900: 255 255 255;
+    --stone-950: 255 255 255;
   }
 
   * {
