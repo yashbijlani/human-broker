@@ -50,6 +50,10 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -e 'apps/api[dev]'
+      - name: Dependency vulnerability audit (fails on known CVEs in the lockfile)
+        run: |
+          pip install pip-audit
+          pip-audit -r apps/api/requirements.lock --strict
       - name: Apply migrations to a fresh database
         run: cd apps/api && alembic upgrade heads
       - name: Re-run migrations (must be idempotent)
@@ -136,6 +140,17 @@ jobs:
 
   # Deploy only after the full gate is green. Render's commit auto-deploy must be off
   # (service settings / render.yaml) or this hook triggers a second build of the same commit.
+  secrets-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   deploy-api:
     needs: [api, web, e2e, docker]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

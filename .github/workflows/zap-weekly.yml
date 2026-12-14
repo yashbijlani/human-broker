@@ -1,0 +1,23 @@
+name: zap-weekly
+
+# Baseline DAST scan of production, weekly. Informational: uploads the report
+# artifact and annotates, but does not gate merges (triage findings manually).
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ZAP baseline scan (https://nameone.ai)
+        uses: zaproxy/action-baseline@7c4deb10e6261301961c86d65d54a516394f9aed # v0.14.0
+        with:
+          target: "https://nameone.ai"
+          allow_continue: true
+          issue_title: "ZAP Weekly Baseline Report"
+          fail_action: false
