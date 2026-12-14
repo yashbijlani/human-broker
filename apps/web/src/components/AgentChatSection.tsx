@@ -73,7 +73,7 @@ export function AgentChatSection({
   onNavigateTab,
 }: AgentChatSectionProps) {
   const [input, setInput] = useState("");
-  const [approving, setApproving] = useState(false);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const streamRef = useRef<HTMLDivElement | null>(null);
@@ -190,11 +190,12 @@ export function AgentChatSection({
     pendingId?: string,
     selectedIds?: string[],
   ) => {
-    setApproving(true);
+    if (approvingId) return;
+    setApprovingId(pendingId ?? "");
     try {
       await onQuickApproveAndSend(pendingId, selectedIds);
     } finally {
-      setApproving(false);
+      setApprovingId(null);
     }
   };
 
@@ -221,7 +222,7 @@ export function AgentChatSection({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-white">
       {/* Conversation bar: the agent's identity and the two things that act on the transcript. */}
-      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-stone-200/70 px-4">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-stone-200/70 bg-stone-300/60 px-4 dark:bg-stone-50">
         <div className="flex min-w-0 items-center gap-2 text-xs text-stone-600">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
           <span className="truncate font-medium text-stone-900">
@@ -353,7 +354,7 @@ export function AgentChatSection({
                       pendingId={meta.pending_outreach_id ?? ""}
                       summary={profileSummary}
                       summaryApproved={profileApproved}
-                      busy={approving}
+                      busy={approvingId === meta.pending_outreach_id}
                       onApprove={(ids) =>
                         handleApproveClick(meta.pending_outreach_id, ids)
                       }
