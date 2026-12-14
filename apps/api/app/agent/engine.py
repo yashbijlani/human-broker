@@ -24,6 +24,7 @@ from app.agent.protocol import (
 )
 from app.agent.profile_view import build_profile_summary
 from app.agent.embeddings import (
+    backfill_missing_embeddings,
     embeddings_available,
     reciprocal_rank_fusion,
     refresh_profile_embedding,
@@ -108,6 +109,12 @@ DISALLOWED_REPLY = (
 RERANK_MAX_REQUESTS = 25
 RERANK_PROFILE_CHARS = 2000
 RERANK_MAX_LOADED = 500
+
+# Pending senders injected into every search pool, newest first. Without a cap, a user with
+# thousands of pending requests makes each of their searches score thousands of profiles.
+INCOMING_INJECT_LIMIT = 100
+# Opportunistic embedding backfill per search (only runs when embeddings are configured).
+EMBEDDING_BACKFILL_PER_SEARCH = 50
 
 # A human can ask for more introductions than the default, but the request path and prompt
 # stay bounded. The DB daily outreach cap is the separate hard ceiling.
@@ -574,6 +581,22 @@ class PersonalAgentEngine:
             ).all()
         )
 
+    async def _recent_pending_sender_ids(self, recipient_id: UUID) -> list[UUID]:
+        """Newest pending senders to this user, capped so pool size stays bounded at scale."""
+        return list(
+            (
+                await self.db.scalars(
+                    select(IntroductionRequest.sender_id)
+                    .where(
+                        IntroductionRequest.recipient_id == recipient_id,
+                        IntroductionRequest.status == "pending",
+                    )
+                    .order_by(IntroductionRequest.created_at.desc())
+                    .limit(INCOMING_INJECT_LIMIT)
+                )
+            ).all()
+        )
+
     async def discover_and_rank_candidates(
         self,
         sender: User,
@@ -602,6 +625,18 @@ class PersonalAgentEngine:
                 query_text,
                 exclude_user_ids=[sender.id, *blocked_ids],
             )
+
+        if semantic_ids:
+            # Self-healing corpus: profiles predating embeddings (or missed write-throughs)
+            # get embedded opportunistically, bounded per search.
+            try:
+                gateway = self._gateway(sender.id, "embedding_backfill")
+                await backfill_missing_embeddings(
+                    self.db, gateway, EMBEDDING_BACKFILL_PER_SEARCH
+                )
+                await self.db.flush()
+            except Exception:
+                pass  # best-effort: never let corpus healing break a search
 
         lexical_ids = [user.id for user, _ in lexical_rows]
         if semantic_ids:
@@ -676,16 +711,7 @@ class PersonalAgentEngine:
 
         # People who already wrote to this user are always checked, priority first:
         # if they match the ask they top the shortlist (see the sort tier below).
-        incoming_sender_ids = set(
-            (
-                await self.db.scalars(
-                    select(IntroductionRequest.sender_id).where(
-                        IntroductionRequest.recipient_id == sender.id,
-                        IntroductionRequest.status == "pending",
-                    )
-                )
-            ).all()
-        )
+        incoming_sender_ids = set(await self._recent_pending_sender_ids(sender.id))
         if incoming_sender_ids:
             present_ids = {user.id for user, _ in rows}
             missing_incoming = [uid for uid in incoming_sender_ids if uid not in present_ids]

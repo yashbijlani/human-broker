@@ -210,3 +210,55 @@ async def test_only_latest_draft_dispatches_others_superseded():
         for uid in (sender.id, old_recipient.id, new_recipient.id):
             await db.delete(await db.get(User, uid))
         await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_pending_sender_injection_is_capped_newest_first():
+    """Search injects pending senders into the pool; at scale that list must stay bounded."""
+    from app.agent.engine import INCOMING_INJECT_LIMIT
+    from app.models.entities import IntroductionRequest
+
+    await db_engine.dispose()
+    base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    async with SessionLocal() as db:
+        recipient = await provision_user_records(
+            db, f"cap-rec-{uuid.uuid4().hex[:8]}@test.local", "Cap Recipient", password_hash="x"
+        )
+        sender_ids = []
+        for i in range(INCOMING_INJECT_LIMIT + 5):
+            sender = await provision_user_records(
+                db,
+                f"cap-snd-{uuid.uuid4().hex[:6]}@test.local",
+                f"Cap Sender {i}",
+                password_hash="x",
+            )
+            sender_ids.append(sender.id)
+            db.add(
+                IntroductionRequest(
+                    sender_id=sender.id,
+                    recipient_id=recipient.id,
+                    sender_name=f"Cap Sender {i}",
+                    sender_agent_handle="sender-agent",
+                    recipient_name="Cap Recipient",
+                    recipient_agent_handle="recipient-agent",
+                    search_intent="intent",
+                    search_criteria={},
+                    sender_profile_md="# Sender\n",
+                    sender_reason="reason",
+                    sender_match_score=80,
+                    compatibility_score=70,
+                    compatibility_explanation="x",
+                    compatibility_breakdown={},
+                    compatibility_status="evaluated",
+                    status="pending",
+                    created_at=base + timedelta(minutes=i),
+                )
+            )
+        await db.commit()
+
+        got = await PersonalAgentEngine(db=db)._recent_pending_sender_ids(recipient.id)
+        assert len(got) == INCOMING_INJECT_LIMIT
+        assert got[0] == sender_ids[-1]  # newest first
+        assert sender_ids[0] not in got  # oldest five fall off
+        assert sender_ids[4] not in got
+        assert sender_ids[5] in got
