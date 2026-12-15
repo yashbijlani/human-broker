@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
-from app.agent.profile_view import build_profile_summary
+from app.agent.profile_view import build_profile_summary, profile_section_titles
 from app.agent.wiki import (
     WIKI_SCHEMA_DOCUMENT,
     apply_profile_budget,
@@ -33,6 +33,12 @@ class UpdateProfileRequest(BaseModel):
     hidden_sections: list[str] | None = None
 
 
+class VisibilityRequest(BaseModel):
+    """Sections the owner wants hidden from other agents (P0.5)."""
+
+    hidden_sections: list[str] = Field(default_factory=list, max_length=20)
+
+
 class ApproveProfileRequest(BaseModel):
     pending_outreach_id: UUID | None = None
     selected_recipient_ids: list[UUID] | None = None
@@ -51,6 +57,10 @@ def _profile_payload(profile, *, debug: bool = False) -> dict:
         "summary": summary["summary"],
         "sections": summary["sections"],
         "approved": profile.profile_approved,
+        # Owner-only visibility state (P0.5): titles + which are hidden. Never added
+        # to build_profile_summary itself — that projection is shared with others.
+        "hidden_sections": list(profile.hidden_sections or []),
+        "section_titles": profile_section_titles(profile.profile_markdown),
     }
     if debug:
         # Operator/debug visibility only; never shipped in production responses.
@@ -69,6 +79,37 @@ async def get_profile(
     """Client-safe view of what the agent knows. Raw Markdown is debug-only."""
     engine = PersonalAgentEngine(db=db)
     profile = await engine.ensure_profile(current_user)
+    await db.commit()
+    return _profile_payload(profile, debug=get_settings().debug)
+
+
+@router.patch("/visibility")
+async def update_visibility(
+    payload: VisibilityRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    """Set which profile sections stay hidden from other agents (P0.5).
+
+    Titles are validated against the profile's actual headings and stored in
+    canonical form, so a client cannot hide a section that does not exist.
+    """
+    engine = PersonalAgentEngine(db=db)
+    profile = await engine.ensure_profile(current_user)
+    valid = {t.lower(): t for t in profile_section_titles(profile.profile_markdown)}
+    kept: list[str] = []
+    seen: set[str] = set()
+    for heading in payload.hidden_sections:
+        canonical = valid.get(heading.strip().lower())
+        if canonical and canonical.lower() not in seen:
+            seen.add(canonical.lower())
+            kept.append(canonical)
+    profile.hidden_sections = kept
+    profile.version += 1
+    profile.wiki_log += format_log_entry(
+        "visibility", f"Hidden sections updated: {kept or 'none'}"
+    )
     await db.commit()
     return _profile_payload(profile, debug=get_settings().debug)
 

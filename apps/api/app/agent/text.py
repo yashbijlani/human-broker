@@ -1430,3 +1430,53 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
         intent="chat_and_learn",
         shared_new_personal_info=shared_info,
     )
+
+
+# --- Profile visibility commands (P0.5) -----------------------------------------
+# "Hide my goals from matches" / "show my skills again" map to canonical wiki
+# section titles. Deterministic on purpose: privacy is not LLM-decided.
+
+_VISIBILITY_NOUNS: tuple[tuple[str, str], ...] = (
+    ("current goals", "Current Goals"),
+    ("goals", "Current Goals"),
+    ("background & skills", "Background & Skills"),
+    ("skills", "Background & Skills"),
+    ("background", "Background & Skills"),
+    ("experience", "Background & Skills"),
+    ("interests & curiosity", "Interests & Curiosity"),
+    ("interests", "Interests & Curiosity"),
+    ("hobbies", "Interests & Curiosity"),
+    ("personality & working style", "Personality & Working Style"),
+    ("personality", "Personality & Working Style"),
+    ("working style", "Personality & Working Style"),
+    ("preferences & who they want to meet", "Preferences & Who They Want to Meet"),
+    ("preferences", "Preferences & Who They Want to Meet"),
+    ("summary", "Summary"),
+)
+
+_VISIBILITY_HIDE_RE = re.compile(
+    r"\b(hide|don't share|do not share|dont share|keep private|stop sharing|never share|remove)\b"
+)
+_VISIBILITY_SHOW_RE = re.compile(
+    r"\b(show|unhide|share again|make visible)\b"
+)
+
+
+def hidden_section_request(user_text: str) -> tuple[str, list[str]] | None:
+    """Detect 'hide/show my <section>' commands. Returns (action, titles) or None.
+
+    Only fires when a visibility verb and a known section noun co-occur, so
+    ordinary chat ("my goals this year are…") never triggers it.
+    """
+    lower = (user_text or "").lower()
+    is_hide = bool(_VISIBILITY_HIDE_RE.search(lower))
+    is_show = bool(_VISIBILITY_SHOW_RE.search(lower))
+    if is_hide == is_show:  # both or neither verb group present
+        return None
+    titles: list[str] = []
+    for noun, title in _VISIBILITY_NOUNS:
+        if re.search(rf"\b{re.escape(noun)}\b", lower) and title not in titles:
+            titles.append(title)
+    if not titles:
+        return None
+    return ("hide" if is_hide else "show", titles)

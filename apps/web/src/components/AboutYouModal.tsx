@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Eye, X } from "lucide-react";
-import { type ProfileSummary } from "@/lib/api";
+import { api, type ProfileSummary } from "@/lib/api";
 import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 import { DialogShell } from "@/components/ui/dialog";
 
@@ -11,7 +11,43 @@ interface AboutYouModalProps {
 }
 
 export function AboutYouModal({ open, summary, onClose }: AboutYouModalProps) {
+  const [titles, setTitles] = useState<string[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    api
+      .getProfile()
+      .then((p) => {
+        if (!alive) return;
+        setTitles(p.section_titles ?? []);
+        setHidden(p.hidden_sections ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
   if (!open || !summary) return null;
+
+  const toggleSection = async (title: string) => {
+    const next = hidden.includes(title)
+      ? hidden.filter((h) => h !== title)
+      : [...hidden, title];
+    setHidden(next);
+    setSaving(true);
+    try {
+      const updated = await api.updateVisibility(next);
+      setHidden(updated.hidden_sections ?? next);
+    } catch {
+      setHidden(hidden);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <DialogShell labelledBy="about-you-title" onClose={onClose}>
@@ -41,6 +77,38 @@ export function AboutYouModal({ open, summary, onClose }: AboutYouModalProps) {
           <div className="rounded-md border border-stone-200 bg-stone-50 p-4">
             <ProfileSummaryView summary={summary} />
           </div>
+          {titles.length > 0 && (
+            <div className="mt-4 rounded-md border border-stone-200 bg-stone-50 p-4">
+              <div className="text-xs font-medium text-stone-900">Who sees what</div>
+              <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                Hidden sections stay in your profile for you and your agent, but other
+                agents never see them. You can also say "hide my goals" in chat.
+              </p>
+              <div className="mt-3 space-y-2">
+                {titles.map((title) => (
+                  <label
+                    key={title}
+                    className="flex items-center justify-between gap-3 text-xs text-stone-700"
+                  >
+                    <span>{title}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="text-[11px] text-stone-500">
+                        {hidden.includes(title) ? "Hidden from other agents" : "Visible"}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={!hidden.includes(title)}
+                        disabled={saving}
+                        aria-label={`Share ${title} with other agents`}
+                        onChange={() => void toggleSection(title)}
+                        className="h-4 w-4 accent-stone-900"
+                      />
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
             To change any of this, just tell your agent in chat — it updates what it knows
             from the conversation.

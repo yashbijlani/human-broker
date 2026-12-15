@@ -34,7 +34,7 @@ from app.agent.intents import (
     sender_rubric,
 )
 from app.agent.product import PRODUCT_BRIEF, PRODUCT_FACTS
-from app.agent.profile_view import build_profile_summary
+from app.agent.profile_view import build_profile_summary, profile_section_titles
 from app.agent.embeddings import (
     backfill_missing_embeddings,
     embeddings_available,
@@ -66,6 +66,7 @@ from app.agent.text import (
     classify_user_message,
     extract_keywords,
     extract_normalized_terms,
+    hidden_section_request,
     is_browse_query,
     is_incoming_decision,
     is_search_refinement,
@@ -2174,6 +2175,9 @@ class PersonalAgentEngine:
         # 2. Classify intent
         await _emit_stage(on_stage, "reading")
         classification = await self._classify_turn(user, content, recent_dicts)
+        # P0.5: deterministic visibility commands ("hide my goals") bypass the
+        # model classifier and the wiki ingest entirely.
+        visibility_cmd = hidden_section_request(content)
         timings["classify_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         last_stage = time.perf_counter()
 
@@ -2184,7 +2188,7 @@ class PersonalAgentEngine:
         # Declined, greeting, question and management turns never reach the ingest path,
         # whatever the classifier said about `shared_new_personal_info` — asking
         # "what do you know about me?" must not be stored as a fact about the user.
-        if classification.intent not in {
+        if visibility_cmd is None and classification.intent not in {
             "out_of_scope",
             "greeting",
             "ask_memory",
@@ -2237,7 +2241,45 @@ class PersonalAgentEngine:
             "profile_version": profile.version,
         }
 
-        if classification.intent == "greeting":
+        if visibility_cmd is not None:
+            action, titles = visibility_cmd
+            valid = {
+                t.lower(): t
+                for t in profile_section_titles(profile.profile_markdown)
+            }
+            current = list(profile.hidden_sections or [])
+            if action == "hide":
+                for title in titles:
+                    canonical = valid.get(title.lower())
+                    if canonical and canonical not in current:
+                        current.append(canonical)
+                applied = [t for t in titles if t in current]
+                reply_text = (
+                    "Done — other agents won't see your "
+                    + ", ".join(applied)
+                    + " section"
+                    + ("s" if len(applied) != 1 else "")
+                    + ". It stays in your profile for you."
+                )
+            else:
+                removed = [t for t in titles if t in current]
+                current = [h for h in current if h not in titles]
+                reply_text = (
+                    "Done — your "
+                    + ", ".join(removed or titles)
+                    + " section is visible to other agents again."
+                )
+            profile.hidden_sections = current
+            profile.version += 1
+            profile.wiki_log += format_log_entry(
+                "visibility", f"Chat visibility {action}: {current or 'none'}"
+            )
+            profile.wiki_log = trim_wiki_log(profile.wiki_log)
+            await self.db.flush()
+            assistant_meta["hidden_sections"] = current
+            assistant_meta["visibility_action"] = action
+
+        elif classification.intent == "greeting":
             reply_text = GREETING_REPLY
 
         elif classification.intent == "out_of_scope":

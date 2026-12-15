@@ -26,6 +26,21 @@ def _clip(text: str, limit: int) -> str:
     return f"{cut}…" if cut else text[:limit]
 
 
+def profile_section_titles(markdown: str) -> list[str]:
+    """Ordered `## ` section titles in the profile (titles only — the owner's own view)."""
+    titles: list[str] = []
+    seen: set[str] = set()
+    for raw_line in (markdown or "").splitlines():
+        line = raw_line.strip()
+        if line.startswith("## "):
+            title = line[3:].strip()
+            key = title.lower()
+            if title and key not in seen:
+                seen.add(key)
+                titles.append(title)
+    return titles
+
+
 def build_profile_summary(
     markdown: str,
     hidden_sections: list[str] | None,

@@ -152,6 +152,8 @@ export interface SharedProfileSummary {
 
 export interface ProfileSummary extends SharedProfileSummary {
   approved: boolean;
+  hidden_sections?: string[];
+  section_titles?: string[];
 }
 
 export interface PendingOutreach {
@@ -539,6 +541,14 @@ export const api = {
   resetIncomingFilter: () =>
     apiFetch<{ status: string }>("/requests/incoming/reset-filter", {
       method: "POST",
+    }),
+
+  getProfile: () => apiFetch<ProfileSummary>("/profile"),
+
+  updateVisibility: (hiddenSections: string[]) =>
+    apiFetch<ProfileSummary>("/profile/visibility", {
+      method: "PATCH",
+      body: JSON.stringify({ hidden_sections: hiddenSections }),
     }),
 
   updatePreferences: (payload: {
