@@ -4,72 +4,99 @@
 
 @layer base {
   :root {
-    /* Warm paper. One hue family (hsl ~24-40, low saturation as steps deepen),
-       lightness stepped evenly so surfaces separate by value, not by tint. */
-    --background: 34 38% 96.5%;
-    --foreground: 24 12% 11%;
-    --card: 33 38% 98%;
-    --card-foreground: 24 12% 11%;
-    --primary: 24 12% 12%;
-    --primary-foreground: 38 30% 97%;
-    --secondary: 32 30% 92.5%;
-    --secondary-foreground: 24 12% 15%;
-    --muted: 32 28% 92.5%;
-    --muted-foreground: 26 9% 42%;
-    --accent: 32 30% 91.5%;
-    --accent-foreground: 24 12% 13%;
-    --border: 29 22% 85%;
-    --input: 30 18% 84%;
-    --ring: 24 12% 15%;
-    --radius: 0.625rem;
+    /* Argon Obsidian — Alabaster & Carbon (light). Museum chalk surfaces, carbon ink,
+       cool neutral scale. The stone scale carries every hard-coded utility in the app. */
+    --background: 60 7% 96%;
+    --foreground: 220 9% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 9% 8%;
+    --primary: 220 10% 12%;
+    --primary-foreground: 60 10% 98%;
+    --secondary: 60 5% 91%;
+    --secondary-foreground: 220 9% 12%;
+    --muted: 60 5% 92%;
+    --muted-foreground: 220 5% 42%;
+    --accent: 60 5% 90%;
+    --accent-foreground: 220 9% 11%;
+    --border: 60 4% 84%;
+    --input: 60 4% 83%;
+    --ring: 220 10% 14%;
+    --radius: 0.55rem;
 
-    --surface: 252 248 241;
-    --stone-50: 251 246 238;
-    --stone-100: 245 237 226;
-    --stone-200: 233 222 208;
-    --stone-300: 215 201 185;
-    --stone-400: 134 120 106;
-    --stone-500: 108 96 85;
-    --stone-600: 89 80 71;
-    --stone-700: 69 62 55;
-    --stone-800: 42 38 34;
-    --stone-900: 29 26 23;
-    --stone-950: 14 12 10;
+    --surface: 247 247 245;
+    --stone-50: 252 252 251;
+    --stone-100: 240 240 237;
+    --stone-200: 227 227 223;
+    --stone-300: 206 206 201;
+    --stone-400: 138 140 144;
+    --stone-500: 104 106 111;
+    --stone-600: 76 78 82;
+    --stone-700: 52 54 58;
+    --stone-800: 31 33 36;
+    --stone-900: 17 18 20;
+    --stone-950: 9 10 12;
+
+    --argon-canvas: #f6f6f4;
+    --argon-rail: #ededeb;
+    --argon-topbar: rgba(246, 246, 244, 0.86);
+    --argon-card: #ffffff;
+    --argon-card-border: rgba(17, 18, 20, 0.11);
+    --argon-hairline: rgba(17, 18, 20, 0.08);
+    --argon-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -10px rgba(0, 0, 0, 0.07);
+    --argon-bubble-bg: #e7e7e3;
+    --argon-bubble-fg: #111214;
+    --argon-accent: #16171a;
+    --argon-accent-fg: #fafaf9;
+    --argon-heading-font: "Instrument Serif", Georgia, serif;
   }
 
   .dark {
-    /* Anchored on #282726 / #54504C / #86817C Washes with #D6CAB0 highlights
-       and white text. The scale inverts (low numbers are the dark surfaces,
+    /* Argon Obsidian — Alabaster & Carbon (dark). Deep anodized obsidian surfaces,
+       brushed titanium highlights. The scale inverts (low numbers are the dark surfaces,
        high numbers the light text): 50 = rail/app, 100 = thread, 200 = panel,
        300 = selected, 400 = mid borders/icons, 900 = primary text. */
-    --background: 60 3% 15%;
-    --foreground: 0 0% 100%;
-    --card: 40 5% 31%;
-    --card-foreground: 0 0% 100%;
-    --primary: 41 32% 76%;
-    --primary-foreground: 60 3% 15%;
-    --secondary: 40 6% 25%;
-    --secondary-foreground: 43 24% 87%;
-    --muted: 40 6% 24%;
-    --muted-foreground: 36 13% 65%;
-    --accent: 40 6% 28%;
-    --accent-foreground: 43 24% 90%;
-    --border: 38 5% 51%;
-    --input: 40 6% 27%;
-    --ring: 41 32% 76%;
+    --background: 220 13% 5%;
+    --foreground: 220 14% 96%;
+    --card: 220 13% 9%;
+    --card-foreground: 220 14% 96%;
+    --primary: 220 14% 91%;
+    --primary-foreground: 220 14% 7%;
+    --secondary: 220 11% 14%;
+    --secondary-foreground: 220 12% 90%;
+    --muted: 220 11% 13%;
+    --muted-foreground: 220 8% 62%;
+    --accent: 220 11% 17%;
+    --accent-foreground: 220 14% 94%;
+    --border: 220 10% 21%;
+    --input: 220 11% 14%;
+    --ring: 220 14% 91%;
+    --radius: 0.55rem;
 
-    --surface: 84 80 76;
-    --stone-50: 40 39 38;
-    --stone-100: 62 59 55;
-    --stone-200: 84 80 76;
-    --stone-300: 107 104 100;
-    --stone-400: 134 129 124;
-    --stone-500: 167 158 146;
-    --stone-600: 196 187 169;
-    --stone-700: 214 202 176;
-    --stone-800: 231 226 214;
-    --stone-900: 255 255 255;
+    --surface: 14 15 18;
+    --stone-50: 10 11 13;
+    --stone-100: 19 21 25;
+    --stone-200: 28 31 36;
+    --stone-300: 44 48 56;
+    --stone-400: 116 121 131;
+    --stone-500: 154 159 169;
+    --stone-600: 190 194 202;
+    --stone-700: 215 218 224;
+    --stone-800: 233 235 239;
+    --stone-900: 245 246 248;
     --stone-950: 255 255 255;
+
+    --argon-canvas: #0b0c0f;
+    --argon-rail: #07080a;
+    --argon-topbar: rgba(11, 12, 15, 0.85);
+    --argon-card: #131519;
+    --argon-card-border: rgba(255, 255, 255, 0.12);
+    --argon-hairline: rgba(255, 255, 255, 0.08);
+    --argon-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 14px 34px -12px rgba(0, 0, 0, 0.65);
+    --argon-bubble-bg: #1f232a;
+    --argon-bubble-fg: #f5f6f8;
+    --argon-accent: #e6e8ed;
+    --argon-accent-fg: #0b0c0f;
+    --argon-heading-font: "Instrument Serif", Georgia, serif;
   }
 
   * {
@@ -104,4 +131,80 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 113, 108, 0.38);
+}
+
+/* ==========================================================================
+   Argon Obsidian refinement layer (global light/dark theme)
+   ========================================================================== */
+body {
+  background-color: var(--argon-canvas);
+  letter-spacing: -0.006em;
+}
+
+aside {
+  background-color: var(--argon-rail) !important;
+  border-color: var(--argon-hairline) !important;
+}
+
+aside nav button[aria-current="page"] {
+  background-color: var(--argon-card) !important;
+  box-shadow: var(--argon-shadow);
+  border: 1px solid var(--argon-card-border);
+}
+
+h1,
+h2 {
+  font-family: var(--argon-heading-font);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-size: clamp(1.85rem, 2.5vw, 2.35rem);
+  line-height: 1.08;
+}
+
+h2 {
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+
+[data-testid="incoming-request-card"],
+[data-testid="outgoing-request-card"] {
+  background-color: var(--argon-card) !important;
+  border-color: var(--argon-card-border) !important;
+  box-shadow: var(--argon-shadow);
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+[data-testid="incoming-request-card"]:hover,
+[data-testid="outgoing-request-card"]:hover {
+  transform: translateY(-1px);
+}
+
+form:has([data-testid="chat-composer"]) {
+  background-color: var(--argon-card) !important;
+  border-color: var(--argon-card-border) !important;
+  box-shadow: var(--argon-shadow) !important;
+}
+
+div:has(> div > form [data-testid="chat-composer"]) {
+  background-color: transparent !important;
+}
+
+div.h-14.border-b {
+  background-color: var(--argon-topbar) !important;
+  border-color: var(--argon-hairline) !important;
+  backdrop-filter: blur(10px);
+}
+
+form:has([data-testid="chat-composer"]) button[type="submit"] {
+  background-color: var(--argon-accent) !important;
+  color: var(--argon-accent-fg) !important;
+}
+
+.rounded-br-md {
+  background-color: var(--argon-bubble-bg) !important;
+  color: var(--argon-bubble-fg) !important;
+  border: 1px solid var(--argon-hairline);
 }
