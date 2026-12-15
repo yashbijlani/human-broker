@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.protocol import ProfileStructuredData
+from app.agent.wiki import profile_completeness_predicate
 from app.core.config import get_settings
 from app.models.entities import Profile, ProfileEmbedding, User
 
@@ -269,7 +270,11 @@ async def semantic_recall_ids(
     distance = ProfileEmbedding.embedding.cosine_distance(query_vector)
     stmt = (
         select(ProfileEmbedding.user_id, (1 - distance).label("similarity"))
-        .where(ProfileEmbedding.model == _model_name(settings))
+        .join(Profile, Profile.user_id == ProfileEmbedding.user_id)
+        .where(
+            ProfileEmbedding.model == _model_name(settings),
+            profile_completeness_predicate(),
+        )
         .order_by(distance)
         .limit(limit or settings.embedding_recall_limit)
     )

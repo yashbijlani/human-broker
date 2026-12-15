@@ -47,6 +47,8 @@ from app.agent.wiki import (
     format_log_entry,
     hydrate_structured_from_markdown,
     ingest_turn_into_wiki,
+    profile_completeness_predicate,
+    profile_is_complete,
     trim_wiki_log,
 )
 from app.ai.gateway import AIGateway, AIOperationContext
@@ -644,6 +646,7 @@ class PersonalAgentEngine:
                     .where(
                         User.id != sender_id,
                         Profile.search_vector.op("@@")(tsquery),
+                        profile_completeness_predicate(),
                     )
                     .order_by(func.ts_rank(Profile.search_vector, tsquery).desc())
                     .limit(50)
@@ -767,13 +770,15 @@ class PersonalAgentEngine:
             extra_query = (
                 select(User, Profile)
                 .join(Profile, Profile.user_id == User.id)
-                .where(User.id != sender.id)
+                .where(User.id != sender.id, profile_completeness_predicate())
                 .order_by(Profile.updated_at.desc())
                 .limit(remaining + len(seen_ids))
             )
             if seen_ids:
                 extra_query = extra_query.where(User.id.notin_(seen_ids))
             for user, profile in (await self.db.execute(extra_query)).all():
+                if not profile_is_complete(profile):
+                    continue
                 if user.id not in {u.id for u, _ in rows}:
                     rows.append((user, profile))
                 if len(rows) >= 10:
@@ -840,12 +845,12 @@ class PersonalAgentEngine:
             sender_structured=sender_structured,
         )
 
-        # Intent kind: criteria carry it (built deterministically at chat dispatch);
-        # anything older or external gets classified from the query text here.
-        intent_kind = normalize_kind(getattr(criteria, "intent_kind", "peer"))
-        hiring_direction = normalize_direction(getattr(criteria, "hiring_direction", ""))
-        if intent_kind == "peer" and not hiring_direction:
-            intent_kind, hiring_direction = classify_search_intent(query_text)
+        # Intent kind is server-authoritative: always derived from the query text,
+        # never trusted from stored/draft criteria (a stored "peer" must not be
+        # able to bypass dating/recruiter consent downstream).
+        intent_kind, hiring_direction = classify_search_intent(query_text)
+        criteria.intent_kind = intent_kind
+        criteria.hiring_direction = hiring_direction
         wanted_genders = (
             frozenset(query_genders(query_text)) if intent_kind == "dating" else frozenset()
         )
@@ -863,6 +868,11 @@ class PersonalAgentEngine:
                 cand_profile.profile_markdown, cand_profile.hidden_sections
             ).strip()
             if not cand_markdown:
+                continue
+            # Completeness is the discoverability gate (profile-approval tap removed):
+            # blank/thin profiles never surface. Pending incoming senders are exempt —
+            # they already reached out, so checking them is not a privacy leak.
+            if not profile_is_complete(cand_profile) and candidate_user.id not in incoming_sender_ids:
                 continue
             cand_gender = _profile_gender(cand_markdown)
             if not candidate_passes_hard_filters(
@@ -1347,14 +1357,17 @@ class PersonalAgentEngine:
             # A client-safe snapshot of the *recipient*, so the sender can click the person on
             # their Outgoing page and read who they were introduced to. Built from the same
             # redacted markdown the recipient's own summary uses, never the raw profile.
-            recipient_summary = build_profile_summary(
-                redact_profile(
-                    recipient_profile.profile_markdown, recipient_profile.hidden_sections
-                ),
-                recipient_profile.hidden_sections,
-                recipient.display_name,
-                recipient_profile.headline,
-                
+            recipient_summary = (
+                build_profile_summary(
+                    redact_profile(
+                        recipient_profile.profile_markdown, recipient_profile.hidden_sections
+                    ),
+                    recipient_profile.hidden_sections,
+                    recipient.display_name,
+                    recipient_profile.headline,
+                )
+                if profile_is_complete(recipient_profile)
+                else {}
             )
 
             intro_req = IntroductionRequest(
@@ -1774,9 +1787,9 @@ class PersonalAgentEngine:
 
         if send:
             self._require_sendable(user)
-        if send and not profile.profile_approved:
+        if send and not profile_is_complete(profile):
             return (
-                "Approve what gets shared first — the summary is right below — and then I'll send.",
+                "Complete your profile first so people can see who you are — tell me a bit about yourself, then I'll send.",
                 {
                     "requires_profile_approval": True,
                     "pending_outreach_id": str(draft.id),
@@ -2191,8 +2204,8 @@ class PersonalAgentEngine:
                 lines.append("")
             approval_note = (
                 "This summary is what other agents see when I send introduction requests."
-                if profile.profile_approved
-                else "You'll review and approve what gets shared before my first outgoing request."
+                if profile_is_complete(profile)
+                else "Complete your profile in chat and you'll be discoverable — this is what other agents will see."
             )
             lines.append(approval_note)
             reply_text = "\n".join(lines)
@@ -2225,12 +2238,22 @@ class PersonalAgentEngine:
                 classification.search_query or content, max_results=requested
             )
             criteria.max_results = requested
-            candidates, match_summary = await self.discover_and_rank_candidates(
-                sender=user,
-                sender_profile=profile,
-                criteria=criteria,
-                on_stage=on_stage,
-            )
+            if not profile_is_complete(profile):
+                # Blank profiles are not discoverable, and searching with one earns the
+                # owner an elicitation, not a stranger's shortlist. No search runs.
+                assistant_meta["profile_incomplete"] = True
+                candidates = []
+                match_summary = elicitation_question(user, profile, content) or (
+                    "Tell me a bit about yourself first — where you are, what you do, "
+                    "and who you want to meet — then I can search."
+                )
+            else:
+                candidates, match_summary = await self.discover_and_rank_candidates(
+                    sender=user,
+                    sender_profile=profile,
+                    criteria=criteria,
+                    on_stage=on_stage,
+                )
             timings["discover_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
             last_stage = time.perf_counter()
             if requested >= MAX_REQUESTED_RESULTS and len(candidates) >= requested:
@@ -2302,9 +2325,7 @@ class PersonalAgentEngine:
                     "Nothing has been sent. Review the picks and send when you're ready — "
                     "or tell me who to drop."
                 )
-                if not profile.profile_approved:
-                    reply_text += " You'll also approve what gets shared the first time."
-                assistant_meta["requires_profile_approval"] = not profile.profile_approved
+                assistant_meta["requires_profile_approval"] = False
                 assistant_meta["requires_outreach_approval"] = True
                 assistant_meta["pending_outreach_id"] = str(pending.id)
                 assistant_meta["matched_candidates"] = candidates

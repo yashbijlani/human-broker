@@ -15,22 +15,27 @@ async def _login(client, email):
     return response.json(), {"Authorization": f"Bearer {response.json()['token']}"}
 
 
-def _packet(maya, julian):
-    return {
-        "protocol_version": "human-broker-a2a/1.0",
-        "packet_id": str(uuid.uuid4()),
-        "sender_user_id": maya["user"]["id"],
-        "sender_name": "ignored",
-        "sender_agent_handle": "ignored",
-        "recipient_user_id": julian["user"]["id"],
-        "recipient_name": "ignored",
-        "recipient_agent_handle": "ignored",
-        "search_intent": "Find a product designer",
-        "search_criteria": {"intent_summary": "product designer"},
-        "sender_profile_md": "# forged",
-        "sender_reason": "Aligned goals.",
-        "sender_match_score": 88,
-    }
+async def _dispatch(maya_id, julian_id):
+    """Server-side dispatch (external packet endpoint removed, audit P0.2)."""
+    from uuid import UUID
+
+    from app.agent.engine import PersonalAgentEngine
+
+    async with SessionLocal() as db:
+        maya_user = await db.get(User, UUID(maya_id))
+        engine = PersonalAgentEngine(db=db)
+        maya_profile = await engine.ensure_profile(maya_user)
+        reqs = await engine.prepare_outreach(
+            sender=maya_user,
+            sender_profile=maya_profile,
+            search_intent="Find a product designer",
+            search_criteria={"intent_summary": "product designer"},
+            candidates=[
+                {"recipient_user_id": julian_id, "match_score": 88, "sender_reason": "Aligned goals."}
+            ],
+        )
+        await db.commit()
+        assert len(reqs) == 1
 
 
 @pytest.mark.asyncio
@@ -43,7 +48,7 @@ async def test_pending_pair_unique_index_and_read_state():
         julian, julian_headers = await _login(client, "julian@nameone.dev")
 
         assert (await client.post("/api/profile/approve", headers=maya_headers, json={})).status_code == 200
-        assert (await client.post("/api/agent/external-packet", headers=maya_headers, json=_packet(maya, julian))).status_code == 200
+        await _dispatch(maya["user"]["id"], julian["user"]["id"])
 
         inbox = (await client.get("/api/requests/incoming", headers=julian_headers)).json()
         assert inbox["new_count"] >= 1, "a fresh request should be unread"

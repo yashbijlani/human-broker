@@ -48,22 +48,29 @@ async def _login(client: AsyncClient, email: str) -> tuple[dict, dict]:
     return body, {"Authorization": f"Bearer {body['token']}"}
 
 
-def _packet(maya: dict, julian: dict, reason: str = "We should meet.") -> dict:
-    return {
-        "protocol_version": "human-broker-a2a/1.0",
-        "packet_id": str(uuid.uuid4()),
-        "sender_user_id": maya["user"]["id"],
-        "sender_name": "Ignored",
-        "sender_agent_handle": "ignored",
-        "recipient_user_id": julian["user"]["id"],
-        "recipient_name": "Ignored",
-        "recipient_agent_handle": "ignored",
-        "search_intent": "Find a product designer",
-        "search_criteria": {"intent_summary": "product designer"},
-        "sender_profile_md": "# forged",
-        "sender_reason": reason,
-        "sender_match_score": 90,
-    }
+async def _dispatch(maya_id: str, julian_id: str) -> None:
+    """Server-side dispatch (external packet endpoint removed, audit P0.2)."""
+    from uuid import UUID
+
+    from app.agent.engine import PersonalAgentEngine
+    from app.core.database import SessionLocal
+    from app.models.entities import User
+
+    async with SessionLocal() as db:
+        maya_user = await db.get(User, UUID(maya_id))
+        engine = PersonalAgentEngine(db=db)
+        maya_profile = await engine.ensure_profile(maya_user)
+        reqs = await engine.prepare_outreach(
+            sender=maya_user,
+            sender_profile=maya_profile,
+            search_intent="Find a product designer",
+            search_criteria={"intent_summary": "product designer"},
+            candidates=[
+                {"recipient_user_id": julian_id, "match_score": 90, "sender_reason": "We should meet."}
+            ],
+        )
+        await db.commit()
+        assert len(reqs) == 1
 
 
 @pytest.mark.asyncio
@@ -76,8 +83,7 @@ async def test_block_hides_inbox_and_survives_unblock():
         julian, julian_headers = await _login(client, "julian@nameone.dev")
 
         assert (await client.post("/api/profile/approve", headers=maya_headers, json={})).status_code == 200
-        sent = await client.post("/api/agent/external-packet", headers=maya_headers, json=_packet(maya, julian))
-        assert sent.status_code == 200, sent.text
+        await _dispatch(maya["user"]["id"], julian["user"]["id"])
 
         before = (await client.get("/api/requests/incoming", headers=julian_headers)).json()
         assert any(r["sender_name"] == "Maya Lin" for r in before["incoming_requests"])

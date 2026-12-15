@@ -40,6 +40,14 @@ async def test_dispatch_stores_the_recipient_summary_for_the_sender_only():
         )
         await db.flush()
         sender_profile = await PersonalAgentEngine(db=db).ensure_profile(sender)
+        # Recipient summary snapshot is only stored for complete profiles (audit P0.1).
+        recipient_profile = await PersonalAgentEngine(db=db).ensure_profile(recipient)
+        recipient_profile.profile_markdown = (
+            "# Summary Recipient\n> Bookbinder in Lyon\n\n"
+            "## Summary\nHand bookbinder restoring old books in Lyon.\n"
+        )
+        recipient_profile.headline = "Bookbinder in Lyon"
+        await db.flush()
 
         monkeypatch = pytest.MonkeyPatch()
         monkeypatch.setattr(

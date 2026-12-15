@@ -80,7 +80,7 @@ async def test_two_demo_users_full_agent_to_agent_lifecycle():
         )
         assert r_find.status_code == 200
         find_meta = r_find.json()["assistant_message"]["metadata"]
-        assert find_meta.get("requires_profile_approval") is True
+        assert find_meta.get("requires_profile_approval") is False
         pending_id = find_meta.get("pending_outreach_id")
         assert pending_id is not None
 

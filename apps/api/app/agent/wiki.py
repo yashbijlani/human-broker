@@ -117,6 +117,65 @@ def _is_placeholder_bullet(text: str) -> bool:
     return any(cleaned.lower().startswith(p) for p in _PLACEHOLDER_PREFIXES)
 
 
+_BOILERPLATE_SUMMARY = "is building their personal knowledge profile"
+
+
+def profile_is_complete(profile) -> bool:
+    """Discoverability = the owner actually told their agent something.
+
+    Blank profiles carry only the init template: placeholder bullets, the
+    boilerplate summary, and the default headline. Anything real — a typed
+    fact, a custom headline, or one genuine prose/bullet line — counts.
+    """
+    data = getattr(profile, "structured_data", None) or {}
+    if isinstance(data, dict):
+        for key in ("skills", "interests", "goals", "looking_for", "personality", "preferences"):
+            values = data.get(key)
+            if isinstance(values, list) and any(str(v).strip() for v in values):
+                return True
+        if str(data.get("location") or "").strip():
+            return True
+
+    headline = str(getattr(profile, "headline", "") or "").strip()
+    if headline and "on nameone" not in headline.lower():
+        return True
+
+    for raw in str(getattr(profile, "profile_markdown", "") or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", ">")):
+            continue
+        if line.startswith(("-", "*", "•")):
+            item = line.lstrip("-*• ").strip()
+            if item and not _is_placeholder_bullet(item):
+                return True
+            continue
+        if line.startswith("_") and line.endswith("_"):
+            continue
+        if _BOILERPLATE_SUMMARY in line.lower():
+            continue
+        return True
+    return False
+
+
+def profile_completeness_predicate():
+    """Coarse SQL pre-filter (OR): never excludes a complete profile.
+
+    The blank template fails every arm: empty structured_data, default
+    headline, ~650 chars of placeholders. Python's profile_is_complete()
+    stays authoritative in the scoring loop.
+    """
+    from sqlalchemy import func, or_, cast, String
+
+    from app.models.entities import Profile
+
+    return or_(
+        func.length(cast(Profile.structured_data, String)) > 2,
+        Profile.headline.not_like("%on NameOne%"),
+        func.length(Profile.profile_markdown) > 650,
+        Profile.profile_markdown.not_like("%Share your background%"),
+    )
+
+
 def _profile_bullets(markdown: str) -> set[str]:
     """Normalized bullet lines, excluding placeholder prompts."""
     bullets: set[str] = set()

@@ -95,6 +95,12 @@ async def _seed(db, *, candidates: int = 2, approved: bool = True, auto_send: bo
     )
     sender_profile = await db.scalar(select(Profile).where(Profile.user_id == sender.id))
     sender_profile.profile_approved = approved
+    # Search requires a complete own profile (audit P0.1): give the sender a real one.
+    sender_profile.profile_markdown = (
+        "# Draft Sender\n> Musician and jam organizer\n\n"
+        "## Summary\nBerlin musician looking to jam with other musicians.\n"
+    )
+    sender_profile.headline = "Musician and jam organizer"
     sender.auto_send_outreach = auto_send
 
     people = []

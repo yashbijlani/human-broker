@@ -99,7 +99,7 @@ async def test_discovery_does_not_call_the_model_for_criteria():
         )
         assert res.status_code == 200
         meta = res.json()["assistant_message"]["metadata"]
-        assert meta["requires_profile_approval"] is True
+        assert meta["requires_profile_approval"] is False
         assert meta["search_criteria"]["keywords"]
 
     async with SessionLocal() as db:
@@ -110,7 +110,7 @@ async def test_discovery_does_not_call_the_model_for_criteria():
         ).all()
     assert "extract_search_criteria" not in operations
     assert "evaluate_candidates" in operations
-    # The approval gate means nobody's agent has been asked to evaluate yet.
+    # The draft gate means nobody's agent has been asked to evaluate yet.
     assert "evaluate_compatibility" not in operations
 
 

@@ -348,7 +348,7 @@ async def test_prepare_outreach_gates_consent_and_stamps_kind():
 
 
 @pytest.mark.asyncio
-async def test_preferences_flags_roundtrip_and_external_packet_gate():
+async def test_preferences_flags_roundtrip_and_external_packet_gone():
     await db_engine.dispose()
     ids: list[uuid.UUID] = []
     try:
@@ -378,36 +378,12 @@ async def test_preferences_flags_roundtrip_and_external_packet_gate():
                 assert body["dating_open"] is True
                 assert body["open_to_recruiter_contact"] is True
 
-                packet = {
-                    "protocol_version": "human-broker-a2a/1.0",
-                    "packet_id": str(uuid.uuid4()),
-                    "sender_user_id": str(sender.id),
-                    "sender_name": sender.display_name,
-                    "sender_agent_handle": sender.agent_handle,
-                    "recipient_user_id": str(recipient.id),
-                    "recipient_name": recipient.display_name,
-                    "recipient_agent_handle": recipient.agent_handle,
-                    "search_intent": "find me a woman to date in Berlin",
-                    "search_criteria": {"intent_summary": "woman to date in Berlin"},
-                    "sender_profile_md": "# forged",
-                    "sender_reason": "We both enjoy hiking in Berlin.",
-                    "sender_match_score": 85,
-                }
+                # External packet endpoint removed (audit P0.2): dispatch only
+                # happens through in-app drafts, where intent is server-derived.
                 refused = await client.post(
-                    "/api/agent/external-packet", headers=headers, json=packet
+                    "/api/agent/external-packet", headers=headers, json={}
                 )
-                assert refused.status_code == 403, refused.text
-                assert refused.json()["error"]["code"] == "consent_required"
-
-                # Flip the recipient's opt-in server-side; the same packet now passes.
-                async with SessionLocal() as db2:
-                    row = await db2.get(User, recipient.id)
-                    row.dating_open = True
-                    await db2.commit()
-                sent = await client.post(
-                    "/api/agent/external-packet", headers=headers, json=packet
-                )
-                assert sent.status_code == 200, sent.text
+                assert refused.status_code == 404, refused.text
     finally:
         if ids:
             async with SessionLocal() as db:

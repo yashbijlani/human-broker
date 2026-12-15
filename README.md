@@ -168,7 +168,7 @@ Then add replicas behind a load balancer and move LLM dispatch to a background w
 - **Untrusted profiles** — every incoming profile summary is delimited, sanitized and labelled as data in each prompt.
 - **Score clamping** — compatibility/match scores blend with a deterministic overlap baseline and are capped, so a crafted profile cannot dictate its ranking.
 - **Scope gate** — the agent writes only what is about you or about who you want to meet. General questions, coding, translation and writing are declined deterministically (no model call, no profile write), and a model that reports an update without changing the document is ignored. Rejected turns are still answered — they just teach the agent nothing.
-- **External packet boundary** — `/agent/external-packet` requires an approved profile and rebuilds packets from server-stored identity/profile.
+- **External packet endpoint removed** — introductions only go through in-app chat drafts; there is no public/API packet submission surface.
 - **Abuse + cost controls (DB-backed)** — daily outreach cap, one pending request per sender→recipient pair, 14-day cooldown after a decline, daily LLM call budget. In-memory sliding-window limits on auth/chat/outreach/respond, with an optional Redis implementation (`REDIS_URL`) so limits hold across replicas.
 - **Blocking and reporting** — blocking removes a pair from discovery and inbox and withdraws pending requests; reports are reviewed through the token-gated `/api/admin/reports`.
 - **Sharing controls** — sections can be marked private and are removed before sharing; the UI previews exactly the summary a recipient sees, and the doctor-only edit endpoint never returns raw Markdown unless `DEBUG=true`.

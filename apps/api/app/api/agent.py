@@ -6,26 +6,20 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
 from app.agent.profile_view import build_profile_summary
-from app.agent.protocol import AgentIntroductionPacket
-from app.agent.safety import redact_profile, sanitize_untrusted
 from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
-from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
 from app.models.entities import (
     PENDING_OUTREACH_STATUS,
     AgentMessage,
-    IntroductionRequest,
     PendingOutreach,
     User,
 )
-from app.services.notifications import send_incoming_notifications
 from app.services.jobs import enqueue_job
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -237,207 +231,3 @@ async def clear_chat(
     )
     await db.commit()
     return {"cleared": result.rowcount or 0}
-
-
-@router.post("/external-packet")
-async def receive_external_agent_packet(
-    packet: AgentIntroductionPacket,
-    request: Request,
-    background: BackgroundTasks,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(user_rate_limit("outreach")),
-    __: None = Depends(within_llm_budget),
-    x_idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-):
-    """Protocol endpoint for API-driven agents to submit an introduction packet.
-
-    Trust boundary: the sender identity and the shared profile come from our own records.
-    Anything the caller puts in `sender_profile_md` or `sender_name` is ignored, and the
-    request is refused until the owner has reviewed what will be shared.
-    """
-    from uuid import UUID
-
-    key = normalize_key(x_idempotency_key)
-    cached = await fetch_cached_response(db, current_user.id, "agent.external_packet", key)
-    if cached is not None:
-        return cached
-
-    if str(current_user.id) != packet.sender_user_id:
-        raise AppError(403, "sender_mismatch", "Sender user ID must match authenticated user.")
-
-    engine = PersonalAgentEngine(db=db, request_id=getattr(request.state, "request_id", None))
-    sender_profile = await engine.ensure_profile(current_user)
-    if not sender_profile.profile_approved:
-        raise AppError(
-            403,
-            "profile_not_approved",
-            "Review what will be shared before sending introduction requests.",
-        )
-
-    # The same gates the in-app dispatch path applies.
-    from app.core.abuse import enforce_llm_budget, enforce_outreach_daily_cap
-
-    engine._require_sendable(current_user)
-    await enforce_outreach_daily_cap(db, current_user)
-
-    recipient = await db.get(User, UUID(packet.recipient_user_id))
-    if not recipient:
-        raise AppError(404, "recipient_not_found", "Recipient user does not exist.")
-    if recipient.id == current_user.id:
-        raise AppError(400, "self_request", "Cannot send an introduction request to yourself.")
-
-    from app.core.abuse import blocked_recipient_ids, recipient_contact_block
-    from app.core.moderation import blocked_user_ids
-
-    # Symmetric: either side blocking the other ends the conversation, and this endpoint is
-    # reachable by external agents that never pass through `prepare_outreach`.
-    if recipient.id in await blocked_user_ids(db, current_user.id):
-        raise AppError(
-            409,
-            "user_blocked",
-            "An introduction cannot be sent between these accounts.",
-        )
-    if recipient.id in await blocked_recipient_ids(db, current_user):
-        raise AppError(
-            409,
-            "recently_declined",
-            "This person declined a recent request. Respect the cooldown before trying again.",
-        )
-    block_reason = await recipient_contact_block(db, current_user, recipient.id)
-    if block_reason:
-        raise AppError(409, "request_already_pending", block_reason)
-
-    # Intent consent: dating and recruiter-to-candidate packets only reach recipients
-    # who opted in — this endpoint never passes through discovery or prepare_outreach.
-    from app.agent.intents import classify_search_intent, intent_allows_recipient, normalize_kind
-
-    packet_kind = normalize_kind(getattr(packet.search_criteria, "intent_kind", "peer"))
-    packet_direction = getattr(packet.search_criteria, "hiring_direction", "") or ""
-    if packet_kind == "peer" and not packet_direction:
-        packet_kind, packet_direction = classify_search_intent(packet.search_intent)
-    if not intent_allows_recipient(packet_kind, packet_direction, recipient):
-        raise AppError(
-            403,
-            "consent_required",
-            "This person has not opted in to this kind of introduction.",
-        )
-    packet.search_criteria.intent_kind = packet_kind
-    packet.search_criteria.hiring_direction = packet_direction
-
-    # Rebuild the packet from server-owned data so the client cannot forge what is shared.
-    shared_markdown = redact_profile(
-        sender_profile.profile_markdown, sender_profile.hidden_sections
-    )
-    shared_summary = build_profile_summary(
-        shared_markdown,
-        sender_profile.hidden_sections,
-        current_user.display_name,
-        sender_profile.headline,
-    )
-    trusted_packet = packet.model_copy(
-        update={
-            "sender_name": current_user.display_name,
-            "sender_agent_handle": current_user.agent_handle,
-            "recipient_name": recipient.display_name,
-            "recipient_agent_handle": recipient.agent_handle,
-            "sender_profile_md": shared_markdown,
-            # Free text from the caller: it will be shown to, and embedded in the prompt of,
-            # another user's agent. Neutralise instruction-shaped lines before it is stored.
-            "search_intent": sanitize_untrusted(packet.search_intent, max_chars=400),
-            "sender_reason": sanitize_untrusted(packet.sender_reason, max_chars=600),
-        }
-    )
-
-    # Budget and duplicate-pair checks run before the (paid) evaluation: a packet to an
-    # exhausted recipient, or one duplicating a pending request, must not burn tokens on
-    # work that is then discarded — and the daily counter only counts committed calls.
-    await enforce_llm_budget(db, recipient)
-    already_pending = await db.scalar(
-        select(IntroductionRequest.id).where(
-            IntroductionRequest.sender_id == current_user.id,
-            IntroductionRequest.recipient_id == recipient.id,
-            IntroductionRequest.status == "pending",
-        )
-    )
-    if already_pending is not None:
-        raise AppError(
-            409,
-            "request_already_pending",
-            "An introduction request to this person is already pending.",
-        )
-
-    recipient_profile = await engine.ensure_profile(recipient)
-    evaluation = await engine.evaluate_incoming_compatibility(
-        packet=trusted_packet,
-        recipient=recipient,
-        recipient_profile=recipient_profile,
-    )
-    intro_req = IntroductionRequest(
-        sender_id=current_user.id,
-        recipient_id=recipient.id,
-        sender_name=current_user.display_name,
-        sender_agent_handle=current_user.agent_handle,
-        recipient_name=recipient.display_name,
-        recipient_agent_handle=recipient.agent_handle,
-        search_intent=trusted_packet.search_intent,
-        search_criteria=trusted_packet.search_criteria.model_dump(),
-        sender_profile_md=shared_markdown,
-        sender_profile_summary=shared_summary,
-        sender_reason=trusted_packet.sender_reason,
-        sender_match_score=max(0, min(100, trusted_packet.sender_match_score)),
-        compatibility_score=evaluation.compatibility_score,
-        compatibility_explanation=evaluation.compatibility_explanation,
-        compatibility_breakdown={
-            "shared_interests": evaluation.shared_interests,
-            "complementary_skills": evaluation.complementary_skills,
-            "common_goals": evaluation.common_goals,
-            "preference_alignment": evaluation.preference_alignment,
-            "intent_relevance": evaluation.intent_relevance,
-            "intent_kind": packet_kind,
-        },
-        agent_rank=1,
-        matches_active_filter=True,
-        status="pending",
-    )
-    try:
-        # Add inside the savepoint: `begin_nested()` flushes pending objects *before* it
-        # emits SAVEPOINT, so an add outside would escape the duplicate-pair guard.
-        async with db.begin_nested():
-            db.add(intro_req)
-            await db.flush()
-            await engine.recalculate_recipient_ranks(recipient.id)
-    except IntegrityError:
-        raise AppError(
-            409,
-            "request_already_pending",
-            "An introduction request to this person is already pending.",
-        ) from None
-
-    if get_settings().notifications_enabled and recipient.notifications_enabled:
-        from app.services.notifications import render_incoming_notification
-
-        subject, body = render_incoming_notification(
-            recipient_name=recipient.display_name,
-            sender_name=current_user.display_name,
-            sender_handle=current_user.agent_handle,
-            score=intro_req.compatibility_score,
-            explanation=intro_req.compatibility_explanation,
-        )
-        engine.notifications.append(
-            {"to": recipient.email, "subject": subject, "body": body, "user_id": recipient.id}
-        )
-
-    response = {
-        "request_id": str(intro_req.id),
-        # The recipient's assessment is theirs, not the sender's.
-        "status": intro_req.status,
-        "shared_profile_source": "server_stored_approved_profile",
-        "max_shared_chars": get_settings().max_shared_profile_chars,
-    }
-    await store_response(db, current_user.id, "agent.external_packet", key, response)
-    await db.commit()
-
-    if engine.notifications:
-        background.add_task(enqueue_job, "notify", engine.notifications)
-    return response
