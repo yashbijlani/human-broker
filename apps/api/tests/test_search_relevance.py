@@ -174,3 +174,37 @@ def test_i_need_a_person_is_discovery():
     assert found.intent == "discover_people"
     # Artifact requests still win: needing a thing is not needing a person.
     assert classify_user_message("I need a recipe for pancakes").intent != "discover_people"
+
+
+def test_two_term_trait_needs_both_terms():
+    # The live-testing failure: "security researcher" dispatched ML researchers on the
+    # single shared word "researcher".
+    ml = "Applied ML researcher in Toronto. Gender: woman\nSkills: evaluation, PyTorch"
+    sec = "Security researcher in Berlin. Gender: man\nSkills: threat modeling, reverse engineering"
+    assert not _relevant("find me a security researcher", ml)
+    assert _relevant("find me a security researcher", sec)
+
+
+def test_impossible_conjunction_is_irrelevant():
+    # Every candidate misses most conjuncts; none may dispatch on a coincidental hit.
+    baker = "Baker in Berlin. Gender: woman\nInterests: sourdough, jazz"
+    assert not _relevant(
+        "find me a woman in her 30s in Berlin who is a Rust backend engineer, "
+        "climbs, speaks Spanish, and is finishing a PhD in climate science",
+        baker,
+    )
+
+
+def test_temporal_words_are_not_traits():
+    boulderer = "Designer in Austin. Gender: man\nInterests: bouldering, ceramics"
+    baker = "Baker in Austin. Gender: woman\nInterests: sourdough"
+    query = "find me someone free this weekend to go bouldering"
+    assert _relevant(query, boulderer)
+    assert not _relevant(query, baker)
+
+
+def test_gender_only_query_still_works():
+    woman = "Chef in Paris. Gender: woman\nSkills: sourdough"
+    man = "Chef in Paris. Gender: man\nSkills: sourdough"
+    assert _relevant("find me a woman", woman)
+    assert not _relevant("find me a woman", man)

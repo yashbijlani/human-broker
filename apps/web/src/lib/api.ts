@@ -248,15 +248,17 @@ export interface IntroductionRequestItem {
 }
 
 export function getStoredToken(): string | null {
-  const current = sessionStorage.getItem(TOKEN_STORAGE_KEY);
-  if (current) return current;
-  // One-time migration off localStorage (previous builds persisted there; a token in
-  // localStorage outlives the tab and is readable by any script on the origin).
+  // The app JWT persists in localStorage so a sign-in survives closing the browser
+  // (72h expiry bounds the window; the Supabase refresh token stays in the httpOnly
+  // cookie and is never readable by JS). sessionStorage held the previous build's
+  // token and is migrated up once.
   try {
-    const legacy = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const persisted = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (persisted) return persisted;
+    const legacy = sessionStorage.getItem(TOKEN_STORAGE_KEY);
     if (legacy) {
-      sessionStorage.setItem(TOKEN_STORAGE_KEY, legacy);
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.setItem(TOKEN_STORAGE_KEY, legacy);
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
       return legacy;
     }
   } catch {
@@ -266,20 +268,15 @@ export function getStoredToken(): string | null {
 }
 
 export function setStoredToken(token: string | null): void {
-  if (token) {
-    sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
-    try {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
-    } catch {
-      /* storage unavailable */
     }
-  } else {
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    try {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-    } catch {
-      /* storage unavailable */
-    }
+  } catch {
+    /* storage unavailable */
   }
 }
 

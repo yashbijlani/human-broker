@@ -24,6 +24,10 @@
   uses a 30-minute single-use token and never reveals whether an address exists.
 - Signup requires a date of birth and records an 18+ attestation; Google accounts are asked
   once on first sign-in. The date is used for the gate only and is never shared.
+- Session persistence: the local JWT (72h) is kept in `localStorage` so sign-in survives
+  a browser restart; the Supabase refresh token lives only in the httpOnly `nb_refresh`
+  cookie. In production the API is reached same-origin via the `/api` rewrite on
+  `nameone.ai`, so that cookie is first-party (not subject to cross-site blocking).
 - Every data access is filtered by the authenticated user id. RLS policies exist for
   owner-scoped tables as defense in depth; the API itself uses a service role. Alembic
   revision `0008_security_hardening` and the `supabase/migrations` SQL mirror enable the same

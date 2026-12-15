@@ -417,6 +417,17 @@ GENERIC_VERB_TERMS = frozenset(
     }
 )
 
+# When, not who/what: profiles carry no availability facts, so a temporal word can never
+# be trait evidence ("free this weekend" must match on the activity, not the weekend)
+# and must not dilute trait coverage either.
+TEMPORAL_TERMS = frozenset(
+    {
+        "weekend", "weekends", "tomorrow", "tonight", "today", "yesterday",
+        "available", "availability", "free", "morning", "evening", "afternoon",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    }
+)
+
 # A category word in the query ("musicians") does not need the literal word in the profile:
 # anyone in the domain with a concrete sibling term (guitar, pianist, choir) answers it.
 DOMAIN_CATEGORY_TERMS = {
@@ -611,7 +622,7 @@ def score_candidate_profile(
 
         # Section hits are relevance evidence too, so filler/generic query words
         # ("anyone", "plays") must not count — only concrete terms do.
-        section_query_terms = query_norm - set(FILLER_TERMS) - set(GENERIC_VERB_TERMS)
+        section_query_terms = query_norm - set(FILLER_TERMS) - set(GENERIC_VERB_TERMS) - set(TEMPORAL_TERMS)
         skill_hits = len(section_query_terms & extract_normalized_terms(skills_text))
         interest_hits = len(section_query_terms & extract_normalized_terms(interests_text))
         goal_hits = len(section_query_terms & extract_normalized_terms(goals_text))
@@ -688,9 +699,6 @@ def score_candidate_profile(
                     if sibling not in matched_terms and len(matched_terms) < 6:
                         matched_terms.append(sibling)
             break
-    positive_exact = [t for t in exact_overlap if t not in q_negated]
-    positive_stem = [t for t in stem_only_hits if t not in q_negated]
-    section_hits_adj = max(0, query_section_hits - len(negated_hit_terms))
     cand_gender = candidate_gender_from_text(candidate_text)
     gender_hit = bool(cand_gender and cand_gender in q_genders)
     # An explicit gender in the query is a filter, not a hint: a stated-gender mismatch
@@ -699,17 +707,17 @@ def score_candidate_profile(
     gender_conflict = bool(cand_gender and q_genders and cand_gender not in q_genders)
     location_hit = bool(query_loc and cand_loc == query_loc)
     loc_tokens = extract_normalized_terms(query_loc) if query_loc else set()
-    # The city name and gender words appear as ordinary keywords too; they must not count
-    # as evidence for the *trait* being searched for ("jazz in Berlin" vs a Berlin baker).
-    text_hit = bool(
-        (set(positive_exact) | set(positive_stem))
-        - loc_tokens
-        - set(_GENDER_TERMS)
-        - set(GENERIC_VERB_TERMS)
-        or section_hits_adj
-    )
+    # The concrete trait terms of the query: city/gender words appear as keywords too and
+    # must not count as evidence for the trait being searched ("jazz in Berlin" vs a Berlin
+    # baker); generic verbs, filler, negated and temporal words are not traits either.
     concrete_terms = (
-        (query_norm - set(FILLER_TERMS) - set(q_negated) - set(_GENDER_TERMS) - loc_tokens)
+        query_norm
+        - set(FILLER_TERMS)
+        - set(GENERIC_VERB_TERMS)
+        - set(TEMPORAL_TERMS)
+        - set(q_negated)
+        - set(_GENDER_TERMS)
+        - loc_tokens
         - set(q_genders)
     )
     if negated_hit or gender_conflict:
@@ -717,14 +725,37 @@ def score_candidate_profile(
     elif ctx.browse:
         # No filter was asked for ("3 random people"): anyone in the pool answers the query.
         query_relevant = True
-    elif text_hit or gender_hit or category_hit:
-        query_relevant = True
     elif not concrete_terms:
         # Only a location/domain/gender was specified, so those alone can make a match.
-        query_relevant = bool(shared_domains or location_hit)
+        query_relevant = bool(gender_hit or shared_domains or location_hit)
     else:
-        # Concrete terms exist but none hit: being in the same city or domain is not enough.
-        query_relevant = False
+        # Coverage, not any-single-hit. One shared word ("researcher" in an ML profile)
+        # must not make a candidate relevant to a two-trait search ("security researcher"
+        # is a compound trait), and an impossible conjunction must not dispatch on a
+        # single coincidental term. Fuzzy multi-term asks ("frontend architect who cares
+        # about calm UX") keep working: two hits at a third coverage is enough there.
+        matched_concrete = {
+            t
+            for t in concrete_terms
+            if t in cand_norm
+            or any(c[:6] == t[:6] or t[:6] == c[:6] for c in prefix_hits)
+        }
+        # Term expansion adds stem variants ("research" + "researcher"): count concepts
+        # (6-char prefix groups), not variants, or one matched concept games the ratio.
+        concept_groups: dict[str, set[str]] = {}
+        for term in concrete_terms:
+            concept_groups.setdefault(term[:6], set()).add(term)
+        matched = sum(1 for terms in concept_groups.values() if terms & matched_concrete)
+        total = len(concept_groups)
+        if total == 1:
+            coverage_ok = matched >= 1
+        elif total == 2:
+            coverage_ok = matched == 2
+        else:
+            coverage_ok = matched >= 2 and matched / total >= 0.34
+        # Category asks ("musicians") answer via a concrete domain sibling (guitar,
+        # choir) rather than the category word itself.
+        query_relevant = coverage_ok or (category_hit and total <= 2)
 
     return {
         "raw_score": raw_score,
