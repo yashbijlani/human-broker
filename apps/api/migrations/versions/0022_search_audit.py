@@ -18,80 +18,42 @@ depends_on: Union[str, None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "search_events",
-        sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column(
-            "user_id",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("users.id", ondelete="CASCADE"),
-            nullable=False,
-        ),
-        sa.Column("intent_kind", sa.String(24), nullable=False, server_default="peer"),
-        sa.Column("hiring_direction", sa.String(24), nullable=False, server_default=""),
-        sa.Column("query_hash", sa.String(64), nullable=False),
-        sa.Column("result_count", sa.Integer, nullable=False, server_default="0"),
-        sa.Column(
-            "result_user_ids", postgresql.JSONB, nullable=False, server_default="[]"
-        ),
-        sa.Column("latency_ms", sa.Integer, nullable=False, server_default="0"),
-        sa.Column("llm_calls", sa.Integer, nullable=False, server_default="0"),
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            nullable=False,
-            server_default=sa.func.now(),
-        ),
+    # Idempotent DDL (IF NOT EXISTS): prod tables were pre-created via the Supabase
+    # mirror before deploy, and the entrypoint migrates on boot — a plain
+    # create_table would collide ('relation already exists') and fail the deploy.
+    op.execute(
+        """
+        CREATE TABLE IF NOT EXISTS public.search_events (
+            id UUID PRIMARY KEY,
+            user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+            intent_kind VARCHAR(24) NOT NULL DEFAULT 'peer',
+            hiring_direction VARCHAR(24) NOT NULL DEFAULT '',
+            query_hash VARCHAR(64) NOT NULL,
+            result_count INTEGER NOT NULL DEFAULT 0,
+            result_user_ids JSONB NOT NULL DEFAULT '[]',
+            latency_ms INTEGER NOT NULL DEFAULT 0,
+            llm_calls INTEGER NOT NULL DEFAULT 0,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS ix_search_events_user_created
+            ON public.search_events (user_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS ix_search_events_user_id ON public.search_events (user_id);
+        CREATE INDEX IF NOT EXISTS ix_search_events_created_at ON public.search_events (created_at);
+        CREATE TABLE IF NOT EXISTS public.profile_impressions (
+            id UUID PRIMARY KEY,
+            viewer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+            profile_user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+            search_event_id UUID REFERENCES public.search_events(id) ON DELETE SET NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS ix_impressions_profile_created
+            ON public.profile_impressions (profile_user_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS ix_profile_impressions_viewer_id ON public.profile_impressions (viewer_id);
+        CREATE INDEX IF NOT EXISTS ix_profile_impressions_profile_user_id ON public.profile_impressions (profile_user_id);
+        CREATE INDEX IF NOT EXISTS ix_profile_impressions_search_event_id ON public.profile_impressions (search_event_id);
+        CREATE INDEX IF NOT EXISTS ix_profile_impressions_created_at ON public.profile_impressions (created_at);
+        """
     )
-    op.create_index(
-        "ix_search_events_user_created",
-        "search_events",
-        ["user_id", sa.text("created_at DESC")],
-    )
-    op.create_index("ix_search_events_user_id", "search_events", ["user_id"])
-    op.create_index("ix_search_events_created_at", "search_events", ["created_at"])
-
-    op.create_table(
-        "profile_impressions",
-        sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column(
-            "viewer_id",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("users.id", ondelete="CASCADE"),
-            nullable=False,
-        ),
-        sa.Column(
-            "profile_user_id",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("users.id", ondelete="CASCADE"),
-            nullable=False,
-        ),
-        sa.Column(
-            "search_event_id",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("search_events.id", ondelete="SET NULL"),
-            nullable=True,
-        ),
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            nullable=False,
-            server_default=sa.func.now(),
-        ),
-    )
-    op.create_index(
-        "ix_impressions_profile_created",
-        "profile_impressions",
-        ["profile_user_id", sa.text("created_at DESC")],
-    )
-    op.create_index("ix_profile_impressions_viewer_id", "profile_impressions", ["viewer_id"])
-    op.create_index(
-        "ix_profile_impressions_profile_user_id", "profile_impressions", ["profile_user_id"]
-    )
-    op.create_index(
-        "ix_profile_impressions_search_event_id", "profile_impressions", ["search_event_id"]
-    )
-    op.create_index("ix_profile_impressions_created_at", "profile_impressions", ["created_at"])
 
     # Deny-by-default for PostgREST/anon (same pattern as 0017); API uses DB owner.
     op.execute(
