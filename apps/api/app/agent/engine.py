@@ -1960,6 +1960,67 @@ class PersonalAgentEngine:
         ]
         return _trim_sentences(rerank_res.summary_response, 2), ranked_preview
 
+    async def _capabilities_reply(
+        self,
+        *,
+        user: User,
+        content: str,
+        recent_dicts: list[dict],
+        on_token=None,
+    ) -> str:
+        """Answer 'what can you do / what kind of agent are you' in persona, via the model.
+
+        A canned stamp reads as hardcoded and cannot adapt to what was actually asked
+        ("what kind of agent are u" is not "list your features"). The model gets the full
+        capability list and answers the question asked; any failure falls back to the
+        canned CAPABILITIES_REPLY so the turn never dies on a provider blip.
+        """
+        gw = self._gateway(user.id, "agent_capabilities")
+        sys_prompt = (
+            f"You are {user.agent_name} (`{user.agent_handle}`), the personal AI agent for "
+            f"{user.display_name} on NameOne. Address your human directly as `you`.\n"
+            "They are asking about you: what kind of agent you are, how you work, or what you "
+            "can do for them. Answer the question actually asked, naturally and in first person, "
+            "leading with the direct answer. When they ask what you can do (or anything broad "
+            "about your role), cover every capability below — do not omit any:\n"
+            "- Learn about them through conversation and keep a private profile; they approve "
+            "exactly what other agents see.\n"
+            "- Find people: friends and peers, sparring or activity partners, collaborators, "
+            "and co-founders or business partners — matched on fit and complementarity, not "
+            "just similarity.\n"
+            "- Hiring both ways: find candidates whose experience fits a role, or find a job "
+            "that fits them. Requires opt-in under Account.\n"
+            "- Dating introductions matched on stated preferences and dealbreakers. "
+            "Requires opt-in under Account.\n"
+            "- Manage their inbox: rank, filter or summarize incoming introduction requests "
+            "by what matters to them.\n"
+            "- Broker introductions: draft every outreach and send nothing without their "
+            "approval; once both sides accept, the two humans talk directly.\n"
+            "Keep it warm and concise. A short list is fine when listing capabilities. "
+            "Never open with a preamble or restate their question."
+        )
+        chat_msgs = [
+            ChatMessage(role="system", content=sys_prompt),
+            *[ChatMessage(role=m["role"], content=m["content"]) for m in recent_dicts[-4:]],
+            ChatMessage(role="user", content=content),
+        ]
+        try:
+            if on_token is not None:
+                parts: list[str] = []
+                async for fragment in gw.chat_stream(chat_msgs):
+                    parts.append(fragment)
+                    await _emit_token(on_token, fragment)
+                reply = "".join(parts)
+                if not reply.strip():
+                    reply = (await gw.chat(chat_msgs)).content
+            else:
+                reply = (await gw.chat(chat_msgs)).content
+            if reply.strip():
+                return reply.strip()
+        except Exception:
+            logger.warning("capabilities_reply_model_failed", exc_info=True)
+        return CAPABILITIES_REPLY
+
     async def process_chat_message(
         self,
         user: User,
@@ -2069,7 +2130,12 @@ class PersonalAgentEngine:
             assistant_meta["rejected"] = True
 
         elif classification.intent == "capabilities":
-            reply_text = CAPABILITIES_REPLY
+            reply_text = await self._capabilities_reply(
+                user=user,
+                content=content,
+                recent_dicts=recent_dicts,
+                on_token=on_token,
+            )
 
         elif classification.intent == "ask_memory":
             profile.wiki_log += format_log_entry("query", "User asked what the agent knows about them")

@@ -31,7 +31,18 @@ class MockLLMProvider(AIProvider):
         profile_text = profile_match.group(1).strip() if profile_match else ""
 
         lower = user_msg.lower()
-        if "what do you know about me" in lower or "what have you learned" in lower:
+        if "cover every capability" in system_msg:
+            content = (
+                "Here's what I can do for you:\n\n"
+                "- Learn about you and keep a private profile you approve.\n"
+                "- Find people: friends, sparring or activity partners, collaborators, "
+                "and co-founders or business partners.\n"
+                "- Hiring both ways: find candidates, or find a job that fits you.\n"
+                "- Dating introductions on your stated preferences and dealbreakers.\n"
+                "- Manage your inbox: rank, filter or summarize incoming requests.\n"
+                "- Broker introductions — nothing sent without your approval."
+            )
+        elif "what do you know about me" in lower or "what have you learned" in lower:
             content = (
                 "Here is what I currently maintain in your persistent `profile.md` knowledge base:\n\n"
                 + (profile_text if profile_text else "Your profile is just getting started.")

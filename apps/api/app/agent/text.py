@@ -992,7 +992,7 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
 
     # "What can you do for me?" is a capabilities question, not a memory query — it must
     # never be answered with the profile summary (the model classifier made that mistake).
-    if not any(phrase in lower for phrase in ("find me", "looking for", "introduce me to")) and any(
+    if not any(phrase in lower for phrase in ("find me", "looking for", "introduce me to", "introduce me")) and any(
         phrase in lower
         for phrase in (
             "what can you do",
@@ -1009,6 +1009,16 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "what you can do",
             "how does this work",
             "how does it work",
+            "how do you work",
+            "what kind of agent",
+            "kind of agent",
+            "who are you",
+            "what are you",
+            "tell me about yourself",
+            "about yourself",
+            "are you an ai",
+            "what model are you",
+            "which model are you",
         )
     ):
         return AgentIntentClassification(intent="capabilities", shared_new_personal_info=False)

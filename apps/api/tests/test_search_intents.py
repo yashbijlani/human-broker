@@ -423,6 +423,10 @@ async def test_preferences_flags_roundtrip_and_external_packet_gate():
         "how can you help me find people?",
         "what are the use cases?",
         "tell me what you can do",
+        "what kind of agent are u",
+        "who are you?",
+        "tell me about yourself",
+        "how do you work?",
     ],
 )
 def test_capabilities_question_is_not_a_memory_query(text):
@@ -436,9 +440,10 @@ def test_search_request_is_not_swallowed_by_capabilities():
 
 
 @pytest.mark.asyncio
-async def test_capabilities_turn_lists_use_cases_without_model_or_memory_dump():
+async def test_capabilities_turn_lists_use_cases_without_memory_dump():
     # Regression: the deterministic label fell through to the model classifier, which
-    # answered "what can you do for me?" with the ask_memory profile summary.
+    # answered "what can you do for me?" with the ask_memory profile summary. The label is
+    # now authoritative and the reply is generated in persona covering every use case.
     await db_engine.dispose()
     ids: list[uuid.UUID] = []
     try:
@@ -451,7 +456,6 @@ async def test_capabilities_turn_lists_use_cases_without_model_or_memory_dump():
             ids = [user.id]
             headers = {"Authorization": f"Bearer {create_token(user.id, email=user.email)}"}
 
-            started = datetime.now(timezone.utc)
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test", timeout=120.0) as client:
                 res = await client.post(
@@ -465,19 +469,6 @@ async def test_capabilities_turn_lists_use_cases_without_model_or_memory_dump():
             assert "here's what i know about you" not in content
             for expected in ("co-founder", "hiring", "dating", "inbox"):
                 assert expected in content
-
-            from sqlalchemy import select as _select
-            from app.models.entities import AIInvocation
-            async with SessionLocal() as db2:
-                operations = (
-                    await db2.scalars(
-                        _select(AIInvocation.operation).where(
-                            AIInvocation.user_id == user.id,
-                            AIInvocation.created_at >= started,
-                        )
-                    )
-                ).all()
-            assert operations == []
     finally:
         if ids:
             async with SessionLocal() as db:
