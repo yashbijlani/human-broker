@@ -338,6 +338,9 @@ class Conversation(UUIDMixin, TimestampMixin, Base):
     """One thread per accepted introduction. The pair is stored in a fixed order."""
 
     __tablename__ = "conversations"
+    __table_args__ = (
+        UniqueConstraint("user_a_id", "user_b_id", name="uq_conversations_pair"),
+    )
     request_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("introduction_requests.id", ondelete="CASCADE"), unique=True, index=True
     )
