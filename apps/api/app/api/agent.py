@@ -308,6 +308,23 @@ async def receive_external_agent_packet(
     if block_reason:
         raise AppError(409, "request_already_pending", block_reason)
 
+    # Intent consent: dating and recruiter-to-candidate packets only reach recipients
+    # who opted in — this endpoint never passes through discovery or prepare_outreach.
+    from app.agent.intents import classify_search_intent, intent_allows_recipient, normalize_kind
+
+    packet_kind = normalize_kind(getattr(packet.search_criteria, "intent_kind", "peer"))
+    packet_direction = getattr(packet.search_criteria, "hiring_direction", "") or ""
+    if packet_kind == "peer" and not packet_direction:
+        packet_kind, packet_direction = classify_search_intent(packet.search_intent)
+    if not intent_allows_recipient(packet_kind, packet_direction, recipient):
+        raise AppError(
+            403,
+            "consent_required",
+            "This person has not opted in to this kind of introduction.",
+        )
+    packet.search_criteria.intent_kind = packet_kind
+    packet.search_criteria.hiring_direction = packet_direction
+
     # Rebuild the packet from server-owned data so the client cannot forge what is shared.
     shared_markdown = redact_profile(
         sender_profile.profile_markdown, sender_profile.hidden_sections
@@ -377,6 +394,7 @@ async def receive_external_agent_packet(
             "common_goals": evaluation.common_goals,
             "preference_alignment": evaluation.preference_alignment,
             "intent_relevance": evaluation.intent_relevance,
+            "intent_kind": packet_kind,
         },
         agent_rank=1,
         matches_active_filter=True,

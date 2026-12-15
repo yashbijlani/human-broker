@@ -1,0 +1,274 @@
+"""Search-intent taxonomy: classification, rubrics, hard filters, consent gates.
+
+One generic similarity rubric served every search. Peer matching (friends, musicians,
+sparring partners) is symmetric and similarity is right there; hiring is asymmetric
+(evidence vs requirements), co-founding needs complementarity, dating needs stated
+preferences as filters. This module classifies the *search* (deterministically, no model
+call), supplies the per-kind prompt blocks, and enforces the deterministic gates:
+consent opt-ins, dating gender/age hard filters. The LLM still judges soft fit.
+"""
+
+import re
+from datetime import date
+from typing import Literal
+
+IntentKind = Literal["peer", "dating", "hiring", "cofounder", "collaboration"]
+HiringDirection = Literal["find_candidate", "find_job", ""]
+
+INTENT_KINDS: frozenset[str] = frozenset(
+    {"peer", "dating", "hiring", "cofounder", "collaboration"}
+)
+
+_DATING_RE = re.compile(
+    r"\b(date|dating|romantic|girlfriend|boyfriend|wife|husband|spouse|"
+    r"relationship|marriage|marry|in love|love life|soulmate)\b"
+)
+_FIND_JOB_RE = re.compile(
+    r"\b(looking for (a |an )?(job|work|role)|want (a |an )?(job|work)|"
+    r"job seek\w*|unemployed|open to work|need (a |an )?job|"
+    r"find (me )?(a |an )?job|get (a |an )?job|career change|"
+    r"my resume|my cv)\b"
+)
+_HIRING_RE = re.compile(
+    r"\b(hire|hiring|hired|recruit\w*|candidate|candidates|vacancy|"
+    r"salary|interview|job description|job posting|open role|open position)\b"
+)
+_COFOUNDER_RE = re.compile(
+    r"\b(co-?founder|cofounder|cofounding|co-founding|startup partner|"
+    r"founding partner|business partner to (build|start|launch))\b"
+)
+_COLLAB_RE = re.compile(
+    r"\b(collaborat\w*|band ?member|jam (partner|buddy|session)|"
+    r"sparring partner|training partner|gym partner|project partner|"
+    r"build (something |a project )?together|work together on|"
+    r"writing partner|music partner)\b"
+)
+
+
+def normalize_kind(value: object) -> IntentKind:
+    return value if isinstance(value, str) and value in INTENT_KINDS else "peer"  # type: ignore[return-value]
+
+
+def normalize_direction(value: object) -> HiringDirection:
+    return value if value in ("find_candidate", "find_job") else ""  # type: ignore[return-value]
+
+
+def classify_search_intent(text: str) -> tuple[IntentKind, HiringDirection]:
+    """Deterministic kind + hiring direction for a free-text search ask."""
+    lower = (text or "").lower()
+    if _DATING_RE.search(lower):
+        return "dating", ""
+    if _FIND_JOB_RE.search(lower):
+        return "hiring", "find_job"
+    if _HIRING_RE.search(lower):
+        return "hiring", "find_candidate"
+    if _COFOUNDER_RE.search(lower):
+        return "cofounder", ""
+    if _COLLAB_RE.search(lower):
+        return "collaboration", ""
+    return "peer", ""
+
+
+# --- Per-kind prompt blocks ---------------------------------------------------
+
+SENDER_RUBRIC: dict[str, str] = {
+    "peer": (
+        "This is a peer connection: rank on shared interests, compatible working/social "
+        "style, and genuine mutual interest in each other."
+    ),
+    "dating": (
+        "This is a dating introduction. Rank on how well each candidate fits the stated "
+        "dating preferences (who they are looking for, lifestyle fit, seriousness of "
+        "intent where stated) — not on how similar they are to the sender. Respect every "
+        "stated dealbreaker: a candidate who breaks one does not match."
+    ),
+    "hiring": (
+        "This is a hiring search. Rank on evidence in the profile that the person can do "
+        "the described work: concrete skills, tools, roles held, and outcomes. Seniority "
+        "and domain match matter more than shared hobbies. Someone with no relevant "
+        "evidence does not match, however personable."
+    ),
+    "cofounder": (
+        "This is a co-founder search. Rank on COMPLEMENTARITY: candidates whose skills, "
+        "domain and experience fill the gaps in the sender's profile (technical vs "
+        "commercial, builder vs operator) while sharing values and commitment to building "
+        "something. Penalize near-duplicates of the sender — two people with the same "
+        "skillset are a weaker founding team than a complementary pair."
+    ),
+    "collaboration": (
+        "This is a collaboration/project search. Rank on complementary craft skills and "
+        "evidence they actually do the shared activity (play, train, build, write), plus "
+        "compatible availability and location where stated."
+    ),
+}
+
+RECIPIENT_RUBRIC: dict[str, str] = {
+    "peer": (
+        "Judge this as a peer introduction: shared interests, compatible style, and "
+        "relevance to what your owner asked to find."
+    ),
+    "dating": (
+        "Judge this as a DATING introduction. Score how well the sender fits your owner's "
+        "stated dating preferences (attraction factors they named, lifestyle, intent "
+        "serious vs casual, dealbreakers). Similarity of hobbies alone is not a good "
+        "match; a stated dealbreaker blocks a high score. Note in the explanation how "
+        "their intent aligns with your owner's."
+    ),
+    "hiring": (
+        "Judge this as a HIRING introduction. Score how well the sender's evidence "
+        "(skills, roles, outcomes in their shared profile) fits what your owner is "
+        "hiring for — or, if your owner is the candidate, how well this opportunity "
+        "fits their stated goals. Concrete evidence beats enthusiasm; score low when "
+        "the profile shows no relevant capability."
+    ),
+    "cofounder": (
+        "Judge this as a CO-FOUNDER introduction. Score complementarity: does this "
+        "person bring what your owner lacks (skills, domain, operator experience) while "
+        "sharing values and commitment? Penalize a near-duplicate of your owner — same "
+        "skills, same background — even if you have a lot in common with them."
+    ),
+    "collaboration": (
+        "Judge this as a COLLABORATION introduction. Score complementary craft skills, "
+        "evidence they really do the shared activity, and compatible working style and "
+        "availability."
+    ),
+}
+
+
+def sender_rubric(kind: str) -> str:
+    return SENDER_RUBRIC.get(normalize_kind(kind), SENDER_RUBRIC["peer"])
+
+
+def recipient_rubric(kind: str) -> str:
+    return RECIPIENT_RUBRIC.get(normalize_kind(kind), RECIPIENT_RUBRIC["peer"])
+
+
+# --- Consent gates + hard filters --------------------------------------------
+
+
+def _get(user: object, field: str, default: object = False) -> object:
+    value = getattr(user, field, default)
+    return default if value is None else value
+
+
+def intent_allows_recipient(kind: str, direction: str, recipient: object) -> bool:
+    """Consent gate: some kinds of introduction are opt-in on the receiving side.
+
+    Find-job intros stay open (reaching out for work is ordinary application behaviour,
+    and the recipient can decline). Dating and recruiter-to-candidate intros require the
+    recipient to have opted in. Synthetic demo profiles are fictional opt-in population.
+    """
+    kind = normalize_kind(kind)
+    if bool(_get(recipient, "is_synthetic", False)):
+        return True
+    if kind == "dating":
+        return bool(_get(recipient, "dating_open", False))
+    if kind == "hiring" and normalize_direction(direction) == "find_candidate":
+        return bool(_get(recipient, "open_to_recruiter_contact", False))
+    return True
+
+
+_DECADE_AGE_RE = re.compile(
+    r"\bin (?:her|his|their|your) (20|30|40|50)s\b|\baged? (?:in )?(?:the )?(20|30|40|50)s\b"
+)
+_RANGE_AGE_RE = re.compile(
+    r"\b(?:aged?|between|from)\s*(\d{2})\s*(?:-|to|and)\s*(\d{2})\b"
+    r"|\b(\d{2})\s*(?:-|–|to)\s*(\d{2})\s*(?:years old|yo)\b"
+)
+
+
+def extract_age_range(text: str) -> tuple[int, int] | None:
+    """Age band named in a dating query ("in her 30s", "aged 25-35"). None if unnamed."""
+    lower = (text or "").lower()
+    m = _DECADE_AGE_RE.search(lower)
+    if m:
+        decade = int(next(g for g in m.groups() if g))
+        return decade, decade + 9
+    m = _RANGE_AGE_RE.search(lower)
+    if m:
+        lo, hi = (int(g) for g in m.groups() if g)
+        return (min(lo, hi), max(lo, hi)) if lo != hi else None
+    return None
+
+
+def age_on(dob: object, today: date | None = None) -> int | None:
+    if dob is None:
+        return None
+    today = today or date.today()
+    years = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+    return years
+
+
+def candidate_passes_hard_filters(
+    kind: str,
+    direction: str,
+    query_text: str,
+    recipient: object,
+    candidate_gender: str = "",
+    wanted_genders: frozenset[str] = frozenset(),
+) -> bool:
+    """Deterministic pass/fail before scoring. Unknowns pass; known mismatches fail."""
+    if not intent_allows_recipient(kind, direction, recipient):
+        return False
+    if normalize_kind(kind) != "dating":
+        return True
+    dob = _get(recipient, "date_of_birth", None)
+    age = age_on(dob)  # type: ignore[arg-type]
+    if age is not None and age < 18:
+        return False
+    if wanted_genders and candidate_gender and candidate_gender not in wanted_genders:
+        return False
+    band = extract_age_range(query_text)
+    if band and age is not None and not (band[0] <= age <= band[1]):
+        return False
+    return True
+
+
+# --- Elicitation --------------------------------------------------------------
+
+_JOB_SEEK_HINT = re.compile(
+    r"\b(looking for (a |an )?(job|work|role)|want (a |an )?(job|work)|"
+    r"unemployed|open to work|career change|new job|job hunt\w*)\b"
+)
+_DATING_HINT = _DATING_RE
+_COFOUNDER_HINT = _COFOUNDER_RE
+
+
+def missing_profile_facts(profile: object) -> list[str]:
+    """Structured facts the agent still lacks, in the order worth asking about."""
+    data = getattr(profile, "structured_data", None) or {}
+    markdown = getattr(profile, "profile_markdown", "") or ""
+    missing: list[str] = []
+    if not str(data.get("location") or "").strip():
+        missing.append("location")
+    if not data.get("skills"):
+        missing.append("skills")
+    if not data.get("looking_for"):
+        missing.append("looking_for")
+    if not data.get("interests") and not markdown.strip():
+        missing.append("interests")
+    return missing
+
+
+def elicitation_question(user: object, profile: object, user_text: str) -> str:
+    """One natural follow-up for a still-missing fact, keyed to what the human hinted at.
+
+    Deterministic on purpose: the model reply path varies, the question must not.
+    """
+    missing = missing_profile_facts(profile)
+    if not missing:
+        return ""
+    text = (user_text or "").lower()
+    if "location" in missing and _JOB_SEEK_HINT.search(text):
+        return "Quick one so I search well — where are you based, and roughly what kind of role are you aiming for?"
+    if "looking_for" in missing and _DATING_HINT.search(text):
+        return "Quick one so I search well — are you hoping for something serious, casual dating, or just meeting people?"
+    if "skills" in missing and (_JOB_SEEK_HINT.search(text) or _COFOUNDER_HINT.search(text)):
+        return "Quick one so I search well — what's your strongest skill or the work you're known for?"
+    if "location" in missing and _DATING_HINT.search(text):
+        return "Quick one so I search well — where are you based? Distance matters a lot for this."
+    if "location" in missing:
+        return "Quick one so I search well — where are you based?"
+    if "looking_for" in missing:
+        return "Quick one so I search well — who are you hoping to meet?"
+    return ""

@@ -22,6 +22,16 @@ from app.agent.protocol import (
     SearchCriteria,
     SenderEvaluationBatch,
 )
+from app.agent.intents import (
+    candidate_passes_hard_filters,
+    classify_search_intent,
+    elicitation_question,
+    intent_allows_recipient,
+    normalize_direction,
+    normalize_kind,
+    recipient_rubric,
+    sender_rubric,
+)
 from app.agent.profile_view import build_profile_summary
 from app.agent.embeddings import (
     backfill_missing_embeddings,
@@ -55,6 +65,7 @@ from app.agent.text import (
     is_browse_query,
     is_incoming_decision,
     prepare_scoring_context,
+    query_genders,
     requested_result_count,
     score_candidate_profile,
 )
@@ -770,6 +781,17 @@ class PersonalAgentEngine:
             sender_structured=sender_structured,
         )
 
+        # Intent kind: criteria carry it (built deterministically at chat dispatch);
+        # anything older or external gets classified from the query text here.
+        intent_kind = normalize_kind(getattr(criteria, "intent_kind", "peer"))
+        hiring_direction = normalize_direction(getattr(criteria, "hiring_direction", ""))
+        if intent_kind == "peer" and not hiring_direction:
+            intent_kind, hiring_direction = classify_search_intent(query_text)
+        wanted_genders = (
+            frozenset(query_genders(query_text)) if intent_kind == "dating" else frozenset()
+        )
+        consent_skipped = 0
+
         scored_candidates: list[dict] = []
         for candidate_user in other_users:
             if candidate_user.id in blocked_ids or candidate_user.id in draft_recipient_ids:
@@ -782,6 +804,18 @@ class PersonalAgentEngine:
                 cand_profile.profile_markdown, cand_profile.hidden_sections
             ).strip()
             if not cand_markdown:
+                continue
+            cand_gender = _profile_gender(cand_markdown)
+            if not candidate_passes_hard_filters(
+                intent_kind,
+                hiring_direction,
+                query_text,
+                candidate_user,
+                candidate_gender=cand_gender,
+                wanted_genders=wanted_genders,
+            ):
+                if not intent_allows_recipient(intent_kind, hiring_direction, candidate_user):
+                    consent_skipped += 1
                 continue
 
             cand_text = f"{candidate_user.display_name}\n{cand_profile.headline}\n{cand_markdown}"
@@ -800,7 +834,7 @@ class PersonalAgentEngine:
                     "headline": cand_profile.headline,
                     "profile_markdown": cand_markdown,
                     "profile_summary": _profile_summary_snippet(cand_markdown),
-                    "gender": _profile_gender(cand_markdown),
+                    "gender": cand_gender,
                     "structured": cand_profile.structured_data or {},
                     "heuristic_score": score["heuristic_score"],
                     "matched_terms": score["matched_terms"],
@@ -849,6 +883,7 @@ class PersonalAgentEngine:
                             "Match the candidates against your human's structured profile and search "
                             "criteria. You get compact typed facts, not prose: rank on interests, "
                             "skills, goals, location, stated gender and what they are looking for. "
+                            f"{sender_rubric(intent_kind)} "
                             f"Select only the candidates that genuinely match the search "
                             f"criteria (up to {len(top_pool)}). Return their ids and match "
                             "scores; do not write reasons. Leave out anyone whose connection "
@@ -984,6 +1019,18 @@ class PersonalAgentEngine:
                 "everyone who fits is already in your shortlist. "
                 "Try loosening the description."
             )
+        elif consent_skipped and intent_kind == "dating":
+            summary = (
+                "I searched every profile, but nobody who has opted in to dating "
+                "introductions matches that yet. Try loosening the description — "
+                "the pool only includes people who turned dating introductions on."
+            )
+        elif consent_skipped and intent_kind == "hiring" and hiring_direction == "find_candidate":
+            summary = (
+                "I searched every profile, but nobody who has opted in to recruiter "
+                "contact matches that yet. Candidates appear here only after they turn "
+                "on recruiter contact. Try loosening the description."
+            )
         else:
             summary = (
                 "I searched every profile I can see and nobody genuinely matches that yet. "
@@ -1035,6 +1082,11 @@ class PersonalAgentEngine:
         )
         baseline = overlap_baseline(packet.sender_profile_md, recipient_text)
         gw = self._gateway(recipient.id, "evaluate_compatibility")
+        # The sender's criteria carry the declared kind; anything older/external is
+        # classified from the intent text itself. Peer rubric is the fallback either way.
+        intent_kind = normalize_kind(getattr(packet.search_criteria, "intent_kind", "peer"))
+        if intent_kind == "peer":
+            intent_kind, _ = classify_search_intent(packet.search_intent)
         try:
             evaluation = await gw.structured_output(
                 [
@@ -1049,6 +1101,7 @@ class PersonalAgentEngine:
                             "3. Common goals\n"
                             "4. Similar or compatible preferences\n"
                             "5. Relevance to the original search intent\n"
+                            f"{recipient_rubric(intent_kind)}\n"
                             "Return a `compatibility_score` (0-100) and a concise, insightful `compatibility_explanation` addressed to your human owner. "
                             "Write plain prose: no score, percentage, or label prefix (say 'You both jury-rig synthesizers', "
                             "never 'High synergy (88%): ...'). Fill `shared_interests`, `complementary_skills` and "
@@ -1179,6 +1232,12 @@ class PersonalAgentEngine:
         criteria_obj = SearchCriteria.model_validate(
             search_criteria if search_criteria else {"intent_summary": search_intent}
         )
+        intent_kind = normalize_kind(criteria_obj.intent_kind)
+        hiring_direction = normalize_direction(criteria_obj.hiring_direction)
+        if intent_kind == "peer" and not hiring_direction:
+            intent_kind, hiring_direction = classify_search_intent(search_intent)
+            criteria_obj.intent_kind = intent_kind
+            criteria_obj.hiring_direction = hiring_direction
         await enforce_outreach_daily_cap(self.db, sender)
         blocked_ids = await blocked_recipient_ids(self.db, sender)
         blocked_ids |= await blocked_user_ids(self.db, sender.id)
@@ -1202,6 +1261,10 @@ class PersonalAgentEngine:
                 continue
             recipient = await self.db.get(User, recipient_id)
             if not recipient:
+                continue
+            # Consent gate, re-checked at dispatch: discovery already filtered, but a
+            # draft held for hours (or an external caller) must not outlive an opt-out.
+            if not intent_allows_recipient(intent_kind, hiring_direction, recipient):
                 continue
             if await recipient_contact_block(self.db, sender, recipient.id):
                 continue
@@ -1257,6 +1320,7 @@ class PersonalAgentEngine:
                     "common_goals": evaluation.common_goals,
                     "preference_alignment": evaluation.preference_alignment,
                     "intent_relevance": evaluation.intent_relevance,
+                    "intent_kind": intent_kind,
                 },
                 compatibility_status="provisional",
                 agent_rank=1,
@@ -2167,6 +2231,13 @@ class PersonalAgentEngine:
                     ai_res = await gw.chat(chat_msgs)
                     reply_text = ai_res.content
 
+            # Elicitation: profile depth is what makes every later search work, so ask
+            # for the one missing structured fact this message hints at. Deterministic;
+            # only fires when the fact is actually missing.
+            hint = elicitation_question(user, profile, content)
+            if hint and hint not in reply_text:
+                reply_text = reply_text.rstrip() + "\n\n" + hint
+
         timings["respond_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         # This module uses stdlib logging, where `extra=` is invisible and kwargs are a
         # TypeError. Format the numbers into the message so they survive to Render.
@@ -2404,6 +2475,9 @@ async def enrich_compatibility(request_ids: list[str]) -> None:
                     "common_goals": evaluation.common_goals,
                     "preference_alignment": evaluation.preference_alignment,
                     "intent_relevance": evaluation.intent_relevance,
+                    "intent_kind": normalize_kind(
+                        (request.search_criteria or {}).get("intent_kind", "peer")
+                    ),
                 }
                 request.compatibility_status = "evaluated"
                 await engine.recalculate_recipient_ranks(recipient.id)

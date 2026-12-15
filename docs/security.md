@@ -50,6 +50,12 @@ from the mock model — become a crash at deploy time rather than a discovery at
   can create a request — including the agent-to-agent packet endpoint, which never passes
   through dispatch.
 - `DELETE /api/account` and `GET /api/account/export` operate only on the caller.
+- Intent consent: dating introductions reach only recipients with `dating_open` on, and
+  recruiter-to-candidate searches only candidates with `open_to_recruiter_contact` on.
+  Both default off, are enforced at discovery, at dispatch, and on the external packet
+  endpoint, and can be withdrawn at any time. Find-job outreach stays open (the
+  recipient can decline). Dating searches also hard-filter on stated gender and age
+  band when the query names them and the profile states them.
 - Responding to a request is a compare-and-set on `status = 'pending'`, so a double click or a
   retry cannot re-decide it or send a second pair of emails.
 - One serializer, scoped by viewer: the recipient's evaluation (`compatibility_score`,

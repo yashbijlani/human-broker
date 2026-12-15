@@ -357,13 +357,17 @@ def build_search_criteria(query_text: str, *, max_results: int = 5):
     The query is already keyword-rich, and the scorer ranks on the raw sentence anyway. The
     LLM's criteria extraction is kept as a lazy escalation for vague queries only.
     """
+    from app.agent.intents import classify_search_intent
     from app.agent.protocol import SearchCriteria
 
     text = (query_text or "").strip()
+    kind, direction = classify_search_intent(text)
     return SearchCriteria(
         intent_summary=text[:200],
         keywords=extract_keywords(text)[:8],
         max_results=max_results,
+        intent_kind=kind,
+        hiring_direction=direction,
     )
 
 

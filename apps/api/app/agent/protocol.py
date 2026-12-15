@@ -101,6 +101,10 @@ class SearchCriteria(BaseModel):
     desired_goals: list[str] = Field(default_factory=list, max_length=20)
     preferences: list[str] = Field(default_factory=list, max_length=20)
     max_results: int = 5
+    # Search-intent taxonomy (agent/intents.py). Peer is the default and the fallback for
+    # anything unclassified, so older stored criteria keep working unchanged.
+    intent_kind: str = Field(default="peer", max_length=24)
+    hiring_direction: str = Field(default="", max_length=24)
 
 
 class SenderCandidateMatch(BaseModel):

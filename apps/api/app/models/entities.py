@@ -46,6 +46,13 @@ class User(UUIDMixin, TimestampMixin, Base):
     # Off means every search comes back as a draft the human sends by hand. The switch exists
     # for people who would rather their agent dispatch as soon as it has good candidates.
     auto_send_outreach: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Intent consent opt-ins (agent/intents.py). Recruiters may only reach candidates who
+    # turned this on; dating introductions only reach people open to them. Off by default:
+    # consent is never inferred from signup.
+    open_to_recruiter_contact: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
+    dating_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # First-party/operator accounts can exceed the daily outreach ceiling. The ceiling still
     # protects the model budget and other accounts.
     unlimited_outreach: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -62,6 +62,8 @@ export interface UserSummary {
   notifications_enabled?: boolean;
   contact_note?: string | null;
   auto_send_outreach?: boolean;
+  open_to_recruiter_contact?: boolean;
+  dating_open?: boolean;
   avatar_version?: number;
   outgoing_count: number;
   incoming_count: number;
@@ -544,11 +546,15 @@ export const api = {
     notifications_enabled?: boolean;
     contact_note?: string | null;
     auto_send_outreach?: boolean;
+    open_to_recruiter_contact?: boolean;
+    dating_open?: boolean;
   }) =>
     apiFetch<{
       notifications_enabled: boolean;
       contact_note: string | null;
       auto_send_outreach: boolean;
+      open_to_recruiter_contact: boolean;
+      dating_open: boolean;
     }>("/account", {
       method: "PATCH",
       body: JSON.stringify(payload),

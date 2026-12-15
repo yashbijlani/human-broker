@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Camera, LogOut, Send, UserX } from "lucide-react";
+import { AlertTriangle, Briefcase, Camera, Heart, LogOut, Send, UserX } from "lucide-react";
 import { api, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,8 @@ function Toggle({
 
 export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [autoSend, setAutoSend] = useState(user.auto_send_outreach ?? false);
+  const [recruiterOpen, setRecruiterOpen] = useState(user.open_to_recruiter_contact ?? false);
+  const [datingOpen, setDatingOpen] = useState(user.dating_open ?? false);
   const [avatarVersion, setAvatarVersion] = useState(user.avatar_version ?? 0);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -53,6 +55,8 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
 
   useEffect(() => {
     setAutoSend(user.auto_send_outreach ?? false);
+    setRecruiterOpen(user.open_to_recruiter_contact ?? false);
+    setDatingOpen(user.dating_open ?? false);
     setError(null);
     setNotice(null);
     setConfirmText("");
@@ -66,6 +70,34 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     try {
       await api.updatePreferences({ auto_send_outreach: next });
       setAutoSend(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update preferences");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleRecruiter = async () => {
+    const next = !recruiterOpen;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updatePreferences({ open_to_recruiter_contact: next });
+      setRecruiterOpen(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update preferences");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleDating = async () => {
+    const next = !datingOpen;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updatePreferences({ dating_open: next });
+      setDatingOpen(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update preferences");
     } finally {
@@ -195,6 +227,48 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               onChange={toggleAutoSend}
               disabled={busy}
               label="Send introductions without asking"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
+            <div className="flex items-start gap-2">
+              <Briefcase className="mt-0.5 h-4 w-4 text-stone-500" />
+              <div>
+                <div className="text-xs font-medium text-stone-900">
+                  Open to recruiter contact
+                </div>
+                <p className="text-[11px] text-stone-500">
+                  Off: people hiring can&apos;t reach you through their agents. On: your
+                  agent can receive recruiter introductions matched to your profile.
+                </p>
+              </div>
+            </div>
+            <Toggle
+              checked={recruiterOpen}
+              onChange={toggleRecruiter}
+              disabled={busy}
+              label="Open to recruiter contact"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
+            <div className="flex items-start gap-2">
+              <Heart className="mt-0.5 h-4 w-4 text-stone-500" />
+              <div>
+                <div className="text-xs font-medium text-stone-900">
+                  Open to dating introductions
+                </div>
+                <p className="text-[11px] text-stone-500">
+                  Off: nobody&apos;s agent can send you a dating introduction. On: your
+                  agent evaluates dating introductions against your preferences.
+                </p>
+              </div>
+            </div>
+            <Toggle
+              checked={datingOpen}
+              onChange={toggleDating}
+              disabled={busy}
+              label="Open to dating introductions"
             />
           </div>
 
