@@ -61,7 +61,6 @@ export interface UserSummary {
   headline: string;
   notifications_enabled?: boolean;
   contact_note?: string | null;
-  auto_send_outreach?: boolean;
   open_to_recruiter_contact?: boolean;
   dating_open?: boolean;
   avatar_version?: number;
@@ -545,14 +544,12 @@ export const api = {
   updatePreferences: (payload: {
     notifications_enabled?: boolean;
     contact_note?: string | null;
-    auto_send_outreach?: boolean;
-    open_to_recruiter_contact?: boolean;
+      open_to_recruiter_contact?: boolean;
     dating_open?: boolean;
   }) =>
     apiFetch<{
       notifications_enabled: boolean;
       contact_note: string | null;
-      auto_send_outreach: boolean;
       open_to_recruiter_contact: boolean;
       dating_open: boolean;
     }>("/account", {

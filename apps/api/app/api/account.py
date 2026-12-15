@@ -35,8 +35,6 @@ router = APIRouter(prefix="/account", tags=["account"])
 class PreferencesPayload(BaseModel):
     notifications_enabled: bool | None = None
     contact_note: str | None = Field(default=None, max_length=240)
-    # Off keeps every search as a draft; on lets the agent send as soon as it has picks.
-    auto_send_outreach: bool | None = None
     # Intent consent opt-ins; None leaves the current value untouched (see PATCH handler).
     open_to_recruiter_contact: bool | None = None
     dating_open: bool | None = None
@@ -163,8 +161,6 @@ async def update_account_preferences(
     if "contact_note" in payload.model_fields_set:
         note = (payload.contact_note or "").strip()[:240]
         current_user.contact_note = note or None
-    if payload.auto_send_outreach is not None:
-        current_user.auto_send_outreach = payload.auto_send_outreach
     if payload.open_to_recruiter_contact is not None:
         current_user.open_to_recruiter_contact = payload.open_to_recruiter_contact
     if payload.dating_open is not None:
@@ -173,7 +169,6 @@ async def update_account_preferences(
     return {
         "notifications_enabled": current_user.notifications_enabled,
         "contact_note": current_user.contact_note,
-        "auto_send_outreach": current_user.auto_send_outreach,
         "open_to_recruiter_contact": current_user.open_to_recruiter_contact,
         "dating_open": current_user.dating_open,
     }

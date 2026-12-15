@@ -86,7 +86,7 @@ def gateway(monkeypatch):
     return instance
 
 
-async def _seed(db, *, candidates: int = 2, approved: bool = True, auto_send: bool = False):
+async def _seed(db, *, candidates: int = 2, approved: bool = True):
     sender = await provision_user_records(
         db,
         email=f"draft-sender-{uuid.uuid4().hex[:8]}@test.local",
@@ -101,7 +101,6 @@ async def _seed(db, *, candidates: int = 2, approved: bool = True, auto_send: bo
         "## Summary\nBerlin musician looking to jam with other musicians.\n"
     )
     sender_profile.headline = "Musician and jam organizer"
-    sender.auto_send_outreach = auto_send
 
     people = []
     for index in range(candidates):
@@ -228,29 +227,6 @@ async def test_approved_user_still_gets_a_draft_not_a_send(gateway, monkeypatch)
                 .where(IntroductionRequest.sender_id == sender.id)
             )
             assert sent == 0
-        finally:
-            await db.rollback()
-        await _cleanup(user_ids)
-
-
-@pytest.mark.asyncio
-async def test_auto_send_preference_dispatches_immediately(gateway, monkeypatch):
-    await db_engine.dispose()
-    async with SessionLocal() as db:
-        sender, people = await _seed(db, auto_send=True)
-        user_ids = [sender.id, *(p.id for p in people)]
-        _stub_discovery(monkeypatch, people)
-        try:
-            engine = PersonalAgentEngine(db=db)
-            out = await engine.process_chat_message(
-                user=sender, content=DRAFT_QUERY
-            )
-            meta = out["assistant_message"]["metadata"]
-            assert len(meta.get("dispatched_requests", [])) == 2
-            draft = await db.scalar(
-                select(PendingOutreach).where(PendingOutreach.user_id == sender.id)
-            )
-            assert draft is None
         finally:
             await db.rollback()
         await _cleanup(user_ids)

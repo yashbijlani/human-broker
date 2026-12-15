@@ -183,7 +183,6 @@ async def _serialize_user(db: AsyncSession, user: User) -> dict:
         "headline": profile.headline if profile else "",
         "notifications_enabled": user.notifications_enabled,
         "contact_note": user.contact_note,
-        "auto_send_outreach": user.auto_send_outreach,
         "open_to_recruiter_contact": bool(getattr(user, "open_to_recruiter_contact", False)),
         "dating_open": bool(getattr(user, "dating_open", False)),
         "email_verified": user.email_verified_at is not None,

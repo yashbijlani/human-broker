@@ -2267,39 +2267,6 @@ class PersonalAgentEngine:
 
             if not candidates:
                 reply_text = match_summary
-            elif user.auto_send_outreach and profile.profile_approved:
-                # Opted in to hands-off dispatch: the human asked for candidates, not homework.
-                dispatched = await self.prepare_outreach(
-                    sender=user,
-                    sender_profile=profile,
-                    search_intent=content.strip(),
-                    search_criteria=criteria.model_dump(),
-                    candidates=candidates,
-                )
-                dispatched_summary = [
-                    {
-                        "id": str(r.id),
-                        "recipient_name": r.recipient_name,
-                        "recipient_agent_handle": r.recipient_agent_handle,
-                        "sender_reason": r.sender_reason,
-                        "compatibility_score": r.compatibility_score,
-                        "compatibility_status": r.compatibility_status,
-                        "status": r.status,
-                    }
-                    for r in dispatched
-                ]
-                cand_lines = "\n".join(
-                    f"- Sent to **{r.recipient_name}** via `{r.recipient_agent_handle}`: {r.sender_reason}"
-                    for r in dispatched
-                )
-                reply_text = (
-                    f"{match_summary}\n\n"
-                    f"I have sent {len(dispatched)} introduction request(s) along with your approved summary:\n"
-                    f"{cand_lines}\n\n"
-                    "Their agents are assessing compatibility now — the scores in **Outgoing Requests** "
-                    "will settle in a few seconds."
-                )
-                assistant_meta["dispatched_requests"] = dispatched_summary
             else:
                 # Default: nothing leaves the account until the human has seen the picks.
                 # A new search supersedes earlier drafts: approving must never dispatch a

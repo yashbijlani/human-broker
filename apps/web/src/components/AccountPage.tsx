@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Briefcase, Camera, Heart, LogOut, Send, UserX } from "lucide-react";
+import { AlertTriangle, Briefcase, Camera, Heart, LogOut, UserX } from "lucide-react";
 import { api, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,7 +43,6 @@ function Toggle({
 }
 
 export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
-  const [autoSend, setAutoSend] = useState(user.auto_send_outreach ?? false);
   const [recruiterOpen, setRecruiterOpen] = useState(user.open_to_recruiter_contact ?? false);
   const [datingOpen, setDatingOpen] = useState(user.dating_open ?? false);
   const [avatarVersion, setAvatarVersion] = useState(user.avatar_version ?? 0);
@@ -54,28 +53,13 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    setAutoSend(user.auto_send_outreach ?? false);
     setRecruiterOpen(user.open_to_recruiter_contact ?? false);
     setDatingOpen(user.dating_open ?? false);
     setError(null);
     setNotice(null);
     setConfirmText("");
     setAvatarVersion(user.avatar_version ?? 0);
-  }, [user.auto_send_outreach, user.avatar_version]);
-
-  const toggleAutoSend = async () => {
-    const next = !autoSend;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.updatePreferences({ auto_send_outreach: next });
-      setAutoSend(next);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update preferences");
-    } finally {
-      setBusy(false);
-    }
-  };
+  }, [user.avatar_version]);
 
   const toggleRecruiter = async () => {
     const next = !recruiterOpen;
@@ -207,27 +191,6 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
                 )}
               </div>
             </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
-            <div className="flex items-start gap-2">
-              <Send className="mt-0.5 h-4 w-4 text-stone-500" />
-              <div>
-                <div className="text-xs font-medium text-stone-900">
-                  Send introductions without asking
-                </div>
-                <p className="text-[11px] text-stone-500">
-                  Off: your agent shows you who it picked and waits. On: it sends as soon as
-                  you ask it to find people.
-                </p>
-              </div>
-            </div>
-            <Toggle
-              checked={autoSend}
-              onChange={toggleAutoSend}
-              disabled={busy}
-              label="Send introductions without asking"
-            />
           </div>
 
           <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
