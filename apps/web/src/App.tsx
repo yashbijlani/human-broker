@@ -549,6 +549,10 @@ export function App() {
       ]);
       setProfileSummary(res.profile_summary);
       setProfileApproved(res.profile_approved);
+      // The reply is on screen now: clear the stage chip and streamed copy immediately,
+      // or "Writing…" lingers under the finished message until the refresh below resolves.
+      setChatStage(null);
+      setStreamingText("");
       // Refresh outgoing/incoming counts & lists
       const [meRes, outRes, incRes, convRes] = await Promise.all([
         api.me(),
