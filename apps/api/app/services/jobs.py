@@ -13,12 +13,22 @@ module, and the `enrich` handler needs `enrich_compatibility` from the engine.
 
 import asyncio
 import json
+import logging
 
 import redis.asyncio as aioredis
 
 from app.core.config import get_settings
 
+logger = logging.getLogger(__name__)
+
 QUEUE_KEY = "hb:jobs"
+DLQ_KEY = "hb:jobs:dlq"
+
+JOB_MAX_ATTEMPTS = 3
+JOB_BASE_BACKOFF_S = 1.0
+
+# Indirection so tests can record delays instead of sleeping.
+_retry_sleep = asyncio.sleep
 
 _redis_client: aioredis.Redis | None = None
 _background_tasks: set[asyncio.Task] = set()
@@ -43,9 +53,52 @@ async def enqueue_job(kind: str, payload) -> None:
             return
         except Exception:  # noqa: BLE001 - Redis down must not lose the job outright
             pass
-    task = asyncio.create_task(run_job(kind, payload))
+    task = asyncio.create_task(run_job_with_retry(kind, payload))
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
+
+
+async def run_job_with_retry(kind: str, payload) -> bool:
+    """Run a job with up to JOB_MAX_ATTEMPTS tries and exponential backoff.
+
+    After the final failure the job is pushed to the DLQ list and logged;
+    returns False instead of raising so one bad job never kills the worker
+    loop or an in-process background task.
+    """
+    last_error: Exception | None = None
+    for attempt in range(1, JOB_MAX_ATTEMPTS + 1):
+        try:
+            await run_job(kind, payload)
+            return True
+        except Exception as exc:  # noqa: BLE001 - retry policy is the handler
+            last_error = exc
+            if attempt < JOB_MAX_ATTEMPTS:
+                await _retry_sleep(JOB_BASE_BACKOFF_S * (2 ** (attempt - 1)))
+    logger.error(
+        "job_dlq kind=%s attempts=%s error=%s",
+        kind,
+        JOB_MAX_ATTEMPTS,
+        type(last_error).__name__ if last_error else "unknown",
+    )
+    client = get_redis()
+    if client is not None:
+        try:
+            await client.rpush(
+                DLQ_KEY,
+                json.dumps(
+                    {
+                        "kind": kind,
+                        "payload": payload,
+                        "attempts": JOB_MAX_ATTEMPTS,
+                        "error": f"{type(last_error).__name__}: {last_error}"
+                        if last_error
+                        else "unknown",
+                    }
+                ),
+            )
+        except Exception:  # noqa: BLE001 - DLQ itself is best-effort
+            pass
+    return False
 
 
 async def run_job(kind: str, payload) -> None:

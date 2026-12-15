@@ -268,6 +268,11 @@ async def semantic_recall_ids(
         return []
 
     distance = ProfileEmbedding.embedding.cosine_distance(query_vector)
+    # NOTE: no ORDER BY distance / LIMIT in SQL. With the ANN index, Postgres
+    # walks nearest neighbours and stops at LIMIT *before* the join/predicate
+    # filter has produced enough rows — verified locally: 318 candidates passed
+    # the filter, yet ORDER BY distance LIMIT 5 returned []. Sort here instead;
+    # the predicate keeps the fetched set to discoverable profiles only.
     stmt = (
         select(ProfileEmbedding.user_id, (1 - distance).label("similarity"))
         .join(Profile, Profile.user_id == ProfileEmbedding.user_id)
@@ -275,8 +280,6 @@ async def semantic_recall_ids(
             ProfileEmbedding.model == _model_name(settings),
             profile_completeness_predicate(),
         )
-        .order_by(distance)
-        .limit(limit or settings.embedding_recall_limit)
     )
     excluded = [uid for uid in exclude_user_ids if uid is not None]
     if excluded:
@@ -288,4 +291,14 @@ async def semantic_recall_ids(
         return []
 
     floor = settings.embedding_min_similarity
-    return [user_id for user_id, similarity in rows if similarity is None or similarity >= floor]
+    # NULL similarity (degenerate vectors) sorts last, mirroring SQL NULL ordering.
+    rows.sort(
+        key=lambda r: r[1] if r[1] is not None and r[1] == r[1] else float("-inf"),
+        reverse=True,
+    )
+    kept = [
+        user_id
+        for user_id, similarity in rows
+        if similarity is None or similarity >= floor
+    ]
+    return kept[: limit or settings.embedding_recall_limit]

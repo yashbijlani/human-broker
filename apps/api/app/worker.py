@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import structlog
 
 from app.core.observability import configure_logging
-from app.services.jobs import QUEUE_KEY, get_redis, run_job
+from app.services.jobs import QUEUE_KEY, get_redis, run_job_with_retry
 
 logger = structlog.get_logger()
 
@@ -76,14 +76,8 @@ async def main() -> None:
             except (TypeError, ValueError):
                 logger.warning("worker_bad_job", raw=str(raw)[:200])
                 continue
-            try:
-                await run_job(job.get("kind", ""), job.get("payload"))
-            except Exception as exc:  # noqa: BLE001 - one bad job must not kill the worker
-                logger.warning(
-                    "worker_job_failed",
-                    kind=job.get("kind"),
-                    error=type(exc).__name__,
-                )
+            # Retry + DLQ live in run_job_with_retry; it never raises.
+            await run_job_with_retry(job.get("kind", ""), job.get("payload"))
     finally:
         await redis.aclose()
         logger.info("worker_stopped")

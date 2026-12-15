@@ -1,8 +1,10 @@
 # Blueprint codification of the two Docker web services.
 # Deploys are CI-gated (.github/workflows/ci.yml deploy-api job curls the deploy hook
 # after api+web+e2e+docker are green); autoDeploy stays off so Render never builds an
-# ungated commit. NOTE: nameone-worker currently has autoDeploy=yes in the dashboard —
-# syncing this blueprint flips it to the CI-gated model.
+# ungated commit. NOTE: this file says autoDeploy: false for BOTH services, but the
+# nameone-worker dashboard setting is still autoDeploy=yes (drift, verified via API) —
+# a one-time blueprint sync in the Render dashboard flips it to the CI-gated model.
+# Until then, worker deploys on push are ungated; deploys here are pinned by SHA anyway.
 # All env values are managed in the dashboard (sync: false = prompt/keep existing).
 services:
   - type: web
