@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models.entities import AIInvocation, IntroductionRequest, User
+from app.models.entities import AIInvocation, IntroductionRequest, SearchEvent, User
 
 
 def _since(hours: int) -> datetime:
@@ -54,6 +54,46 @@ async def enforce_llm_budget(db: AsyncSession, user: User) -> None:
             429,
             "llm_budget_exhausted",
             "Your agent has reached its daily reasoning budget. Try again later.",
+        )
+    token_budget = get_settings().llm_daily_token_budget
+    if token_budget > 0:
+        tokens = await db.scalar(
+            select(
+                func.coalesce(func.sum(AIInvocation.input_tokens), 0)
+                + func.coalesce(func.sum(AIInvocation.output_tokens), 0)
+            ).where(
+                AIInvocation.user_id == user.id,
+                AIInvocation.created_at >= _since(24),
+            )
+        ) or 0
+        if int(tokens) >= token_budget:
+            raise AppError(
+                429,
+                "llm_token_budget_exhausted",
+                "Your agent has reached its daily reasoning budget. Try again later.",
+            )
+
+
+async def enforce_discovery_quota(db: AsyncSession, user: User) -> None:
+    """Daily search cap (P0.3 enumeration guard). Counts recorded search events."""
+    if user.unlimited_outreach:
+        return
+    cap = get_settings().discovery_daily_search_cap
+    if cap <= 0:
+        return
+    used = await db.scalar(
+        select(func.count())
+        .select_from(SearchEvent)
+        .where(
+            SearchEvent.user_id == user.id,
+            SearchEvent.created_at >= _since(24),
+        )
+    ) or 0
+    if used >= cap:
+        raise AppError(
+            429,
+            "discovery_quota_exceeded",
+            f"You've reached today's search limit ({cap}). Try again tomorrow.",
         )
 
 

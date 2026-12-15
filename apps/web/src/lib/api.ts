@@ -557,6 +557,17 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  whoFoundMe: () =>
+    apiFetch<{
+      viewers: {
+        user_id: string;
+        display_name: string;
+        agent_handle: string;
+        times_found: number;
+        last_seen_at: string | null;
+      }[];
+    }>("/account/who-found-me"),
+
   uploadAvatar: async (file: File) => {
     const body = await prepareAvatar(file);
     return apiFetch<{ avatar_version: number }>("/account/avatar", {

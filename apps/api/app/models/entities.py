@@ -369,6 +369,53 @@ class ConversationMessage(UUIDMixin, Base):
     )
 
 
+class SearchEvent(UUIDMixin, Base):
+    """Audit row for one discovery search (P0.3). Raw query is never stored — hash only."""
+
+    __tablename__ = "search_events"
+    __table_args__ = (
+        Index("ix_search_events_user_created", "user_id", text("created_at DESC")),
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    intent_kind: Mapped[str] = mapped_column(String(24), default="peer")
+    hiring_direction: Mapped[str] = mapped_column(String(24), default="")
+    query_hash: Mapped[str] = mapped_column(String(64))
+    result_count: Mapped[int] = mapped_column(Integer, default=0)
+    result_user_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    llm_calls: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class ProfileImpression(UUIDMixin, Base):
+    """One surfaced candidate in one search (P0.3). Powers the owner's 'who found me' view."""
+
+    __tablename__ = "profile_impressions"
+    __table_args__ = (
+        Index(
+            "ix_impressions_profile_created",
+            "profile_user_id",
+            text("created_at DESC"),
+        ),
+    )
+    viewer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    profile_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    search_event_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("search_events.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
 class EmailToken(UUIDMixin, Base):
     """Single-use tokens for mailbox verification and password reset.
 

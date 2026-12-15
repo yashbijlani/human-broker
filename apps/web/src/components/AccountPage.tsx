@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Briefcase, Camera, Heart, LogOut, UserX } from "lucide-react";
+import { AlertTriangle, Briefcase, Camera, Eye, Heart, LogOut, UserX } from "lucide-react";
 import { api, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +51,22 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [viewers, setViewers] = useState<
+    { user_id: string; display_name: string; agent_handle: string; times_found: number; last_seen_at: string | null }[]
+  >([]);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .whoFoundMe()
+      .then((r) => {
+        if (alive) setViewers(r.viewers);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     setRecruiterOpen(user.open_to_recruiter_contact ?? false);
@@ -233,6 +249,32 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               disabled={busy}
               label="Open to dating introductions"
             />
+          </div>
+
+          <div className="rounded-md border border-stone-200 dark:border-stone-700 p-3.5 space-y-2">
+            <div className="flex items-start gap-2">
+              <Eye className="mt-0.5 h-3.5 w-3.5 text-stone-500" />
+              <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+                Who found you
+              </div>
+            </div>
+            {viewers.length === 0 ? (
+              <p className="text-[11px] text-stone-500">
+                Nobody has been shown your profile in a search yet.
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {viewers.map((v) => (
+                  <li key={v.user_id} className="text-[11px] text-stone-600 dark:text-stone-300">
+                    <span className="font-medium text-stone-900 dark:text-stone-100">{v.display_name}</span>
+                    {" "}· @{v.agent_handle} · shown {v.times_found}×
+                    {v.last_seen_at
+                      ? ` · last ${new Date(v.last_seen_at).toLocaleDateString()}`
+                      : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="rounded-md border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/40 p-3.5 space-y-2">

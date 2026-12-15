@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     pending_per_recipient_cap: int = 1
     declined_cooldown_days: int = 14
     llm_daily_call_budget: int = 300
+    llm_daily_token_budget: int = 0  # 0 = off; sum of input+output tokens per day per user
+    discovery_daily_search_cap: int = 20  # searches/day per account (enumeration guard, P0.3)
 
     # Idempotent writes
     idempotency_ttl_hours: int = 24
@@ -79,6 +81,7 @@ class Settings(BaseSettings):
     conversation_message_retention: int = 500  # newest messages kept per thread
     report_retention_days: int = 180  # closed reports older than this are dropped
     ai_invocation_retention_days: int = 30  # model-call ledger kept for diagnostics only
+    search_audit_retention_days: int = 180  # impressions older than this are pruned on read
 
     # Email notifications on new incoming requests (off unless configured)
     notifications_enabled: bool = False

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -87,10 +88,13 @@ from app.core.moderation import blocked_user_ids
 from app.services.notifications import render_incoming_notification
 from app.models.entities import (
     PENDING_OUTREACH_STATUS,
+    AIInvocation,
     AgentMessage,
     IntroductionRequest,
     PendingOutreach,
     Profile,
+    ProfileImpression,
+    SearchEvent,
     User,
 )
 
@@ -2062,6 +2066,74 @@ class PersonalAgentEngine:
             logger.warning("capabilities_reply_model_failed", exc_info=True)
         return CAPABILITIES_REPLY
 
+    async def _discovery_quota_exceeded(self, user: User) -> bool:
+        """True when today's recorded searches already hit the daily cap (P0.3)."""
+        from app.core.abuse import enforce_discovery_quota
+        from app.core.errors import AppError
+
+        try:
+            await enforce_discovery_quota(self.db, user)
+        except AppError:
+            return True
+        return False
+
+    async def _record_search_audit(
+        self,
+        user: User,
+        content: str,
+        criteria: SearchCriteria,
+        candidates: list[dict],
+        *,
+        latency_ms: int,
+        turn_started_at: datetime,
+    ) -> None:
+        """P0.3: persist one search event + one impression per surfaced candidate.
+
+        Best-effort by design: audit failures must never break a search. The raw
+        query is hashed, never stored.
+        """
+        try:
+            llm_calls = await self.db.scalar(
+                select(func.count())
+                .select_from(AIInvocation)
+                .where(
+                    AIInvocation.user_id == user.id,
+                    AIInvocation.created_at >= turn_started_at,
+                )
+            ) or 0
+            result_ids = [str(c.get("recipient_user_id")) for c in candidates]
+            event = SearchEvent(
+                user_id=user.id,
+                intent_kind=normalize_kind(getattr(criteria, "intent_kind", "peer")),
+                hiring_direction=normalize_direction(
+                    getattr(criteria, "hiring_direction", "")
+                ),
+                query_hash=hashlib.sha256(
+                    content.strip().lower().encode("utf-8")
+                ).hexdigest(),
+                result_count=len(result_ids),
+                result_user_ids=result_ids,
+                latency_ms=max(0, int(latency_ms)),
+                llm_calls=int(llm_calls),
+            )
+            self.db.add(event)
+            await self.db.flush()
+            for raw_id in result_ids:
+                try:
+                    profile_user_id = UUID(raw_id)
+                except (ValueError, TypeError):
+                    continue
+                self.db.add(
+                    ProfileImpression(
+                        viewer_id=user.id,
+                        profile_user_id=profile_user_id,
+                        search_event_id=event.id,
+                    )
+                )
+            await self.db.flush()
+        except Exception:
+            logger.warning("search_audit_record_failed", extra={"user_id": str(user.id)})
+
     async def process_chat_message(
         self,
         user: User,
@@ -2072,6 +2144,7 @@ class PersonalAgentEngine:
     ) -> dict:
         """Main entry point when a human talks to their personal agent."""
         started = time.perf_counter()
+        turn_started_at = datetime.now(timezone.utc)
         timings: dict[str, float] = {}
         last_stage = started
         await _emit_stage(on_stage, "thinking")
@@ -2247,12 +2320,37 @@ class PersonalAgentEngine:
                     "Tell me a bit about yourself first — where you are, what you do, "
                     "and who you want to meet — then I can search."
                 )
+            elif not user.email_verified_at:
+                # Searching requires a verified mailbox (P0.3): unverified accounts
+                # could otherwise enumerate the corpus before proving ownership.
+                assistant_meta["email_unverified"] = True
+                candidates = []
+                match_summary = (
+                    "Verify your email first — once you've confirmed it, I can search "
+                    "the network for you. Check your inbox for the confirmation link."
+                )
+            elif await self._discovery_quota_exceeded(user):
+                assistant_meta["discovery_quota_exceeded"] = True
+                candidates = []
+                match_summary = (
+                    f"You've reached today's search limit "
+                    f"({get_settings().discovery_daily_search_cap}). "
+                    "Try again tomorrow — your existing shortlist is still there."
+                )
             else:
                 candidates, match_summary = await self.discover_and_rank_candidates(
                     sender=user,
                     sender_profile=profile,
                     criteria=criteria,
                     on_stage=on_stage,
+                )
+                await self._record_search_audit(
+                    user,
+                    content,
+                    criteria,
+                    candidates,
+                    latency_ms=round((time.perf_counter() - last_stage) * 1000),
+                    turn_started_at=turn_started_at,
                 )
             timings["discover_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
             last_stage = time.perf_counter()

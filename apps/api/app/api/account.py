@@ -19,6 +19,7 @@ from app.models.entities import (
     DeletedIdentity,
     IntroductionRequest,
     PendingOutreach,
+    ProfileImpression,
     User,
     UserAvatar,
 )
@@ -38,6 +39,61 @@ class PreferencesPayload(BaseModel):
     # Intent consent opt-ins; None leaves the current value untouched (see PATCH handler).
     open_to_recruiter_contact: bool | None = None
     dating_open: bool | None = None
+
+
+@router.get("/who-found-me")
+async def who_found_me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
+):
+    """Who has been shown this profile in search results (P0.3), most recent first.
+
+    Also the retention sweep: this account's impressions older than the retention
+    window are pruned here, on read, instead of by a cron nobody runs.
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(
+        days=get_settings().search_audit_retention_days
+    )
+    await db.execute(
+        delete(ProfileImpression).where(
+            ProfileImpression.profile_user_id == current_user.id,
+            ProfileImpression.created_at < cutoff,
+        )
+    )
+    rows = (
+        await db.execute(
+            select(
+                ProfileImpression.viewer_id,
+                func.count().label("times_found"),
+                func.max(ProfileImpression.created_at).label("last_seen_at"),
+                User.display_name,
+                User.agent_handle,
+            )
+            .join(User, User.id == ProfileImpression.viewer_id)
+            .where(ProfileImpression.profile_user_id == current_user.id)
+            .group_by(
+                ProfileImpression.viewer_id,
+                User.display_name,
+                User.agent_handle,
+            )
+            .order_by(func.max(ProfileImpression.created_at).desc())
+            .limit(50)
+        )
+    ).all()
+    await db.commit()
+    return {
+        "viewers": [
+            {
+                "user_id": str(viewer_id),
+                "display_name": display_name,
+                "agent_handle": agent_handle,
+                "times_found": int(times_found),
+                "last_seen_at": last_seen_at.isoformat() if last_seen_at else None,
+            }
+            for viewer_id, times_found, last_seen_at, display_name, agent_handle in rows
+        ]
+    }
 
 
 @router.get("/export")
