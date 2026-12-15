@@ -433,3 +433,52 @@ def test_capabilities_question_is_not_a_memory_query(text):
 def test_search_request_is_not_swallowed_by_capabilities():
     assert classify_user_message("find me a cofounder who does go-to-market").intent != "capabilities"
     assert classify_user_message("what do you know about me").intent == "ask_memory"
+
+
+@pytest.mark.asyncio
+async def test_capabilities_turn_lists_use_cases_without_model_or_memory_dump():
+    # Regression: the deterministic label fell through to the model classifier, which
+    # answered "what can you do for me?" with the ask_memory profile summary.
+    await db_engine.dispose()
+    ids: list[uuid.UUID] = []
+    try:
+        async with SessionLocal() as db:
+            user = await _provision(
+                db, "Intent Capabilities User",
+                "# Capabilities\n\nBackend engineer in Berlin.",
+            )
+            await db.commit()
+            ids = [user.id]
+            headers = {"Authorization": f"Bearer {create_token(user.id, email=user.email)}"}
+
+            started = datetime.now(timezone.utc)
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://test", timeout=120.0) as client:
+                res = await client.post(
+                    "/api/agent/chat", headers=headers,
+                    json={"content": "what can you do for me"},
+                )
+            assert res.status_code == 200, res.text
+            message = res.json()["assistant_message"]
+            assert message["metadata"]["intent"] == "capabilities"
+            content = message["content"].lower()
+            assert "here's what i know about you" not in content
+            for expected in ("co-founder", "hiring", "dating", "inbox"):
+                assert expected in content
+
+            from sqlalchemy import select as _select
+            from app.models.entities import AIInvocation
+            async with SessionLocal() as db2:
+                operations = (
+                    await db2.scalars(
+                        _select(AIInvocation.operation).where(
+                            AIInvocation.user_id == user.id,
+                            AIInvocation.created_at >= started,
+                        )
+                    )
+                ).all()
+            assert operations == []
+    finally:
+        if ids:
+            async with SessionLocal() as db:
+                await _cleanup(db, ids)

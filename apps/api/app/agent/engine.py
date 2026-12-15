@@ -450,6 +450,7 @@ class PersonalAgentEngine:
         # would leak an off-topic turn back into the chat_and_learn path.
         if det.intent in {
             "ask_memory",
+            "capabilities",
             "manage_incoming",
             "manage_outgoing",
             "discover_people",
