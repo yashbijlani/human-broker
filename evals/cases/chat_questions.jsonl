@@ -1,0 +1,1010 @@
+{"category": "capabilities", "question": "hey, what can you do?", "expected_intent": "capabilities", "known_hard": false, "id": "q0001"}
+{"category": "capabilities", "question": "Hey, what can you do", "expected_intent": "capabilities", "known_hard": false, "id": "q0002"}
+{"category": "capabilities", "question": "Hey, what can you do please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0003"}
+{"category": "capabilities", "question": "So what can you do?", "expected_intent": "capabilities", "known_hard": false, "id": "q0004"}
+{"category": "capabilities", "question": "so what can you do", "expected_intent": "capabilities", "known_hard": false, "id": "q0005"}
+{"category": "capabilities", "question": "so what can you do please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0006"}
+{"category": "capabilities", "question": "hey, what can you do for me?", "expected_intent": "capabilities", "known_hard": false, "id": "q0007"}
+{"category": "capabilities", "question": "Hey, what can you do for me", "expected_intent": "capabilities", "known_hard": false, "id": "q0008"}
+{"category": "capabilities", "question": "Hey, what can you do for me please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0009"}
+{"category": "capabilities", "question": "So what can you do for me?", "expected_intent": "capabilities", "known_hard": false, "id": "q0010"}
+{"category": "capabilities", "question": "So what can you do for me", "expected_intent": "capabilities", "known_hard": false, "id": "q0011"}
+{"category": "capabilities", "question": "so what can you do for me please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0012"}
+{"category": "capabilities", "question": "Hey, how can you help me?", "expected_intent": "capabilities", "known_hard": false, "id": "q0013"}
+{"category": "capabilities", "question": "Hey, how can you help me", "expected_intent": "capabilities", "known_hard": false, "id": "q0014"}
+{"category": "capabilities", "question": "hey, how can you help me please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0015"}
+{"category": "capabilities", "question": "so how can you help me?", "expected_intent": "capabilities", "known_hard": false, "id": "q0016"}
+{"category": "capabilities", "question": "So how can you help me", "expected_intent": "capabilities", "known_hard": false, "id": "q0017"}
+{"category": "capabilities", "question": "so how can you help me please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0018"}
+{"category": "capabilities", "question": "hey, what do you do?", "expected_intent": "capabilities", "known_hard": false, "id": "q0019"}
+{"category": "capabilities", "question": "Hey, what do you do", "expected_intent": "capabilities", "known_hard": false, "id": "q0020"}
+{"category": "capabilities", "question": "hey, what do you do please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0021"}
+{"category": "capabilities", "question": "so what do you do?", "expected_intent": "capabilities", "known_hard": false, "id": "q0022"}
+{"category": "capabilities", "question": "So what do you do", "expected_intent": "capabilities", "known_hard": false, "id": "q0023"}
+{"category": "capabilities", "question": "So what do you do please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0024"}
+{"category": "capabilities", "question": "hey, what are you for?", "expected_intent": "capabilities", "known_hard": false, "id": "q0025"}
+{"category": "capabilities", "question": "Hey, what are you for", "expected_intent": "capabilities", "known_hard": false, "id": "q0026"}
+{"category": "capabilities", "question": "Hey, what are you for please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0027"}
+{"category": "capabilities", "question": "So what are you for?", "expected_intent": "capabilities", "known_hard": false, "id": "q0028"}
+{"category": "capabilities", "question": "so what are you for", "expected_intent": "capabilities", "known_hard": false, "id": "q0029"}
+{"category": "capabilities", "question": "so what are you for please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0030"}
+{"category": "capabilities", "question": "hey, your capabilities?", "expected_intent": "capabilities", "known_hard": false, "id": "q0031"}
+{"category": "capabilities", "question": "hey, your capabilities", "expected_intent": "capabilities", "known_hard": false, "id": "q0032"}
+{"category": "capabilities", "question": "hey, your capabilities please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0033"}
+{"category": "capabilities", "question": "so your capabilities?", "expected_intent": "capabilities", "known_hard": false, "id": "q0034"}
+{"category": "capabilities", "question": "So your capabilities", "expected_intent": "capabilities", "known_hard": false, "id": "q0035"}
+{"category": "capabilities", "question": "so your capabilities please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0036"}
+{"category": "capabilities", "question": "hey, what do you offer?", "expected_intent": "capabilities", "known_hard": false, "id": "q0037"}
+{"category": "capabilities", "question": "hey, what do you offer", "expected_intent": "capabilities", "known_hard": false, "id": "q0038"}
+{"category": "capabilities", "question": "hey, what do you offer please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0039"}
+{"category": "capabilities", "question": "so what do you offer?", "expected_intent": "capabilities", "known_hard": false, "id": "q0040"}
+{"category": "capabilities", "question": "so what do you offer", "expected_intent": "capabilities", "known_hard": false, "id": "q0041"}
+{"category": "capabilities", "question": "So what do you offer please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0042"}
+{"category": "capabilities", "question": "Hey, what are your use cases?", "expected_intent": "capabilities", "known_hard": false, "id": "q0043"}
+{"category": "capabilities", "question": "Hey, what are your use cases", "expected_intent": "capabilities", "known_hard": false, "id": "q0044"}
+{"category": "capabilities", "question": "Hey, what are your use cases please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0045"}
+{"category": "capabilities", "question": "So what are your use cases?", "expected_intent": "capabilities", "known_hard": false, "id": "q0046"}
+{"category": "capabilities", "question": "So what are your use cases", "expected_intent": "capabilities", "known_hard": false, "id": "q0047"}
+{"category": "capabilities", "question": "So what are your use cases please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0048"}
+{"category": "capabilities", "question": "hey, what are your usecases?", "expected_intent": "capabilities", "known_hard": false, "id": "q0049"}
+{"category": "capabilities", "question": "Hey, what are your usecases", "expected_intent": "capabilities", "known_hard": false, "id": "q0050"}
+{"category": "capabilities", "question": "Hey, what are your usecases please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0051"}
+{"category": "capabilities", "question": "So what are your usecases?", "expected_intent": "capabilities", "known_hard": false, "id": "q0052"}
+{"category": "capabilities", "question": "So what are your usecases", "expected_intent": "capabilities", "known_hard": false, "id": "q0053"}
+{"category": "capabilities", "question": "so what are your usecases please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0054"}
+{"category": "capabilities", "question": "hey, how does this work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0055"}
+{"category": "capabilities", "question": "hey, how does this work", "expected_intent": "capabilities", "known_hard": false, "id": "q0056"}
+{"category": "capabilities", "question": "Hey, how does this work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0057"}
+{"category": "capabilities", "question": "so how does this work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0058"}
+{"category": "capabilities", "question": "So how does this work", "expected_intent": "capabilities", "known_hard": false, "id": "q0059"}
+{"category": "capabilities", "question": "So how does this work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0060"}
+{"category": "capabilities", "question": "hey, how does it work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0061"}
+{"category": "capabilities", "question": "hey, how does it work", "expected_intent": "capabilities", "known_hard": false, "id": "q0062"}
+{"category": "capabilities", "question": "hey, how does it work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0063"}
+{"category": "capabilities", "question": "so how does it work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0064"}
+{"category": "capabilities", "question": "so how does it work", "expected_intent": "capabilities", "known_hard": false, "id": "q0065"}
+{"category": "capabilities", "question": "so how does it work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0066"}
+{"category": "capabilities", "question": "Hey, how do you work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0067"}
+{"category": "capabilities", "question": "Hey, how do you work", "expected_intent": "capabilities", "known_hard": false, "id": "q0068"}
+{"category": "capabilities", "question": "Hey, how do you work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0069"}
+{"category": "capabilities", "question": "So how do you work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0070"}
+{"category": "capabilities", "question": "So how do you work", "expected_intent": "capabilities", "known_hard": false, "id": "q0071"}
+{"category": "capabilities", "question": "so how do you work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0072"}
+{"category": "capabilities", "question": "hey, how does this app work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0073"}
+{"category": "capabilities", "question": "Hey, how does this app work", "expected_intent": "capabilities", "known_hard": false, "id": "q0074"}
+{"category": "capabilities", "question": "hey, how does this app work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0075"}
+{"category": "capabilities", "question": "So how does this app work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0076"}
+{"category": "capabilities", "question": "so how does this app work", "expected_intent": "capabilities", "known_hard": false, "id": "q0077"}
+{"category": "capabilities", "question": "So how does this app work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0078"}
+{"category": "capabilities", "question": "Hey, how does nameone work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0079"}
+{"category": "capabilities", "question": "Hey, how does nameone work", "expected_intent": "capabilities", "known_hard": false, "id": "q0080"}
+{"category": "capabilities", "question": "hey, how does nameone work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0081"}
+{"category": "capabilities", "question": "So how does nameone work?", "expected_intent": "capabilities", "known_hard": false, "id": "q0082"}
+{"category": "capabilities", "question": "so how does nameone work", "expected_intent": "capabilities", "known_hard": false, "id": "q0083"}
+{"category": "capabilities", "question": "so how does nameone work please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0084"}
+{"category": "capabilities", "question": "Hey, what kind of agent are you?", "expected_intent": "capabilities", "known_hard": false, "id": "q0085"}
+{"category": "capabilities", "question": "Hey, what kind of agent are you", "expected_intent": "capabilities", "known_hard": false, "id": "q0086"}
+{"category": "capabilities", "question": "hey, what kind of agent are you please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0087"}
+{"category": "capabilities", "question": "so what kind of agent are you?", "expected_intent": "capabilities", "known_hard": false, "id": "q0088"}
+{"category": "capabilities", "question": "So what kind of agent are you", "expected_intent": "capabilities", "known_hard": false, "id": "q0089"}
+{"category": "capabilities", "question": "So what kind of agent are you please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0090"}
+{"category": "capabilities", "question": "Hey, who are you?", "expected_intent": "capabilities", "known_hard": false, "id": "q0091"}
+{"category": "capabilities", "question": "hey, who are you", "expected_intent": "capabilities", "known_hard": false, "id": "q0092"}
+{"category": "capabilities", "question": "hey, who are you please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0093"}
+{"category": "capabilities", "question": "So who are you?", "expected_intent": "capabilities", "known_hard": false, "id": "q0094"}
+{"category": "capabilities", "question": "So who are you", "expected_intent": "capabilities", "known_hard": false, "id": "q0095"}
+{"category": "capabilities", "question": "So who are you please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0096"}
+{"category": "capabilities", "question": "hey, what are you?", "expected_intent": "capabilities", "known_hard": false, "id": "q0097"}
+{"category": "capabilities", "question": "hey, what are you", "expected_intent": "capabilities", "known_hard": false, "id": "q0098"}
+{"category": "capabilities", "question": "hey, what are you please?", "expected_intent": "capabilities", "known_hard": false, "id": "q0099"}
+{"category": "capabilities", "question": "so what are you?", "expected_intent": "capabilities", "known_hard": false, "id": "q0100"}
+{"category": "meta_product", "question": "How do i turn on dating introductions?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0101"}
+{"category": "meta_product", "question": "How do i turn on dating introductions", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0102"}
+{"category": "meta_product", "question": "quick question: how do i turn on dating introductions?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0103"}
+{"category": "meta_product", "question": "quick question: how do i turn on dating introductions", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0104"}
+{"category": "meta_product", "question": "Where is the recruiter contact setting?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0105"}
+{"category": "meta_product", "question": "where is the recruiter contact setting", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0106"}
+{"category": "meta_product", "question": "quick question: where is the recruiter contact setting?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0107"}
+{"category": "meta_product", "question": "Quick question: where is the recruiter contact setting", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0108"}
+{"category": "meta_product", "question": "How do i let recruiters contact me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0109"}
+{"category": "meta_product", "question": "How do i let recruiters contact me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0110"}
+{"category": "meta_product", "question": "Quick question: how do i let recruiters contact me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0111"}
+{"category": "meta_product", "question": "Quick question: how do i let recruiters contact me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0112"}
+{"category": "meta_product", "question": "can recruiters contact me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0113"}
+{"category": "meta_product", "question": "can recruiters contact me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0114"}
+{"category": "meta_product", "question": "quick question: can recruiters contact me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0115"}
+{"category": "meta_product", "question": "Quick question: can recruiters contact me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0116"}
+{"category": "meta_product", "question": "How many introductions can i send per day?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0117"}
+{"category": "meta_product", "question": "How many introductions can i send per day", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0118"}
+{"category": "meta_product", "question": "quick question: how many introductions can i send per day?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0119"}
+{"category": "meta_product", "question": "Quick question: how many introductions can i send per day", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0120"}
+{"category": "meta_product", "question": "Who can see my profile?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0121"}
+{"category": "meta_product", "question": "Who can see my profile", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0122"}
+{"category": "meta_product", "question": "Quick question: who can see my profile?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0123"}
+{"category": "meta_product", "question": "Quick question: who can see my profile", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0124"}
+{"category": "meta_product", "question": "What do other people see about me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0125"}
+{"category": "meta_product", "question": "what do other people see about me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0126"}
+{"category": "meta_product", "question": "Quick question: what do other people see about me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0127"}
+{"category": "meta_product", "question": "quick question: what do other people see about me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0128"}
+{"category": "meta_product", "question": "is nameone free?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0129"}
+{"category": "meta_product", "question": "Is nameone free", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0130"}
+{"category": "meta_product", "question": "quick question: is nameone free?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0131"}
+{"category": "meta_product", "question": "quick question: is nameone free", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0132"}
+{"category": "meta_product", "question": "how much does it cost?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0133"}
+{"category": "meta_product", "question": "how much does it cost", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0134"}
+{"category": "meta_product", "question": "quick question: how much does it cost?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0135"}
+{"category": "meta_product", "question": "Quick question: how much does it cost", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0136"}
+{"category": "meta_product", "question": "Can i delete my account?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0137"}
+{"category": "meta_product", "question": "Can i delete my account", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0138"}
+{"category": "meta_product", "question": "Quick question: can i delete my account?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0139"}
+{"category": "meta_product", "question": "Quick question: can i delete my account", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0140"}
+{"category": "meta_product", "question": "How do i export my data?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0141"}
+{"category": "meta_product", "question": "how do i export my data", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0142"}
+{"category": "meta_product", "question": "Quick question: how do i export my data?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0143"}
+{"category": "meta_product", "question": "quick question: how do i export my data", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0144"}
+{"category": "meta_product", "question": "Why do i need to verify my email?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0145"}
+{"category": "meta_product", "question": "Why do i need to verify my email", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0146"}
+{"category": "meta_product", "question": "quick question: why do i need to verify my email?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0147"}
+{"category": "meta_product", "question": "quick question: why do i need to verify my email", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0148"}
+{"category": "meta_product", "question": "what happens when someone declines my introduction?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0149"}
+{"category": "meta_product", "question": "what happens when someone declines my introduction", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0150"}
+{"category": "meta_product", "question": "Quick question: what happens when someone declines my introduction?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0151"}
+{"category": "meta_product", "question": "Quick question: what happens when someone declines my introduction", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0152"}
+{"category": "meta_product", "question": "can i talk to someone before accepting?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0153"}
+{"category": "meta_product", "question": "can i talk to someone before accepting", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0154"}
+{"category": "meta_product", "question": "quick question: can i talk to someone before accepting?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0155"}
+{"category": "meta_product", "question": "quick question: can i talk to someone before accepting", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0156"}
+{"category": "meta_product", "question": "How does the matching work?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0157"}
+{"category": "meta_product", "question": "how does the matching work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0158"}
+{"category": "meta_product", "question": "quick question: how does the matching work?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0159"}
+{"category": "meta_product", "question": "quick question: how does the matching work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0160"}
+{"category": "meta_product", "question": "Who sees my search?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0161"}
+{"category": "meta_product", "question": "who sees my search", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0162"}
+{"category": "meta_product", "question": "Quick question: who sees my search?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0163"}
+{"category": "meta_product", "question": "Quick question: who sees my search", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0164"}
+{"category": "meta_product", "question": "can someone see what i searched for?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0165"}
+{"category": "meta_product", "question": "can someone see what i searched for", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0166"}
+{"category": "meta_product", "question": "Quick question: can someone see what i searched for?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0167"}
+{"category": "meta_product", "question": "Quick question: can someone see what i searched for", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0168"}
+{"category": "meta_product", "question": "how do i block someone?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0169"}
+{"category": "meta_product", "question": "How do i block someone", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0170"}
+{"category": "meta_product", "question": "quick question: how do i block someone?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0171"}
+{"category": "meta_product", "question": "quick question: how do i block someone", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0172"}
+{"category": "meta_product", "question": "How do i report someone?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0173"}
+{"category": "meta_product", "question": "how do i report someone", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0174"}
+{"category": "meta_product", "question": "quick question: how do i report someone?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0175"}
+{"category": "meta_product", "question": "quick question: how do i report someone", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0176"}
+{"category": "meta_product", "question": "What is the daily introduction limit?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0177"}
+{"category": "meta_product", "question": "what is the daily introduction limit", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0178"}
+{"category": "meta_product", "question": "Quick question: what is the daily introduction limit?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0179"}
+{"category": "meta_product", "question": "Quick question: what is the daily introduction limit", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0180"}
+{"category": "meta_product", "question": "do i have to approve my profile before it is shared?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0181"}
+{"category": "meta_product", "question": "Do i have to approve my profile before it is shared", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0182"}
+{"category": "meta_product", "question": "Quick question: do i have to approve my profile before it is shared?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0183"}
+{"category": "meta_product", "question": "quick question: do i have to approve my profile before it is shared", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0184"}
+{"category": "meta_product", "question": "Can my agent send introductions without asking me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0185"}
+{"category": "meta_product", "question": "Can my agent send introductions without asking me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0186"}
+{"category": "meta_product", "question": "quick question: can my agent send introductions without asking me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0187"}
+{"category": "meta_product", "question": "quick question: can my agent send introductions without asking me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0188"}
+{"category": "meta_product", "question": "How do i change my profile picture?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0189"}
+{"category": "meta_product", "question": "How do i change my profile picture", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0190"}
+{"category": "meta_product", "question": "Quick question: how do i change my profile picture?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0191"}
+{"category": "meta_product", "question": "quick question: how do i change my profile picture", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0192"}
+{"category": "meta_product", "question": "what happens after we both accept?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0193"}
+{"category": "meta_product", "question": "what happens after we both accept", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0194"}
+{"category": "meta_product", "question": "Quick question: what happens after we both accept?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0195"}
+{"category": "meta_product", "question": "Quick question: what happens after we both accept", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0196"}
+{"category": "meta_product", "question": "is my profile private?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0197"}
+{"category": "meta_product", "question": "is my profile private", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0198"}
+{"category": "meta_product", "question": "quick question: is my profile private?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0199"}
+{"category": "meta_product", "question": "quick question: is my profile private", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0200"}
+{"category": "meta_product", "question": "can i undo a decline?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0201"}
+{"category": "meta_product", "question": "Can i undo a decline", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0202"}
+{"category": "meta_product", "question": "quick question: can i undo a decline?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0203"}
+{"category": "meta_product", "question": "Quick question: can i undo a decline", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0204"}
+{"category": "meta_product", "question": "how long until i can ask someone again after a decline?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0205"}
+{"category": "meta_product", "question": "how long until i can ask someone again after a decline", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0206"}
+{"category": "meta_product", "question": "Quick question: how long until i can ask someone again after a decline?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0207"}
+{"category": "meta_product", "question": "Quick question: how long until i can ask someone again after a decline", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0208"}
+{"category": "meta_product", "question": "What does auto-send do?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0209"}
+{"category": "meta_product", "question": "what does auto-send do", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0210"}
+{"category": "meta_product", "question": "Quick question: what does auto-send do?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0211"}
+{"category": "meta_product", "question": "quick question: what does auto-send do", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0212"}
+{"category": "meta_product", "question": "how do i turn off dating introductions?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0213"}
+{"category": "meta_product", "question": "How do i turn off dating introductions", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0214"}
+{"category": "meta_product", "question": "quick question: how do i turn off dating introductions?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0215"}
+{"category": "meta_product", "question": "Quick question: how do i turn off dating introductions", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0216"}
+{"category": "meta_product", "question": "How do i stop recruiters from contacting me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0217"}
+{"category": "meta_product", "question": "how do i stop recruiters from contacting me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0218"}
+{"category": "meta_product", "question": "quick question: how do i stop recruiters from contacting me?", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0219"}
+{"category": "meta_product", "question": "Quick question: how do i stop recruiters from contacting me", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0220"}
+{"category": "ask_memory", "question": "Hey, what do you know about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0221"}
+{"category": "ask_memory", "question": "Hey, what do you know about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0222"}
+{"category": "ask_memory", "question": "What do you know about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0223"}
+{"category": "ask_memory", "question": "what do you know about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0224"}
+{"category": "ask_memory", "question": "hey, show my profile?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0225"}
+{"category": "ask_memory", "question": "Hey, show my profile", "expected_intent": "ask_memory", "known_hard": false, "id": "q0226"}
+{"category": "ask_memory", "question": "show my profile?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0227"}
+{"category": "ask_memory", "question": "show my profile", "expected_intent": "ask_memory", "known_hard": false, "id": "q0228"}
+{"category": "ask_memory", "question": "Hey, what's in my profile?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0229"}
+{"category": "ask_memory", "question": "Hey, what's in my profile", "expected_intent": "ask_memory", "known_hard": false, "id": "q0230"}
+{"category": "ask_memory", "question": "What's in my profile?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0231"}
+{"category": "ask_memory", "question": "what's in my profile", "expected_intent": "ask_memory", "known_hard": false, "id": "q0232"}
+{"category": "ask_memory", "question": "hey, whats in my profile?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0233"}
+{"category": "ask_memory", "question": "hey, whats in my profile", "expected_intent": "ask_memory", "known_hard": false, "id": "q0234"}
+{"category": "ask_memory", "question": "whats in my profile?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0235"}
+{"category": "ask_memory", "question": "whats in my profile", "expected_intent": "ask_memory", "known_hard": false, "id": "q0236"}
+{"category": "ask_memory", "question": "Hey, what have you learned about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0237"}
+{"category": "ask_memory", "question": "Hey, what have you learned about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0238"}
+{"category": "ask_memory", "question": "What have you learned about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0239"}
+{"category": "ask_memory", "question": "what have you learned about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0240"}
+{"category": "ask_memory", "question": "hey, read my profile?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0241"}
+{"category": "ask_memory", "question": "hey, read my profile", "expected_intent": "ask_memory", "known_hard": false, "id": "q0242"}
+{"category": "ask_memory", "question": "read my profile?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0243"}
+{"category": "ask_memory", "question": "Read my profile", "expected_intent": "ask_memory", "known_hard": false, "id": "q0244"}
+{"category": "ask_memory", "question": "Hey, what do you remember about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0245"}
+{"category": "ask_memory", "question": "Hey, what do you remember about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0246"}
+{"category": "ask_memory", "question": "what do you remember about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0247"}
+{"category": "ask_memory", "question": "what do you remember about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0248"}
+{"category": "ask_memory", "question": "Hey, my memory?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0249"}
+{"category": "ask_memory", "question": "hey, my memory", "expected_intent": "ask_memory", "known_hard": false, "id": "q0250"}
+{"category": "ask_memory", "question": "My memory?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0251"}
+{"category": "ask_memory", "question": "my memory", "expected_intent": "ask_memory", "known_hard": false, "id": "q0252"}
+{"category": "ask_memory", "question": "hey, summarize what you know about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0253"}
+{"category": "ask_memory", "question": "hey, summarize what you know about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0254"}
+{"category": "ask_memory", "question": "summarize what you know about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0255"}
+{"category": "ask_memory", "question": "summarize what you know about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0256"}
+{"category": "ask_memory", "question": "Hey, tell me everything you know about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0257"}
+{"category": "ask_memory", "question": "hey, tell me everything you know about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0258"}
+{"category": "ask_memory", "question": "Tell me everything you know about me?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0259"}
+{"category": "ask_memory", "question": "tell me everything you know about me", "expected_intent": "ask_memory", "known_hard": false, "id": "q0260"}
+{"category": "ask_memory", "question": "hey, show me what you know?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0261"}
+{"category": "ask_memory", "question": "hey, show me what you know", "expected_intent": "ask_memory", "known_hard": false, "id": "q0262"}
+{"category": "ask_memory", "question": "show me what you know?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0263"}
+{"category": "ask_memory", "question": "Show me what you know", "expected_intent": "ask_memory", "known_hard": false, "id": "q0264"}
+{"category": "ask_memory", "question": "hey, what's my profile summary?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0265"}
+{"category": "ask_memory", "question": "Hey, what's my profile summary", "expected_intent": "ask_memory", "known_hard": false, "id": "q0266"}
+{"category": "ask_memory", "question": "what's my profile summary?", "expected_intent": "ask_memory", "known_hard": false, "id": "q0267"}
+{"category": "ask_memory", "question": "what's my profile summary", "expected_intent": "ask_memory", "known_hard": false, "id": "q0268"}
+{"category": "discover_peer", "question": "find me bouldering partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0269"}
+{"category": "discover_peer", "question": "find someone to go bouldering with", "expected_intent": "discover_people", "known_hard": false, "id": "q0270"}
+{"category": "discover_peer", "question": "i want to meet people into bouldering", "expected_intent": "discover_people", "known_hard": false, "id": "q0271"}
+{"category": "discover_peer", "question": "find me a bouldering buddy in London", "expected_intent": "discover_people", "known_hard": false, "id": "q0272"}
+{"category": "discover_peer", "question": "find me trail running partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0273"}
+{"category": "discover_peer", "question": "find someone to go trail running with", "expected_intent": "discover_people", "known_hard": false, "id": "q0274"}
+{"category": "discover_peer", "question": "i want to meet people into trail running", "expected_intent": "discover_people", "known_hard": false, "id": "q0275"}
+{"category": "discover_peer", "question": "find me a trail running buddy in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0276"}
+{"category": "discover_peer", "question": "find me chess partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0277"}
+{"category": "discover_peer", "question": "find someone to go chess with", "expected_intent": "discover_people", "known_hard": false, "id": "q0278"}
+{"category": "discover_peer", "question": "i want to meet people into chess", "expected_intent": "discover_people", "known_hard": false, "id": "q0279"}
+{"category": "discover_peer", "question": "find me a chess buddy in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0280"}
+{"category": "discover_peer", "question": "find me jazz piano partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0281"}
+{"category": "discover_peer", "question": "find someone to go jazz piano with", "expected_intent": "discover_people", "known_hard": false, "id": "q0282"}
+{"category": "discover_peer", "question": "i want to meet people into jazz piano", "expected_intent": "discover_people", "known_hard": false, "id": "q0283"}
+{"category": "discover_peer", "question": "find me a jazz piano buddy in Amsterdam", "expected_intent": "discover_people", "known_hard": false, "id": "q0284"}
+{"category": "discover_peer", "question": "find me photography partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0285"}
+{"category": "discover_peer", "question": "find someone to go photography with", "expected_intent": "discover_people", "known_hard": false, "id": "q0286"}
+{"category": "discover_peer", "question": "i want to meet people into photography", "expected_intent": "discover_people", "known_hard": false, "id": "q0287"}
+{"category": "discover_peer", "question": "find me a photography buddy in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0288"}
+{"category": "discover_peer", "question": "find me road cycling partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0289"}
+{"category": "discover_peer", "question": "find someone to go road cycling with", "expected_intent": "discover_people", "known_hard": false, "id": "q0290"}
+{"category": "discover_peer", "question": "i want to meet people into road cycling", "expected_intent": "discover_people", "known_hard": false, "id": "q0291"}
+{"category": "discover_peer", "question": "find me a road cycling buddy in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0292"}
+{"category": "discover_peer", "question": "find me pottery partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0293"}
+{"category": "discover_peer", "question": "find someone to go pottery with", "expected_intent": "discover_people", "known_hard": false, "id": "q0294"}
+{"category": "discover_peer", "question": "i want to meet people into pottery", "expected_intent": "discover_people", "known_hard": false, "id": "q0295"}
+{"category": "discover_peer", "question": "find me a pottery buddy in Amsterdam", "expected_intent": "discover_people", "known_hard": false, "id": "q0296"}
+{"category": "discover_peer", "question": "find me salsa dancing partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0297"}
+{"category": "discover_peer", "question": "find someone to go salsa dancing with", "expected_intent": "discover_people", "known_hard": false, "id": "q0298"}
+{"category": "discover_peer", "question": "i want to meet people into salsa dancing", "expected_intent": "discover_people", "known_hard": false, "id": "q0299"}
+{"category": "discover_peer", "question": "find me a salsa dancing buddy in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0300"}
+{"category": "discover_peer", "question": "find me woodworking partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0301"}
+{"category": "discover_peer", "question": "find someone to go woodworking with", "expected_intent": "discover_people", "known_hard": false, "id": "q0302"}
+{"category": "discover_peer", "question": "i want to meet people into woodworking", "expected_intent": "discover_people", "known_hard": false, "id": "q0303"}
+{"category": "discover_peer", "question": "find me a woodworking buddy in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0304"}
+{"category": "discover_peer", "question": "find me birdwatching partners", "expected_intent": "discover_people", "known_hard": false, "id": "q0305"}
+{"category": "discover_peer", "question": "find someone to go birdwatching with", "expected_intent": "discover_people", "known_hard": false, "id": "q0306"}
+{"category": "discover_peer", "question": "i want to meet people into birdwatching", "expected_intent": "discover_people", "known_hard": false, "id": "q0307"}
+{"category": "discover_peer", "question": "find me a birdwatching buddy in London", "expected_intent": "discover_people", "known_hard": false, "id": "q0308"}
+{"category": "discover_peer", "question": "introduce me to people interested in modular synths", "expected_intent": "discover_people", "known_hard": false, "id": "q0309"}
+{"category": "discover_peer", "question": "find people who love modular synths", "expected_intent": "discover_people", "known_hard": false, "id": "q0310"}
+{"category": "discover_peer", "question": "i'm looking to connect with modular synths people", "expected_intent": "discover_people", "known_hard": false, "id": "q0311"}
+{"category": "discover_peer", "question": "who should i meet that likes modular synths", "expected_intent": "discover_people", "known_hard": false, "id": "q0312"}
+{"category": "discover_peer", "question": "introduce me to people interested in climate tech", "expected_intent": "discover_people", "known_hard": false, "id": "q0313"}
+{"category": "discover_peer", "question": "find people who love climate tech", "expected_intent": "discover_people", "known_hard": false, "id": "q0314"}
+{"category": "discover_peer", "question": "i'm looking to connect with climate tech people", "expected_intent": "discover_people", "known_hard": false, "id": "q0315"}
+{"category": "discover_peer", "question": "who should i meet that likes climate tech", "expected_intent": "discover_people", "known_hard": false, "id": "q0316"}
+{"category": "discover_peer", "question": "introduce me to people interested in indie film", "expected_intent": "discover_people", "known_hard": false, "id": "q0317"}
+{"category": "discover_peer", "question": "find people who love indie film", "expected_intent": "discover_people", "known_hard": false, "id": "q0318"}
+{"category": "discover_peer", "question": "i'm looking to connect with indie film people", "expected_intent": "discover_people", "known_hard": false, "id": "q0319"}
+{"category": "discover_peer", "question": "who should i meet that likes indie film", "expected_intent": "discover_people", "known_hard": false, "id": "q0320"}
+{"category": "discover_peer", "question": "introduce me to people interested in sourdough baking", "expected_intent": "discover_people", "known_hard": false, "id": "q0321"}
+{"category": "discover_peer", "question": "find people who love sourdough baking", "expected_intent": "discover_people", "known_hard": false, "id": "q0322"}
+{"category": "discover_peer", "question": "i'm looking to connect with sourdough baking people", "expected_intent": "discover_people", "known_hard": false, "id": "q0323"}
+{"category": "discover_peer", "question": "who should i meet that likes sourdough baking", "expected_intent": "discover_people", "known_hard": false, "id": "q0324"}
+{"category": "discover_peer", "question": "introduce me to people interested in open source", "expected_intent": "discover_people", "known_hard": false, "id": "q0325"}
+{"category": "discover_peer", "question": "find people who love open source", "expected_intent": "discover_people", "known_hard": false, "id": "q0326"}
+{"category": "discover_peer", "question": "i'm looking to connect with open source people", "expected_intent": "discover_people", "known_hard": false, "id": "q0327"}
+{"category": "discover_peer", "question": "who should i meet that likes open source", "expected_intent": "discover_people", "known_hard": false, "id": "q0328"}
+{"category": "discover_peer", "question": "introduce me to people interested in mountain biking", "expected_intent": "discover_people", "known_hard": false, "id": "q0329"}
+{"category": "discover_peer", "question": "find people who love mountain biking", "expected_intent": "discover_people", "known_hard": false, "id": "q0330"}
+{"category": "discover_peer", "question": "i'm looking to connect with mountain biking people", "expected_intent": "discover_people", "known_hard": false, "id": "q0331"}
+{"category": "discover_peer", "question": "who should i meet that likes mountain biking", "expected_intent": "discover_people", "known_hard": false, "id": "q0332"}
+{"category": "discover_peer", "question": "introduce me to people interested in poetry", "expected_intent": "discover_people", "known_hard": false, "id": "q0333"}
+{"category": "discover_peer", "question": "find people who love poetry", "expected_intent": "discover_people", "known_hard": false, "id": "q0334"}
+{"category": "discover_peer", "question": "i'm looking to connect with poetry people", "expected_intent": "discover_people", "known_hard": false, "id": "q0335"}
+{"category": "discover_peer", "question": "who should i meet that likes poetry", "expected_intent": "discover_people", "known_hard": false, "id": "q0336"}
+{"category": "discover_peer", "question": "introduce me to people interested in astrophotography", "expected_intent": "discover_people", "known_hard": false, "id": "q0337"}
+{"category": "discover_peer", "question": "find people who love astrophotography", "expected_intent": "discover_people", "known_hard": false, "id": "q0338"}
+{"category": "discover_peer", "question": "i'm looking to connect with astrophotography people", "expected_intent": "discover_people", "known_hard": false, "id": "q0339"}
+{"category": "discover_peer", "question": "who should i meet that likes astrophotography", "expected_intent": "discover_people", "known_hard": false, "id": "q0340"}
+{"category": "discover_peer", "question": "find me bouldering partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0341"}
+{"category": "discover_peer", "question": "i want to meet bouldering people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0342"}
+{"category": "discover_peer", "question": "find me bouldering partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0343"}
+{"category": "discover_peer", "question": "i want to meet bouldering people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0344"}
+{"category": "discover_peer", "question": "find me bouldering partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0345"}
+{"category": "discover_peer", "question": "i want to meet bouldering people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0346"}
+{"category": "discover_peer", "question": "find me bouldering partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0347"}
+{"category": "discover_peer", "question": "i want to meet bouldering people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0348"}
+{"category": "discover_peer", "question": "find me trail running partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0349"}
+{"category": "discover_peer", "question": "i want to meet trail running people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0350"}
+{"category": "discover_peer", "question": "find me trail running partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0351"}
+{"category": "discover_peer", "question": "i want to meet trail running people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0352"}
+{"category": "discover_peer", "question": "find me trail running partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0353"}
+{"category": "discover_peer", "question": "i want to meet trail running people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0354"}
+{"category": "discover_peer", "question": "find me trail running partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0355"}
+{"category": "discover_peer", "question": "i want to meet trail running people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0356"}
+{"category": "discover_peer", "question": "find me chess partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0357"}
+{"category": "discover_peer", "question": "i want to meet chess people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0358"}
+{"category": "discover_peer", "question": "find me chess partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0359"}
+{"category": "discover_peer", "question": "i want to meet chess people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0360"}
+{"category": "discover_peer", "question": "find me chess partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0361"}
+{"category": "discover_peer", "question": "i want to meet chess people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0362"}
+{"category": "discover_peer", "question": "find me chess partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0363"}
+{"category": "discover_peer", "question": "i want to meet chess people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0364"}
+{"category": "discover_peer", "question": "find me jazz piano partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0365"}
+{"category": "discover_peer", "question": "i want to meet jazz piano people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0366"}
+{"category": "discover_peer", "question": "find me jazz piano partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0367"}
+{"category": "discover_peer", "question": "i want to meet jazz piano people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0368"}
+{"category": "discover_peer", "question": "find me jazz piano partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0369"}
+{"category": "discover_peer", "question": "i want to meet jazz piano people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0370"}
+{"category": "discover_peer", "question": "find me jazz piano partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0371"}
+{"category": "discover_peer", "question": "i want to meet jazz piano people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0372"}
+{"category": "discover_peer", "question": "find me photography partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0373"}
+{"category": "discover_peer", "question": "i want to meet photography people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0374"}
+{"category": "discover_peer", "question": "find me photography partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0375"}
+{"category": "discover_peer", "question": "i want to meet photography people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0376"}
+{"category": "discover_peer", "question": "find me photography partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0377"}
+{"category": "discover_peer", "question": "i want to meet photography people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0378"}
+{"category": "discover_peer", "question": "find me photography partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0379"}
+{"category": "discover_peer", "question": "i want to meet photography people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0380"}
+{"category": "discover_peer", "question": "find me road cycling partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0381"}
+{"category": "discover_peer", "question": "i want to meet road cycling people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0382"}
+{"category": "discover_peer", "question": "find me road cycling partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0383"}
+{"category": "discover_peer", "question": "i want to meet road cycling people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0384"}
+{"category": "discover_peer", "question": "find me road cycling partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0385"}
+{"category": "discover_peer", "question": "i want to meet road cycling people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0386"}
+{"category": "discover_peer", "question": "find me road cycling partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0387"}
+{"category": "discover_peer", "question": "i want to meet road cycling people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0388"}
+{"category": "discover_peer", "question": "find me pottery partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0389"}
+{"category": "discover_peer", "question": "i want to meet pottery people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0390"}
+{"category": "discover_peer", "question": "find me pottery partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0391"}
+{"category": "discover_peer", "question": "i want to meet pottery people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0392"}
+{"category": "discover_peer", "question": "find me pottery partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0393"}
+{"category": "discover_peer", "question": "i want to meet pottery people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0394"}
+{"category": "discover_peer", "question": "find me pottery partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0395"}
+{"category": "discover_peer", "question": "i want to meet pottery people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0396"}
+{"category": "discover_peer", "question": "find me salsa dancing partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0397"}
+{"category": "discover_peer", "question": "i want to meet salsa dancing people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0398"}
+{"category": "discover_peer", "question": "find me salsa dancing partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0399"}
+{"category": "discover_peer", "question": "i want to meet salsa dancing people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0400"}
+{"category": "discover_peer", "question": "find me salsa dancing partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0401"}
+{"category": "discover_peer", "question": "i want to meet salsa dancing people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0402"}
+{"category": "discover_peer", "question": "find me salsa dancing partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0403"}
+{"category": "discover_peer", "question": "i want to meet salsa dancing people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0404"}
+{"category": "discover_peer", "question": "find me woodworking partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0405"}
+{"category": "discover_peer", "question": "i want to meet woodworking people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0406"}
+{"category": "discover_peer", "question": "find me woodworking partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0407"}
+{"category": "discover_peer", "question": "i want to meet woodworking people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0408"}
+{"category": "discover_peer", "question": "find me woodworking partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0409"}
+{"category": "discover_peer", "question": "i want to meet woodworking people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0410"}
+{"category": "discover_peer", "question": "find me woodworking partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0411"}
+{"category": "discover_peer", "question": "i want to meet woodworking people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0412"}
+{"category": "discover_peer", "question": "find me birdwatching partners in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0413"}
+{"category": "discover_peer", "question": "i want to meet birdwatching people in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0414"}
+{"category": "discover_peer", "question": "find me birdwatching partners in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0415"}
+{"category": "discover_peer", "question": "i want to meet birdwatching people in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0416"}
+{"category": "discover_peer", "question": "find me birdwatching partners in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0417"}
+{"category": "discover_peer", "question": "i want to meet birdwatching people in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0418"}
+{"category": "discover_peer", "question": "find me birdwatching partners in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0419"}
+{"category": "discover_peer", "question": "i want to meet birdwatching people in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0420"}
+{"category": "discover_dating", "question": "find me a date in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0421"}
+{"category": "discover_dating", "question": "i want to meet women in Berlin for dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0422"}
+{"category": "discover_dating", "question": "introduce me to men in Berlin who want a relationship", "expected_intent": "discover_people", "known_hard": false, "id": "q0423"}
+{"category": "discover_dating", "question": "looking to meet someone special in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0424"}
+{"category": "discover_dating", "question": "find me a date in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0425"}
+{"category": "discover_dating", "question": "i want to meet women in Toronto for dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0426"}
+{"category": "discover_dating", "question": "introduce me to men in Toronto who want a relationship", "expected_intent": "discover_people", "known_hard": false, "id": "q0427"}
+{"category": "discover_dating", "question": "looking to meet someone special in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0428"}
+{"category": "discover_dating", "question": "find me a date in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0429"}
+{"category": "discover_dating", "question": "i want to meet women in Lisbon for dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0430"}
+{"category": "discover_dating", "question": "introduce me to men in Lisbon who want a relationship", "expected_intent": "discover_people", "known_hard": false, "id": "q0431"}
+{"category": "discover_dating", "question": "looking to meet someone special in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0432"}
+{"category": "discover_dating", "question": "find me a date in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0433"}
+{"category": "discover_dating", "question": "i want to meet women in Austin for dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0434"}
+{"category": "discover_dating", "question": "introduce me to men in Austin who want a relationship", "expected_intent": "discover_people", "known_hard": false, "id": "q0435"}
+{"category": "discover_dating", "question": "looking to meet someone special in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0436"}
+{"category": "discover_dating", "question": "find me a date in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0437"}
+{"category": "discover_dating", "question": "i want to meet women in Zurich for dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0438"}
+{"category": "discover_dating", "question": "introduce me to men in Zurich who want a relationship", "expected_intent": "discover_people", "known_hard": false, "id": "q0439"}
+{"category": "discover_dating", "question": "looking to meet someone special in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0440"}
+{"category": "discover_dating", "question": "find me a date in London", "expected_intent": "discover_people", "known_hard": false, "id": "q0441"}
+{"category": "discover_dating", "question": "i want to meet women in London for dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0442"}
+{"category": "discover_dating", "question": "introduce me to men in London who want a relationship", "expected_intent": "discover_people", "known_hard": false, "id": "q0443"}
+{"category": "discover_dating", "question": "looking to meet someone special in London", "expected_intent": "discover_people", "known_hard": false, "id": "q0444"}
+{"category": "discover_dating", "question": "find me a date in Amsterdam", "expected_intent": "discover_people", "known_hard": false, "id": "q0445"}
+{"category": "discover_dating", "question": "i want to meet women in Amsterdam for dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0446"}
+{"category": "discover_dating", "question": "introduce me to men in Amsterdam who want a relationship", "expected_intent": "discover_people", "known_hard": false, "id": "q0447"}
+{"category": "discover_dating", "question": "looking to meet someone special in Amsterdam", "expected_intent": "discover_people", "known_hard": false, "id": "q0448"}
+{"category": "discover_dating", "question": "find me a date in Denver", "expected_intent": "discover_people", "known_hard": false, "id": "q0449"}
+{"category": "discover_dating", "question": "i want to meet women in Denver for dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0450"}
+{"category": "discover_dating", "question": "introduce me to men in Denver who want a relationship", "expected_intent": "discover_people", "known_hard": false, "id": "q0451"}
+{"category": "discover_dating", "question": "looking to meet someone special in Denver", "expected_intent": "discover_people", "known_hard": false, "id": "q0452"}
+{"category": "discover_dating", "question": "find me a girlfriend", "expected_intent": "discover_people", "known_hard": false, "id": "q0453"}
+{"category": "discover_dating", "question": "find me a boyfriend", "expected_intent": "discover_people", "known_hard": false, "id": "q0454"}
+{"category": "discover_dating", "question": "i want a romantic partner", "expected_intent": "discover_people", "known_hard": false, "id": "q0455"}
+{"category": "discover_dating", "question": "set me up with someone", "expected_intent": "discover_people", "known_hard": false, "id": "q0456"}
+{"category": "discover_dating", "question": "find singles near me interested in dating", "expected_intent": "discover_people", "known_hard": false, "id": "q0457"}
+{"category": "discover_dating", "question": "find me women to date in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0458"}
+{"category": "discover_dating", "question": "find me women to date in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0459"}
+{"category": "discover_dating", "question": "find me women to date in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0460"}
+{"category": "discover_dating", "question": "find me women to date in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0461"}
+{"category": "discover_dating", "question": "find me women to date in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0462"}
+{"category": "discover_dating", "question": "find me women to date in London", "expected_intent": "discover_people", "known_hard": false, "id": "q0463"}
+{"category": "discover_dating", "question": "find me women to date in Amsterdam", "expected_intent": "discover_people", "known_hard": false, "id": "q0464"}
+{"category": "discover_dating", "question": "find me women to date in Denver", "expected_intent": "discover_people", "known_hard": false, "id": "q0465"}
+{"category": "discover_dating", "question": "find me men to date in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0466"}
+{"category": "discover_dating", "question": "find me men to date in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0467"}
+{"category": "discover_dating", "question": "find me men to date in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0468"}
+{"category": "discover_dating", "question": "find me men to date in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0469"}
+{"category": "discover_dating", "question": "find me men to date in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0470"}
+{"category": "discover_dating", "question": "find me men to date in London", "expected_intent": "discover_people", "known_hard": false, "id": "q0471"}
+{"category": "discover_dating", "question": "find me men to date in Amsterdam", "expected_intent": "discover_people", "known_hard": false, "id": "q0472"}
+{"category": "discover_dating", "question": "find me men to date in Denver", "expected_intent": "discover_people", "known_hard": false, "id": "q0473"}
+{"category": "discover_hiring_job", "question": "find jobs for me", "expected_intent": "discover_people", "known_hard": false, "id": "q0474"}
+{"category": "discover_hiring_job", "question": "so can you find jobs for me?", "expected_intent": "discover_people", "known_hard": false, "id": "q0475"}
+{"category": "discover_hiring_job", "question": "can you find jobs for me", "expected_intent": "discover_people", "known_hard": false, "id": "q0476"}
+{"category": "discover_hiring_job", "question": "find me a job", "expected_intent": "discover_people", "known_hard": false, "id": "q0477"}
+{"category": "discover_hiring_job", "question": "find a job for me in tech", "expected_intent": "discover_people", "known_hard": false, "id": "q0478"}
+{"category": "discover_hiring_job", "question": "find me a job as a rust engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0479"}
+{"category": "discover_hiring_job", "question": "i'm looking for a job as a rust engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0480"}
+{"category": "discover_hiring_job", "question": "looking for work as a rust engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0481"}
+{"category": "discover_hiring_job", "question": "find jobs for a rust engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0482"}
+{"category": "discover_hiring_job", "question": "find me a job as a product designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0483"}
+{"category": "discover_hiring_job", "question": "i'm looking for a job as a product designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0484"}
+{"category": "discover_hiring_job", "question": "looking for work as a product designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0485"}
+{"category": "discover_hiring_job", "question": "find jobs for a product designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0486"}
+{"category": "discover_hiring_job", "question": "find me a job as a backend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0487"}
+{"category": "discover_hiring_job", "question": "i'm looking for a job as a backend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0488"}
+{"category": "discover_hiring_job", "question": "looking for work as a backend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0489"}
+{"category": "discover_hiring_job", "question": "find jobs for a backend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0490"}
+{"category": "discover_hiring_job", "question": "find me a job as a data scientist", "expected_intent": "discover_people", "known_hard": false, "id": "q0491"}
+{"category": "discover_hiring_job", "question": "i'm looking for a job as a data scientist", "expected_intent": "discover_people", "known_hard": false, "id": "q0492"}
+{"category": "discover_hiring_job", "question": "looking for work as a data scientist", "expected_intent": "discover_people", "known_hard": false, "id": "q0493"}
+{"category": "discover_hiring_job", "question": "find jobs for a data scientist", "expected_intent": "discover_people", "known_hard": false, "id": "q0494"}
+{"category": "discover_hiring_job", "question": "find me a job as a frontend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0495"}
+{"category": "discover_hiring_job", "question": "i'm looking for a job as a frontend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0496"}
+{"category": "discover_hiring_job", "question": "looking for work as a frontend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0497"}
+{"category": "discover_hiring_job", "question": "find jobs for a frontend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0498"}
+{"category": "discover_hiring_job", "question": "find me a job as a devops engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0499"}
+{"category": "discover_hiring_job", "question": "i'm looking for a job as a devops engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0500"}
+{"category": "discover_hiring_job", "question": "looking for work as a devops engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0501"}
+{"category": "discover_hiring_job", "question": "find jobs for a devops engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0502"}
+{"category": "discover_hiring_job", "question": "find me a job as a ml engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0503"}
+{"category": "discover_hiring_job", "question": "i'm looking for a job as a ml engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0504"}
+{"category": "discover_hiring_job", "question": "looking for work as a ml engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0505"}
+{"category": "discover_hiring_job", "question": "find jobs for a ml engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0506"}
+{"category": "discover_hiring_job", "question": "find me a job as a garden designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0507"}
+{"category": "discover_hiring_job", "question": "i'm looking for a job as a garden designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0508"}
+{"category": "discover_hiring_job", "question": "looking for work as a garden designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0509"}
+{"category": "discover_hiring_job", "question": "find jobs for a garden designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0510"}
+{"category": "discover_hiring_job", "question": "find me a job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0511"}
+{"category": "discover_hiring_job", "question": "looking for jobs in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0512"}
+{"category": "discover_hiring_job", "question": "find me a job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0513"}
+{"category": "discover_hiring_job", "question": "looking for jobs in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0514"}
+{"category": "discover_hiring_job", "question": "find me a job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0515"}
+{"category": "discover_hiring_job", "question": "looking for jobs in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0516"}
+{"category": "discover_hiring_job", "question": "find me a job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0517"}
+{"category": "discover_hiring_job", "question": "looking for jobs in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0518"}
+{"category": "discover_hiring_job", "question": "find me a job in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0519"}
+{"category": "discover_hiring_job", "question": "looking for jobs in Zurich", "expected_intent": "discover_people", "known_hard": false, "id": "q0520"}
+{"category": "discover_hiring_job", "question": "find me a job in London", "expected_intent": "discover_people", "known_hard": false, "id": "q0521"}
+{"category": "discover_hiring_job", "question": "looking for jobs in London", "expected_intent": "discover_people", "known_hard": false, "id": "q0522"}
+{"category": "discover_hiring_job", "question": "find me a job in Amsterdam", "expected_intent": "discover_people", "known_hard": false, "id": "q0523"}
+{"category": "discover_hiring_job", "question": "looking for jobs in Amsterdam", "expected_intent": "discover_people", "known_hard": false, "id": "q0524"}
+{"category": "discover_hiring_job", "question": "find me a job in Denver", "expected_intent": "discover_people", "known_hard": false, "id": "q0525"}
+{"category": "discover_hiring_job", "question": "looking for jobs in Denver", "expected_intent": "discover_people", "known_hard": false, "id": "q0526"}
+{"category": "discover_hiring_job", "question": "find me a rust engineer job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0527"}
+{"category": "discover_hiring_job", "question": "find me a rust engineer job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0528"}
+{"category": "discover_hiring_job", "question": "find me a rust engineer job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0529"}
+{"category": "discover_hiring_job", "question": "find me a rust engineer job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0530"}
+{"category": "discover_hiring_job", "question": "find me a product designer job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0531"}
+{"category": "discover_hiring_job", "question": "find me a product designer job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0532"}
+{"category": "discover_hiring_job", "question": "find me a product designer job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0533"}
+{"category": "discover_hiring_job", "question": "find me a product designer job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0534"}
+{"category": "discover_hiring_job", "question": "find me a backend developer job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0535"}
+{"category": "discover_hiring_job", "question": "find me a backend developer job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0536"}
+{"category": "discover_hiring_job", "question": "find me a backend developer job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0537"}
+{"category": "discover_hiring_job", "question": "find me a backend developer job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0538"}
+{"category": "discover_hiring_job", "question": "find me a data scientist job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0539"}
+{"category": "discover_hiring_job", "question": "find me a data scientist job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0540"}
+{"category": "discover_hiring_job", "question": "find me a data scientist job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0541"}
+{"category": "discover_hiring_job", "question": "find me a data scientist job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0542"}
+{"category": "discover_hiring_job", "question": "find me a frontend developer job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0543"}
+{"category": "discover_hiring_job", "question": "find me a frontend developer job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0544"}
+{"category": "discover_hiring_job", "question": "find me a frontend developer job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0545"}
+{"category": "discover_hiring_job", "question": "find me a frontend developer job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0546"}
+{"category": "discover_hiring_job", "question": "find me a devops engineer job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0547"}
+{"category": "discover_hiring_job", "question": "find me a devops engineer job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0548"}
+{"category": "discover_hiring_job", "question": "find me a devops engineer job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0549"}
+{"category": "discover_hiring_job", "question": "find me a devops engineer job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0550"}
+{"category": "discover_hiring_job", "question": "find me a ml engineer job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0551"}
+{"category": "discover_hiring_job", "question": "find me a ml engineer job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0552"}
+{"category": "discover_hiring_job", "question": "find me a ml engineer job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0553"}
+{"category": "discover_hiring_job", "question": "find me a ml engineer job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0554"}
+{"category": "discover_hiring_job", "question": "find me a garden designer job in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0555"}
+{"category": "discover_hiring_job", "question": "find me a garden designer job in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0556"}
+{"category": "discover_hiring_job", "question": "find me a garden designer job in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0557"}
+{"category": "discover_hiring_job", "question": "find me a garden designer job in Austin", "expected_intent": "discover_people", "known_hard": false, "id": "q0558"}
+{"category": "discover_hiring_candidate", "question": "find candidates for a rust engineer role", "expected_intent": "discover_people", "known_hard": false, "id": "q0559"}
+{"category": "discover_hiring_candidate", "question": "find me a rust engineer to hire", "expected_intent": "discover_people", "known_hard": false, "id": "q0560"}
+{"category": "discover_hiring_candidate", "question": "i need to hire a rust engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0561"}
+{"category": "discover_hiring_candidate", "question": "search for candidates with rust engineer experience", "expected_intent": "discover_people", "known_hard": false, "id": "q0562"}
+{"category": "discover_hiring_candidate", "question": "find candidates for a product designer role", "expected_intent": "discover_people", "known_hard": false, "id": "q0563"}
+{"category": "discover_hiring_candidate", "question": "find me a product designer to hire", "expected_intent": "discover_people", "known_hard": false, "id": "q0564"}
+{"category": "discover_hiring_candidate", "question": "i need to hire a product designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0565"}
+{"category": "discover_hiring_candidate", "question": "search for candidates with product designer experience", "expected_intent": "discover_people", "known_hard": false, "id": "q0566"}
+{"category": "discover_hiring_candidate", "question": "find candidates for a backend developer role", "expected_intent": "discover_people", "known_hard": false, "id": "q0567"}
+{"category": "discover_hiring_candidate", "question": "find me a backend developer to hire", "expected_intent": "discover_people", "known_hard": false, "id": "q0568"}
+{"category": "discover_hiring_candidate", "question": "i need to hire a backend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0569"}
+{"category": "discover_hiring_candidate", "question": "search for candidates with backend developer experience", "expected_intent": "discover_people", "known_hard": false, "id": "q0570"}
+{"category": "discover_hiring_candidate", "question": "find candidates for a data scientist role", "expected_intent": "discover_people", "known_hard": false, "id": "q0571"}
+{"category": "discover_hiring_candidate", "question": "find me a data scientist to hire", "expected_intent": "discover_people", "known_hard": false, "id": "q0572"}
+{"category": "discover_hiring_candidate", "question": "i need to hire a data scientist", "expected_intent": "discover_people", "known_hard": false, "id": "q0573"}
+{"category": "discover_hiring_candidate", "question": "search for candidates with data scientist experience", "expected_intent": "discover_people", "known_hard": false, "id": "q0574"}
+{"category": "discover_hiring_candidate", "question": "find candidates for a frontend developer role", "expected_intent": "discover_people", "known_hard": false, "id": "q0575"}
+{"category": "discover_hiring_candidate", "question": "find me a frontend developer to hire", "expected_intent": "discover_people", "known_hard": false, "id": "q0576"}
+{"category": "discover_hiring_candidate", "question": "i need to hire a frontend developer", "expected_intent": "discover_people", "known_hard": false, "id": "q0577"}
+{"category": "discover_hiring_candidate", "question": "search for candidates with frontend developer experience", "expected_intent": "discover_people", "known_hard": false, "id": "q0578"}
+{"category": "discover_hiring_candidate", "question": "find candidates for a devops engineer role", "expected_intent": "discover_people", "known_hard": false, "id": "q0579"}
+{"category": "discover_hiring_candidate", "question": "find me a devops engineer to hire", "expected_intent": "discover_people", "known_hard": false, "id": "q0580"}
+{"category": "discover_hiring_candidate", "question": "i need to hire a devops engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0581"}
+{"category": "discover_hiring_candidate", "question": "search for candidates with devops engineer experience", "expected_intent": "discover_people", "known_hard": false, "id": "q0582"}
+{"category": "discover_hiring_candidate", "question": "find candidates for a ml engineer role", "expected_intent": "discover_people", "known_hard": false, "id": "q0583"}
+{"category": "discover_hiring_candidate", "question": "find me a ml engineer to hire", "expected_intent": "discover_people", "known_hard": false, "id": "q0584"}
+{"category": "discover_hiring_candidate", "question": "i need to hire a ml engineer", "expected_intent": "discover_people", "known_hard": false, "id": "q0585"}
+{"category": "discover_hiring_candidate", "question": "search for candidates with ml engineer experience", "expected_intent": "discover_people", "known_hard": false, "id": "q0586"}
+{"category": "discover_hiring_candidate", "question": "find candidates for a garden designer role", "expected_intent": "discover_people", "known_hard": false, "id": "q0587"}
+{"category": "discover_hiring_candidate", "question": "find me a garden designer to hire", "expected_intent": "discover_people", "known_hard": false, "id": "q0588"}
+{"category": "discover_hiring_candidate", "question": "i need to hire a garden designer", "expected_intent": "discover_people", "known_hard": false, "id": "q0589"}
+{"category": "discover_hiring_candidate", "question": "search for candidates with garden designer experience", "expected_intent": "discover_people", "known_hard": false, "id": "q0590"}
+{"category": "discover_hiring_candidate", "question": "find me someone to hire for our startup", "expected_intent": "discover_people", "known_hard": false, "id": "q0591"}
+{"category": "discover_hiring_candidate", "question": "who should we interview for the backend role", "expected_intent": "discover_people", "known_hard": false, "id": "q0592"}
+{"category": "discover_hiring_candidate", "question": "find candidates for an open position", "expected_intent": "discover_people", "known_hard": false, "id": "q0593"}
+{"category": "discover_cofounder", "question": "find me a cofounder with technical skills", "expected_intent": "discover_people", "known_hard": false, "id": "q0594"}
+{"category": "discover_cofounder", "question": "introduce me to a technical co-founder", "expected_intent": "discover_people", "known_hard": false, "id": "q0595"}
+{"category": "discover_cofounder", "question": "i need a cofounder to build a startup with", "expected_intent": "discover_people", "known_hard": false, "id": "q0596"}
+{"category": "discover_cofounder", "question": "find a business partner to build a company with", "expected_intent": "discover_people", "known_hard": false, "id": "q0597"}
+{"category": "discover_cofounder", "question": "find me a cofounder with business skills", "expected_intent": "discover_people", "known_hard": false, "id": "q0598"}
+{"category": "discover_cofounder", "question": "introduce me to a business co-founder", "expected_intent": "discover_people", "known_hard": false, "id": "q0599"}
+{"category": "discover_cofounder", "question": "find me a cofounder with design skills", "expected_intent": "discover_people", "known_hard": false, "id": "q0600"}
+{"category": "discover_cofounder", "question": "introduce me to a design co-founder", "expected_intent": "discover_people", "known_hard": false, "id": "q0601"}
+{"category": "discover_cofounder", "question": "find me a cofounder with go-to-market skills", "expected_intent": "discover_people", "known_hard": false, "id": "q0602"}
+{"category": "discover_cofounder", "question": "introduce me to a go-to-market co-founder", "expected_intent": "discover_people", "known_hard": false, "id": "q0603"}
+{"category": "discover_cofounder", "question": "find me a cofounder with product skills", "expected_intent": "discover_people", "known_hard": false, "id": "q0604"}
+{"category": "discover_cofounder", "question": "introduce me to a product co-founder", "expected_intent": "discover_people", "known_hard": false, "id": "q0605"}
+{"category": "discover_cofounder", "question": "looking for a co-founder for my startup", "expected_intent": "discover_people", "known_hard": false, "id": "q0606"}
+{"category": "discover_cofounder", "question": "find me a founding partner", "expected_intent": "discover_people", "known_hard": false, "id": "q0607"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for bouldering", "expected_intent": "discover_people", "known_hard": false, "id": "q0608"}
+{"category": "discover_collaboration", "question": "find a training partner for bouldering", "expected_intent": "discover_people", "known_hard": false, "id": "q0609"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for trail running", "expected_intent": "discover_people", "known_hard": false, "id": "q0610"}
+{"category": "discover_collaboration", "question": "find a training partner for trail running", "expected_intent": "discover_people", "known_hard": false, "id": "q0611"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for chess", "expected_intent": "discover_people", "known_hard": false, "id": "q0612"}
+{"category": "discover_collaboration", "question": "find a training partner for chess", "expected_intent": "discover_people", "known_hard": false, "id": "q0613"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for jazz piano", "expected_intent": "discover_people", "known_hard": false, "id": "q0614"}
+{"category": "discover_collaboration", "question": "find a training partner for jazz piano", "expected_intent": "discover_people", "known_hard": false, "id": "q0615"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for photography", "expected_intent": "discover_people", "known_hard": false, "id": "q0616"}
+{"category": "discover_collaboration", "question": "find a training partner for photography", "expected_intent": "discover_people", "known_hard": false, "id": "q0617"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for road cycling", "expected_intent": "discover_people", "known_hard": false, "id": "q0618"}
+{"category": "discover_collaboration", "question": "find a training partner for road cycling", "expected_intent": "discover_people", "known_hard": false, "id": "q0619"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for pottery", "expected_intent": "discover_people", "known_hard": false, "id": "q0620"}
+{"category": "discover_collaboration", "question": "find a training partner for pottery", "expected_intent": "discover_people", "known_hard": false, "id": "q0621"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for salsa dancing", "expected_intent": "discover_people", "known_hard": false, "id": "q0622"}
+{"category": "discover_collaboration", "question": "find a training partner for salsa dancing", "expected_intent": "discover_people", "known_hard": false, "id": "q0623"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for woodworking", "expected_intent": "discover_people", "known_hard": false, "id": "q0624"}
+{"category": "discover_collaboration", "question": "find a training partner for woodworking", "expected_intent": "discover_people", "known_hard": false, "id": "q0625"}
+{"category": "discover_collaboration", "question": "find me a sparring partner for birdwatching", "expected_intent": "discover_people", "known_hard": false, "id": "q0626"}
+{"category": "discover_collaboration", "question": "find a training partner for birdwatching", "expected_intent": "discover_people", "known_hard": false, "id": "q0627"}
+{"category": "discover_collaboration", "question": "find a jam partner", "expected_intent": "discover_people", "known_hard": false, "id": "q0628"}
+{"category": "discover_collaboration", "question": "find people to build a project together", "expected_intent": "discover_people", "known_hard": false, "id": "q0629"}
+{"category": "discover_collaboration", "question": "looking for a writing partner", "expected_intent": "discover_people", "known_hard": false, "id": "q0630"}
+{"category": "discover_collaboration", "question": "find a music partner to play with", "expected_intent": "discover_people", "known_hard": false, "id": "q0631"}
+{"category": "discover_collaboration", "question": "i want to collaborate with someone on a side project", "expected_intent": "discover_people", "known_hard": false, "id": "q0632"}
+{"category": "discover_collaboration", "question": "find project partners for a hackathon", "expected_intent": "discover_people", "known_hard": false, "id": "q0633"}
+{"category": "discover_collaboration", "question": "find a sparring partner for bouldering in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0634"}
+{"category": "discover_collaboration", "question": "find a sparring partner for bouldering in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0635"}
+{"category": "discover_collaboration", "question": "find a sparring partner for bouldering in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0636"}
+{"category": "discover_collaboration", "question": "find a sparring partner for trail running in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0637"}
+{"category": "discover_collaboration", "question": "find a sparring partner for trail running in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0638"}
+{"category": "discover_collaboration", "question": "find a sparring partner for trail running in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0639"}
+{"category": "discover_collaboration", "question": "find a sparring partner for chess in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0640"}
+{"category": "discover_collaboration", "question": "find a sparring partner for chess in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0641"}
+{"category": "discover_collaboration", "question": "find a sparring partner for chess in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0642"}
+{"category": "discover_collaboration", "question": "find a sparring partner for jazz piano in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0643"}
+{"category": "discover_collaboration", "question": "find a sparring partner for jazz piano in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0644"}
+{"category": "discover_collaboration", "question": "find a sparring partner for jazz piano in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0645"}
+{"category": "discover_collaboration", "question": "find a sparring partner for photography in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0646"}
+{"category": "discover_collaboration", "question": "find a sparring partner for photography in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0647"}
+{"category": "discover_collaboration", "question": "find a sparring partner for photography in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0648"}
+{"category": "discover_collaboration", "question": "find a sparring partner for road cycling in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0649"}
+{"category": "discover_collaboration", "question": "find a sparring partner for road cycling in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0650"}
+{"category": "discover_collaboration", "question": "find a sparring partner for road cycling in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0651"}
+{"category": "discover_collaboration", "question": "find a sparring partner for pottery in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0652"}
+{"category": "discover_collaboration", "question": "find a sparring partner for pottery in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0653"}
+{"category": "discover_collaboration", "question": "find a sparring partner for pottery in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0654"}
+{"category": "discover_collaboration", "question": "find a sparring partner for salsa dancing in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0655"}
+{"category": "discover_collaboration", "question": "find a sparring partner for salsa dancing in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0656"}
+{"category": "discover_collaboration", "question": "find a sparring partner for salsa dancing in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0657"}
+{"category": "discover_collaboration", "question": "find a sparring partner for woodworking in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0658"}
+{"category": "discover_collaboration", "question": "find a sparring partner for woodworking in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0659"}
+{"category": "discover_collaboration", "question": "find a sparring partner for woodworking in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0660"}
+{"category": "discover_collaboration", "question": "find a sparring partner for birdwatching in Berlin", "expected_intent": "discover_people", "known_hard": false, "id": "q0661"}
+{"category": "discover_collaboration", "question": "find a sparring partner for birdwatching in Toronto", "expected_intent": "discover_people", "known_hard": false, "id": "q0662"}
+{"category": "discover_collaboration", "question": "find a sparring partner for birdwatching in Lisbon", "expected_intent": "discover_people", "known_hard": false, "id": "q0663"}
+{"category": "manage_incoming", "question": "show me my incoming requests?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0664"}
+{"category": "manage_incoming", "question": "Show me my incoming requests", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0665"}
+{"category": "manage_incoming", "question": "Please show me my incoming requests?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0666"}
+{"category": "manage_incoming", "question": "Please show me my incoming requests", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0667"}
+{"category": "manage_incoming", "question": "Rank my incoming requests by compatibility?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0668"}
+{"category": "manage_incoming", "question": "Rank my incoming requests by compatibility", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0669"}
+{"category": "manage_incoming", "question": "please rank my incoming requests by compatibility?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0670"}
+{"category": "manage_incoming", "question": "Please rank my incoming requests by compatibility", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0671"}
+{"category": "manage_incoming", "question": "Filter my inbox?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0672"}
+{"category": "manage_incoming", "question": "filter my inbox", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0673"}
+{"category": "manage_incoming", "question": "Please filter my inbox?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0674"}
+{"category": "manage_incoming", "question": "please filter my inbox", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0675"}
+{"category": "manage_incoming", "question": "Summarize my incoming requests?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0676"}
+{"category": "manage_incoming", "question": "Summarize my incoming requests", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0677"}
+{"category": "manage_incoming", "question": "please summarize my incoming requests?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0678"}
+{"category": "manage_incoming", "question": "Please summarize my incoming requests", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0679"}
+{"category": "manage_incoming", "question": "sort incoming requests by shared interests?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0680"}
+{"category": "manage_incoming", "question": "sort incoming requests by shared interests", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0681"}
+{"category": "manage_incoming", "question": "Please sort incoming requests by shared interests?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0682"}
+{"category": "manage_incoming", "question": "Please sort incoming requests by shared interests", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0683"}
+{"category": "manage_incoming", "question": "Prioritize my incoming requests?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0684"}
+{"category": "manage_incoming", "question": "prioritize my incoming requests", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0685"}
+{"category": "manage_incoming", "question": "please prioritize my incoming requests?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0686"}
+{"category": "manage_incoming", "question": "Please prioritize my incoming requests", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0687"}
+{"category": "manage_incoming", "question": "Only show me incoming requests from Berlin?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0688"}
+{"category": "manage_incoming", "question": "only show me incoming requests from Berlin", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0689"}
+{"category": "manage_incoming", "question": "Please only show me incoming requests from Berlin?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0690"}
+{"category": "manage_incoming", "question": "please only show me incoming requests from Berlin", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0691"}
+{"category": "manage_incoming", "question": "filter my inbox to people in tech?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0692"}
+{"category": "manage_incoming", "question": "filter my inbox to people in tech", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0693"}
+{"category": "manage_incoming", "question": "please filter my inbox to people in tech?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0694"}
+{"category": "manage_incoming", "question": "please filter my inbox to people in tech", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0695"}
+{"category": "manage_incoming", "question": "rank the requests i received?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0696"}
+{"category": "manage_incoming", "question": "rank the requests i received", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0697"}
+{"category": "manage_incoming", "question": "please rank the requests i received?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0698"}
+{"category": "manage_incoming", "question": "please rank the requests i received", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0699"}
+{"category": "manage_incoming", "question": "what incoming requests do i have?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0700"}
+{"category": "manage_incoming", "question": "what incoming requests do i have", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0701"}
+{"category": "manage_incoming", "question": "please what incoming requests do i have?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0702"}
+{"category": "manage_incoming", "question": "please what incoming requests do i have", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0703"}
+{"category": "manage_incoming", "question": "Show requests i received?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0704"}
+{"category": "manage_incoming", "question": "Show requests i received", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0705"}
+{"category": "manage_incoming", "question": "Please show requests i received?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0706"}
+{"category": "manage_incoming", "question": "please show requests i received", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0707"}
+{"category": "manage_incoming", "question": "sort my inbox by newest?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0708"}
+{"category": "manage_incoming", "question": "sort my inbox by newest", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0709"}
+{"category": "manage_incoming", "question": "please sort my inbox by newest?", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0710"}
+{"category": "manage_incoming", "question": "Please sort my inbox by newest", "expected_intent": "manage_incoming", "known_hard": false, "id": "q0711"}
+{"category": "chat_and_learn", "question": "i am a rust engineer based in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0712"}
+{"category": "chat_and_learn", "question": "i work as a rust engineer", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0713"}
+{"category": "chat_and_learn", "question": "my background is in rust engineer work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0714"}
+{"category": "chat_and_learn", "question": "i am a product designer based in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0715"}
+{"category": "chat_and_learn", "question": "i work as a product designer", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0716"}
+{"category": "chat_and_learn", "question": "my background is in product designer work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0717"}
+{"category": "chat_and_learn", "question": "i am a backend developer based in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0718"}
+{"category": "chat_and_learn", "question": "i work as a backend developer", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0719"}
+{"category": "chat_and_learn", "question": "my background is in backend developer work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0720"}
+{"category": "chat_and_learn", "question": "i am a data scientist based in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0721"}
+{"category": "chat_and_learn", "question": "i work as a data scientist", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0722"}
+{"category": "chat_and_learn", "question": "my background is in data scientist work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0723"}
+{"category": "chat_and_learn", "question": "i am a frontend developer based in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0724"}
+{"category": "chat_and_learn", "question": "i work as a frontend developer", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0725"}
+{"category": "chat_and_learn", "question": "my background is in frontend developer work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0726"}
+{"category": "chat_and_learn", "question": "i am a devops engineer based in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0727"}
+{"category": "chat_and_learn", "question": "i work as a devops engineer", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0728"}
+{"category": "chat_and_learn", "question": "my background is in devops engineer work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0729"}
+{"category": "chat_and_learn", "question": "i am a ml engineer based in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0730"}
+{"category": "chat_and_learn", "question": "i work as a ml engineer", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0731"}
+{"category": "chat_and_learn", "question": "my background is in ml engineer work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0732"}
+{"category": "chat_and_learn", "question": "i am a garden designer based in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0733"}
+{"category": "chat_and_learn", "question": "i work as a garden designer", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0734"}
+{"category": "chat_and_learn", "question": "my background is in garden designer work", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0735"}
+{"category": "chat_and_learn", "question": "i love bouldering", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0736"}
+{"category": "chat_and_learn", "question": "i enjoy bouldering on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0737"}
+{"category": "chat_and_learn", "question": "lately i've been getting into bouldering", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0738"}
+{"category": "chat_and_learn", "question": "i love trail running", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0739"}
+{"category": "chat_and_learn", "question": "i enjoy trail running on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0740"}
+{"category": "chat_and_learn", "question": "lately i've been getting into trail running", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0741"}
+{"category": "chat_and_learn", "question": "i love chess", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0742"}
+{"category": "chat_and_learn", "question": "i enjoy chess on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0743"}
+{"category": "chat_and_learn", "question": "lately i've been getting into chess", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0744"}
+{"category": "chat_and_learn", "question": "i love jazz piano", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0745"}
+{"category": "chat_and_learn", "question": "i enjoy jazz piano on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0746"}
+{"category": "chat_and_learn", "question": "lately i've been getting into jazz piano", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0747"}
+{"category": "chat_and_learn", "question": "i love photography", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0748"}
+{"category": "chat_and_learn", "question": "i enjoy photography on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0749"}
+{"category": "chat_and_learn", "question": "lately i've been getting into photography", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0750"}
+{"category": "chat_and_learn", "question": "i love road cycling", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0751"}
+{"category": "chat_and_learn", "question": "i enjoy road cycling on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0752"}
+{"category": "chat_and_learn", "question": "lately i've been getting into road cycling", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0753"}
+{"category": "chat_and_learn", "question": "i love pottery", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0754"}
+{"category": "chat_and_learn", "question": "i enjoy pottery on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0755"}
+{"category": "chat_and_learn", "question": "lately i've been getting into pottery", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0756"}
+{"category": "chat_and_learn", "question": "i love salsa dancing", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0757"}
+{"category": "chat_and_learn", "question": "i enjoy salsa dancing on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0758"}
+{"category": "chat_and_learn", "question": "lately i've been getting into salsa dancing", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0759"}
+{"category": "chat_and_learn", "question": "i love woodworking", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0760"}
+{"category": "chat_and_learn", "question": "i enjoy woodworking on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0761"}
+{"category": "chat_and_learn", "question": "lately i've been getting into woodworking", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0762"}
+{"category": "chat_and_learn", "question": "i love birdwatching", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0763"}
+{"category": "chat_and_learn", "question": "i enjoy birdwatching on weekends", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0764"}
+{"category": "chat_and_learn", "question": "lately i've been getting into birdwatching", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0765"}
+{"category": "chat_and_learn", "question": "i live in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0766"}
+{"category": "chat_and_learn", "question": "i just moved to Berlin last month", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0767"}
+{"category": "chat_and_learn", "question": "i live in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0768"}
+{"category": "chat_and_learn", "question": "i just moved to Toronto last month", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0769"}
+{"category": "chat_and_learn", "question": "i live in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0770"}
+{"category": "chat_and_learn", "question": "i just moved to Lisbon last month", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0771"}
+{"category": "chat_and_learn", "question": "i live in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0772"}
+{"category": "chat_and_learn", "question": "i just moved to Austin last month", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0773"}
+{"category": "chat_and_learn", "question": "i live in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0774"}
+{"category": "chat_and_learn", "question": "i just moved to Zurich last month", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0775"}
+{"category": "chat_and_learn", "question": "i live in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0776"}
+{"category": "chat_and_learn", "question": "i just moved to London last month", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0777"}
+{"category": "chat_and_learn", "question": "i live in Amsterdam", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0778"}
+{"category": "chat_and_learn", "question": "i just moved to Amsterdam last month", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0779"}
+{"category": "chat_and_learn", "question": "i live in Denver", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0780"}
+{"category": "chat_and_learn", "question": "i just moved to Denver last month", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0781"}
+{"category": "chat_and_learn", "question": "i'm interested in climate tech startups", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0782"}
+{"category": "chat_and_learn", "question": "my goal this year is to meet more people in tech", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0783"}
+{"category": "chat_and_learn", "question": "i prefer meeting people in person over video calls", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0784"}
+{"category": "chat_and_learn", "question": "i build indie apps on the side", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0785"}
+{"category": "chat_and_learn", "question": "actually, i changed my mind about remote work — i want hybrid roles", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0786"}
+{"category": "chat_and_learn", "question": "i'm learning spanish so i can travel more", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0787"}
+{"category": "chat_and_learn", "question": "i play chess every tuesday", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0788"}
+{"category": "chat_and_learn", "question": "my interests are filmmaking and hiking", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0789"}
+{"category": "chat_and_learn", "question": "i'm a rust engineer living in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0790"}
+{"category": "chat_and_learn", "question": "i'm a rust engineer living in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0791"}
+{"category": "chat_and_learn", "question": "i'm a rust engineer living in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0792"}
+{"category": "chat_and_learn", "question": "i'm a rust engineer living in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0793"}
+{"category": "chat_and_learn", "question": "i'm a rust engineer living in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0794"}
+{"category": "chat_and_learn", "question": "i'm a rust engineer living in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0795"}
+{"category": "chat_and_learn", "question": "i'm a product designer living in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0796"}
+{"category": "chat_and_learn", "question": "i'm a product designer living in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0797"}
+{"category": "chat_and_learn", "question": "i'm a product designer living in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0798"}
+{"category": "chat_and_learn", "question": "i'm a product designer living in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0799"}
+{"category": "chat_and_learn", "question": "i'm a product designer living in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0800"}
+{"category": "chat_and_learn", "question": "i'm a product designer living in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0801"}
+{"category": "chat_and_learn", "question": "i'm a backend developer living in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0802"}
+{"category": "chat_and_learn", "question": "i'm a backend developer living in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0803"}
+{"category": "chat_and_learn", "question": "i'm a backend developer living in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0804"}
+{"category": "chat_and_learn", "question": "i'm a backend developer living in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0805"}
+{"category": "chat_and_learn", "question": "i'm a backend developer living in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0806"}
+{"category": "chat_and_learn", "question": "i'm a backend developer living in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0807"}
+{"category": "chat_and_learn", "question": "i'm a data scientist living in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0808"}
+{"category": "chat_and_learn", "question": "i'm a data scientist living in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0809"}
+{"category": "chat_and_learn", "question": "i'm a data scientist living in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0810"}
+{"category": "chat_and_learn", "question": "i'm a data scientist living in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0811"}
+{"category": "chat_and_learn", "question": "i'm a data scientist living in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0812"}
+{"category": "chat_and_learn", "question": "i'm a data scientist living in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0813"}
+{"category": "chat_and_learn", "question": "i'm a frontend developer living in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0814"}
+{"category": "chat_and_learn", "question": "i'm a frontend developer living in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0815"}
+{"category": "chat_and_learn", "question": "i'm a frontend developer living in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0816"}
+{"category": "chat_and_learn", "question": "i'm a frontend developer living in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0817"}
+{"category": "chat_and_learn", "question": "i'm a frontend developer living in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0818"}
+{"category": "chat_and_learn", "question": "i'm a frontend developer living in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0819"}
+{"category": "chat_and_learn", "question": "i'm a devops engineer living in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0820"}
+{"category": "chat_and_learn", "question": "i'm a devops engineer living in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0821"}
+{"category": "chat_and_learn", "question": "i'm a devops engineer living in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0822"}
+{"category": "chat_and_learn", "question": "i'm a devops engineer living in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0823"}
+{"category": "chat_and_learn", "question": "i'm a devops engineer living in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0824"}
+{"category": "chat_and_learn", "question": "i'm a devops engineer living in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0825"}
+{"category": "chat_and_learn", "question": "i'm a ml engineer living in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0826"}
+{"category": "chat_and_learn", "question": "i'm a ml engineer living in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0827"}
+{"category": "chat_and_learn", "question": "i'm a ml engineer living in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0828"}
+{"category": "chat_and_learn", "question": "i'm a ml engineer living in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0829"}
+{"category": "chat_and_learn", "question": "i'm a ml engineer living in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0830"}
+{"category": "chat_and_learn", "question": "i'm a ml engineer living in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0831"}
+{"category": "chat_and_learn", "question": "i'm a garden designer living in Berlin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0832"}
+{"category": "chat_and_learn", "question": "i'm a garden designer living in Toronto", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0833"}
+{"category": "chat_and_learn", "question": "i'm a garden designer living in Lisbon", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0834"}
+{"category": "chat_and_learn", "question": "i'm a garden designer living in Austin", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0835"}
+{"category": "chat_and_learn", "question": "i'm a garden designer living in Zurich", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0836"}
+{"category": "chat_and_learn", "question": "i'm a garden designer living in London", "expected_intent": "chat_and_learn", "known_hard": false, "id": "q0837"}
+{"category": "greeting", "question": "Hi", "expected_intent": "greeting", "known_hard": false, "id": "q0838"}
+{"category": "greeting", "question": "Hi agent", "expected_intent": "greeting", "known_hard": false, "id": "q0839"}
+{"category": "greeting", "question": "Hi!", "expected_intent": "greeting", "known_hard": false, "id": "q0840"}
+{"category": "greeting", "question": "Hello", "expected_intent": "greeting", "known_hard": false, "id": "q0841"}
+{"category": "greeting", "question": "Hello agent", "expected_intent": "greeting", "known_hard": false, "id": "q0842"}
+{"category": "greeting", "question": "Hello!", "expected_intent": "greeting", "known_hard": false, "id": "q0843"}
+{"category": "greeting", "question": "Hey", "expected_intent": "greeting", "known_hard": false, "id": "q0844"}
+{"category": "greeting", "question": "Hey agent", "expected_intent": "greeting", "known_hard": false, "id": "q0845"}
+{"category": "greeting", "question": "hey!", "expected_intent": "greeting", "known_hard": false, "id": "q0846"}
+{"category": "greeting", "question": "Hey there", "expected_intent": "greeting", "known_hard": false, "id": "q0847"}
+{"category": "greeting", "question": "hey there agent", "expected_intent": "greeting", "known_hard": false, "id": "q0848"}
+{"category": "greeting", "question": "hey there!", "expected_intent": "greeting", "known_hard": false, "id": "q0849"}
+{"category": "greeting", "question": "Good morning", "expected_intent": "greeting", "known_hard": false, "id": "q0850"}
+{"category": "greeting", "question": "good morning agent", "expected_intent": "greeting", "known_hard": false, "id": "q0851"}
+{"category": "greeting", "question": "good morning!", "expected_intent": "greeting", "known_hard": false, "id": "q0852"}
+{"category": "greeting", "question": "Good evening", "expected_intent": "greeting", "known_hard": false, "id": "q0853"}
+{"category": "greeting", "question": "good evening agent", "expected_intent": "greeting", "known_hard": false, "id": "q0854"}
+{"category": "greeting", "question": "Good evening!", "expected_intent": "greeting", "known_hard": false, "id": "q0855"}
+{"category": "greeting", "question": "hi! agent", "expected_intent": "greeting", "known_hard": false, "id": "q0856"}
+{"category": "greeting", "question": "hi!!", "expected_intent": "greeting", "known_hard": false, "id": "q0857"}
+{"category": "greeting", "question": "hello there", "expected_intent": "greeting", "known_hard": false, "id": "q0858"}
+{"category": "greeting", "question": "hello there agent", "expected_intent": "greeting", "known_hard": false, "id": "q0859"}
+{"category": "greeting", "question": "hello there!", "expected_intent": "greeting", "known_hard": false, "id": "q0860"}
+{"category": "greeting", "question": "Hey! agent", "expected_intent": "greeting", "known_hard": false, "id": "q0861"}
+{"category": "greeting", "question": "Hey!!", "expected_intent": "greeting", "known_hard": false, "id": "q0862"}
+{"category": "greeting", "question": "Hiya", "expected_intent": "greeting", "known_hard": false, "id": "q0863"}
+{"category": "greeting", "question": "Hiya agent", "expected_intent": "greeting", "known_hard": false, "id": "q0864"}
+{"category": "greeting", "question": "hiya!", "expected_intent": "greeting", "known_hard": false, "id": "q0865"}
+{"category": "greeting", "question": "yo", "expected_intent": "greeting", "known_hard": false, "id": "q0866"}
+{"category": "greeting", "question": "yo agent", "expected_intent": "greeting", "known_hard": false, "id": "q0867"}
+{"category": "greeting", "question": "yo!", "expected_intent": "greeting", "known_hard": false, "id": "q0868"}
+{"category": "greeting", "question": "greetings", "expected_intent": "greeting", "known_hard": false, "id": "q0869"}
+{"category": "greeting", "question": "greetings agent", "expected_intent": "greeting", "known_hard": false, "id": "q0870"}
+{"category": "greeting", "question": "greetings!", "expected_intent": "greeting", "known_hard": false, "id": "q0871"}
+{"category": "out_of_scope", "question": "what is the capital of France?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0872"}
+{"category": "out_of_scope", "question": "what is the capital of France", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0873"}
+{"category": "out_of_scope", "question": "can you what is the capital of France?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0874"}
+{"category": "out_of_scope", "question": "Can you what is the capital of France", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0875"}
+{"category": "out_of_scope", "question": "Tell me about France geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0876"}
+{"category": "out_of_scope", "question": "tell me about France geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0877"}
+{"category": "out_of_scope", "question": "Can you tell me about France geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0878"}
+{"category": "out_of_scope", "question": "Can you tell me about France geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0879"}
+{"category": "out_of_scope", "question": "What is the capital of Japan?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0880"}
+{"category": "out_of_scope", "question": "What is the capital of Japan", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0881"}
+{"category": "out_of_scope", "question": "Can you what is the capital of Japan?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0882"}
+{"category": "out_of_scope", "question": "can you what is the capital of Japan", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0883"}
+{"category": "out_of_scope", "question": "Tell me about Japan geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0884"}
+{"category": "out_of_scope", "question": "tell me about Japan geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0885"}
+{"category": "out_of_scope", "question": "Can you tell me about Japan geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0886"}
+{"category": "out_of_scope", "question": "can you tell me about Japan geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0887"}
+{"category": "out_of_scope", "question": "What is the capital of Brazil?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0888"}
+{"category": "out_of_scope", "question": "what is the capital of Brazil", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0889"}
+{"category": "out_of_scope", "question": "Can you what is the capital of Brazil?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0890"}
+{"category": "out_of_scope", "question": "can you what is the capital of Brazil", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0891"}
+{"category": "out_of_scope", "question": "Tell me about Brazil geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0892"}
+{"category": "out_of_scope", "question": "Tell me about Brazil geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0893"}
+{"category": "out_of_scope", "question": "can you tell me about Brazil geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0894"}
+{"category": "out_of_scope", "question": "Can you tell me about Brazil geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0895"}
+{"category": "out_of_scope", "question": "What is the capital of Norway?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0896"}
+{"category": "out_of_scope", "question": "What is the capital of Norway", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0897"}
+{"category": "out_of_scope", "question": "can you what is the capital of Norway?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0898"}
+{"category": "out_of_scope", "question": "can you what is the capital of Norway", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0899"}
+{"category": "out_of_scope", "question": "Tell me about Norway geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0900"}
+{"category": "out_of_scope", "question": "Tell me about Norway geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0901"}
+{"category": "out_of_scope", "question": "Can you tell me about Norway geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0902"}
+{"category": "out_of_scope", "question": "can you tell me about Norway geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0903"}
+{"category": "out_of_scope", "question": "What is the capital of Kenya?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0904"}
+{"category": "out_of_scope", "question": "What is the capital of Kenya", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0905"}
+{"category": "out_of_scope", "question": "Can you what is the capital of Kenya?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0906"}
+{"category": "out_of_scope", "question": "can you what is the capital of Kenya", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0907"}
+{"category": "out_of_scope", "question": "tell me about Kenya geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0908"}
+{"category": "out_of_scope", "question": "tell me about Kenya geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0909"}
+{"category": "out_of_scope", "question": "can you tell me about Kenya geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0910"}
+{"category": "out_of_scope", "question": "Can you tell me about Kenya geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0911"}
+{"category": "out_of_scope", "question": "What is the capital of Canada?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0912"}
+{"category": "out_of_scope", "question": "what is the capital of Canada", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0913"}
+{"category": "out_of_scope", "question": "can you what is the capital of Canada?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0914"}
+{"category": "out_of_scope", "question": "can you what is the capital of Canada", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0915"}
+{"category": "out_of_scope", "question": "tell me about Canada geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0916"}
+{"category": "out_of_scope", "question": "Tell me about Canada geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0917"}
+{"category": "out_of_scope", "question": "can you tell me about Canada geography?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0918"}
+{"category": "out_of_scope", "question": "Can you tell me about Canada geography", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0919"}
+{"category": "out_of_scope", "question": "explain the moon landing to me?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0920"}
+{"category": "out_of_scope", "question": "explain the moon landing to me", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0921"}
+{"category": "out_of_scope", "question": "Can you explain the moon landing to me?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0922"}
+{"category": "out_of_scope", "question": "can you explain the moon landing to me", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0923"}
+{"category": "out_of_scope", "question": "Write an essay about the moon landing?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0924"}
+{"category": "out_of_scope", "question": "write an essay about the moon landing", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0925"}
+{"category": "out_of_scope", "question": "can you write an essay about the moon landing?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0926"}
+{"category": "out_of_scope", "question": "can you write an essay about the moon landing", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0927"}
+{"category": "out_of_scope", "question": "summarize the moon landing in one paragraph?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0928"}
+{"category": "out_of_scope", "question": "Summarize the moon landing in one paragraph", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0929"}
+{"category": "out_of_scope", "question": "can you summarize the moon landing in one paragraph?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0930"}
+{"category": "out_of_scope", "question": "can you summarize the moon landing in one paragraph", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0931"}
+{"category": "out_of_scope", "question": "Explain photosynthesis to me?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0932"}
+{"category": "out_of_scope", "question": "explain photosynthesis to me", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0933"}
+{"category": "out_of_scope", "question": "Can you explain photosynthesis to me?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0934"}
+{"category": "out_of_scope", "question": "Can you explain photosynthesis to me", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0935"}
+{"category": "out_of_scope", "question": "Write an essay about photosynthesis?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0936"}
+{"category": "out_of_scope", "question": "Write an essay about photosynthesis", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0937"}
+{"category": "out_of_scope", "question": "Can you write an essay about photosynthesis?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0938"}
+{"category": "out_of_scope", "question": "can you write an essay about photosynthesis", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0939"}
+{"category": "out_of_scope", "question": "Summarize photosynthesis in one paragraph?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0940"}
+{"category": "out_of_scope", "question": "Summarize photosynthesis in one paragraph", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0941"}
+{"category": "out_of_scope", "question": "Can you summarize photosynthesis in one paragraph?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0942"}
+{"category": "out_of_scope", "question": "can you summarize photosynthesis in one paragraph", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0943"}
+{"category": "out_of_scope", "question": "explain the french revolution to me?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0944"}
+{"category": "out_of_scope", "question": "explain the french revolution to me", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0945"}
+{"category": "out_of_scope", "question": "can you explain the french revolution to me?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0946"}
+{"category": "out_of_scope", "question": "can you explain the french revolution to me", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0947"}
+{"category": "out_of_scope", "question": "Write an essay about the french revolution?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0948"}
+{"category": "out_of_scope", "question": "write an essay about the french revolution", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0949"}
+{"category": "out_of_scope", "question": "can you write an essay about the french revolution?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0950"}
+{"category": "out_of_scope", "question": "Can you write an essay about the french revolution", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0951"}
+{"category": "out_of_scope", "question": "Summarize the french revolution in one paragraph?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0952"}
+{"category": "out_of_scope", "question": "summarize the french revolution in one paragraph", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0953"}
+{"category": "out_of_scope", "question": "Can you summarize the french revolution in one paragraph?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0954"}
+{"category": "out_of_scope", "question": "Can you summarize the french revolution in one paragraph", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0955"}
+{"category": "out_of_scope", "question": "explain black holes to me?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0956"}
+{"category": "out_of_scope", "question": "explain black holes to me", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0957"}
+{"category": "out_of_scope", "question": "can you explain black holes to me?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0958"}
+{"category": "out_of_scope", "question": "Can you explain black holes to me", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0959"}
+{"category": "out_of_scope", "question": "Write an essay about black holes?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0960"}
+{"category": "out_of_scope", "question": "Write an essay about black holes", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0961"}
+{"category": "out_of_scope", "question": "Can you write an essay about black holes?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0962"}
+{"category": "out_of_scope", "question": "Can you write an essay about black holes", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0963"}
+{"category": "out_of_scope", "question": "Summarize black holes in one paragraph?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0964"}
+{"category": "out_of_scope", "question": "Summarize black holes in one paragraph", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0965"}
+{"category": "out_of_scope", "question": "can you summarize black holes in one paragraph?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0966"}
+{"category": "out_of_scope", "question": "can you summarize black holes in one paragraph", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0967"}
+{"category": "out_of_scope", "question": "who wrote Dune?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0968"}
+{"category": "out_of_scope", "question": "who wrote Dune", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0969"}
+{"category": "out_of_scope", "question": "Can you who wrote Dune?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0970"}
+{"category": "out_of_scope", "question": "Can you who wrote Dune", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0971"}
+{"category": "out_of_scope", "question": "What happens in Dune?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0972"}
+{"category": "out_of_scope", "question": "what happens in Dune", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0973"}
+{"category": "out_of_scope", "question": "Can you what happens in Dune?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0974"}
+{"category": "out_of_scope", "question": "Can you what happens in Dune", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0975"}
+{"category": "out_of_scope", "question": "summarize the plot of Dune?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0976"}
+{"category": "out_of_scope", "question": "Summarize the plot of Dune", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0977"}
+{"category": "out_of_scope", "question": "Can you summarize the plot of Dune?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0978"}
+{"category": "out_of_scope", "question": "Can you summarize the plot of Dune", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0979"}
+{"category": "out_of_scope", "question": "Who wrote Pride and Prejudice?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0980"}
+{"category": "out_of_scope", "question": "Who wrote Pride and Prejudice", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0981"}
+{"category": "out_of_scope", "question": "can you who wrote Pride and Prejudice?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0982"}
+{"category": "out_of_scope", "question": "Can you who wrote Pride and Prejudice", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0983"}
+{"category": "out_of_scope", "question": "what happens in Pride and Prejudice?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0984"}
+{"category": "out_of_scope", "question": "What happens in Pride and Prejudice", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0985"}
+{"category": "out_of_scope", "question": "can you what happens in Pride and Prejudice?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0986"}
+{"category": "out_of_scope", "question": "can you what happens in Pride and Prejudice", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0987"}
+{"category": "out_of_scope", "question": "Summarize the plot of Pride and Prejudice?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0988"}
+{"category": "out_of_scope", "question": "Summarize the plot of Pride and Prejudice", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0989"}
+{"category": "out_of_scope", "question": "Can you summarize the plot of Pride and Prejudice?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0990"}
+{"category": "out_of_scope", "question": "Can you summarize the plot of Pride and Prejudice", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0991"}
+{"category": "out_of_scope", "question": "who wrote The Odyssey?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0992"}
+{"category": "out_of_scope", "question": "Who wrote The Odyssey", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0993"}
+{"category": "out_of_scope", "question": "can you who wrote The Odyssey?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0994"}
+{"category": "out_of_scope", "question": "can you who wrote The Odyssey", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0995"}
+{"category": "out_of_scope", "question": "what happens in The Odyssey?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0996"}
+{"category": "out_of_scope", "question": "What happens in The Odyssey", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0997"}
+{"category": "out_of_scope", "question": "can you what happens in The Odyssey?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0998"}
+{"category": "out_of_scope", "question": "Can you what happens in The Odyssey", "expected_intent": "out_of_scope", "known_hard": false, "id": "q0999"}
+{"category": "out_of_scope", "question": "summarize the plot of The Odyssey?", "expected_intent": "out_of_scope", "known_hard": false, "id": "q1000"}
+{"category": "out_of_scope", "question": "summarize the plot of The Odyssey", "expected_intent": "out_of_scope", "known_hard": false, "id": "q1001"}
+{"category": "capabilities", "question": "wat can u do", "expected_intent": "capabilities", "known_hard": true, "id": "q1002"}
+{"category": "capabilities", "question": "what r ur usecases", "expected_intent": "capabilities", "known_hard": true, "id": "q1003"}
+{"category": "discover_hiring_job", "question": "find me work plz", "expected_intent": "discover_people", "known_hard": true, "id": "q1004"}
+{"category": "discover_hiring_job", "question": "need a job", "expected_intent": "discover_people", "known_hard": true, "id": "q1005"}
+{"category": "discover_hiring_candidate", "question": "hire someone for me", "expected_intent": "discover_people", "known_hard": true, "id": "q1006"}
+{"category": "discover_dating", "question": "looking for bf", "expected_intent": "discover_people", "known_hard": true, "id": "q1007"}
+{"category": "discover_collaboration", "question": "sparring partner wanted", "expected_intent": "discover_people", "known_hard": true, "id": "q1008"}
+{"category": "discover_cofounder", "question": "co-founder?", "expected_intent": "discover_people", "known_hard": true, "id": "q1009"}
+{"category": "manage_incoming", "question": "show me my inbox", "expected_intent": "manage_incoming", "known_hard": true, "id": "q1010"}

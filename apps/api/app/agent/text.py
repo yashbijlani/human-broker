@@ -778,7 +778,7 @@ def score_candidate_profile(
 # through to the model rather than being turned away.
 
 _GREETING_RE = re.compile(
-    r"^(hi|hey|hello|yo|hiya|howdy|sup|good\s+(morning|afternoon|evening))\b",
+    r"^(hi|hey|hello|yo|hiya|howdy|greetings?|sup|good\s+(morning|afternoon|evening|day))\b",
     re.IGNORECASE,
 )
 
@@ -814,16 +814,20 @@ _ARTIFACT_REQUEST_RE = re.compile(
 
 _GENERAL_QUESTION_RE = re.compile(
     r"^(why|what|what's|whats|how|when|where|which|who|whom|whose|is|are|was|were|"
-    r"does|do|did|can|could|should|would|will)\b",
+    r"does|do|did|can|could|should|would|will|tell\s+me\s+about|explain)\b",
     re.IGNORECASE,
 )
 
 # A question that is really about the person, or about meeting people, is the agent's job:
 # "why am I bad at meeting people?" must not be rejected as a general-knowledge question.
+# Bare "me" is deliberately absent: "tell me about France" is a world question, and the
+# tell-me-about shape above routes it here only to be rescued by a real anchor.
 _PERSONAL_CONTEXT_RE = re.compile(
-    r"\b(i|i'm|i've|i'd|me|my|we|our|us|myself)\b"
+    r"\b(i|i'm|i've|i'd|my|we|our|us|myself)\b"
     r"|\b(people|person|friend|friends|network|networking|connect|connecting|intro|"
-    r"introduce|introduction|meet|meeting|career|job|hiring|cofounder|collaborator)\b",
+    r"introduce|introductions?|meet|meeting|career|jobs?|hiring|cofounder|collaborator|"
+    r"nameone|account|profile|settings?|recruiters?|dating|inbox|password|verify|"
+    r"export|cost|price|free|block|report|matching|auto-?send)\b",
     re.IGNORECASE,
 )
 
@@ -1005,10 +1009,15 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "what do you offer",
             "use cases",
             "use-cases",
+            "usecases",
+            "use case",
             "what you can do for",
             "what you can do",
             "how does this work",
             "how does it work",
+            "how does this app work",
+            "how does the app work",
+            "how does nameone work",
             "how do you work",
             "what kind of agent",
             "kind of agent",
@@ -1035,6 +1044,10 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "read my profile",
             "my memory",
             "what do you remember",
+            "everything you know",
+            "show me what you know",
+            "you know about me",
+            "my profile summary",
         )
     ):
         return AgentIntentClassification(intent="ask_memory", shared_new_personal_info=False)
@@ -1066,6 +1079,30 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
     if is_artifact_request(text):
         return AgentIntentClassification(intent="out_of_scope")
 
+    # A question about the product/agent itself ("can my agent send introductions
+    # without asking me?") contains discovery-shaped words ("send introduction") but
+    # is a how-does-this-work question, answered conversationally from product facts.
+    if re.match(
+        r"^((quick question|question|hey|so|please)[:,.\s]+)?(can|will|does|do|how|what|where|when|who|is|are)\b",
+        lower,
+    ) and any(
+        anchor in lower
+        for anchor in (
+            "my agent",
+            "your agent",
+            "auto-send",
+            "auto send",
+            "nameone",
+            "recruiter",
+            "account setting",
+            "my profile",
+            "my account",
+            "my data",
+            "my email",
+        )
+    ):
+        return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=False)
+
     is_discovery = any(
         phrase in lower
         for phrase in (
@@ -1088,6 +1125,45 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "i need people",
             "find a ",
             "find an ",
+            # Job-seeking searches: "find jobs for me" is discover_people with
+            # hiring=find_job downstream — not a capabilities or out-of-scope turn.
+            "find jobs",
+            "find a job",
+            "find me a job",
+            "find me work",
+            "find work",
+            "find roles",
+            "looking for a job",
+            "looking for work",
+            "looking for roles",
+            "looking for jobs",
+            "looking for employment",
+            # Partner/candidate/dating seeks phrased as "looking for a ..."
+            "looking for a co-founder",
+            "looking for a cofounder",
+            "looking for a business partner",
+            "looking for a founding partner",
+            "looking for a writing partner",
+            "looking for a music partner",
+            "looking for a partner",
+            "looking for partners",
+            "looking for someone to date",
+            "looking to date",
+            "i want to date",
+            "romantic partner",
+            "find singles",
+            "find candidates",
+            "i need to hire",
+            "need to hire",
+            "someone to hire",
+            "collaborate with",
+            "build something together",
+            "work together on",
+            "find project",
+            "project partners",
+            "who should we interview",
+            "who should i interview",
+            "whom should we interview",
             "meet someone",
             "meet people",
             "who would you recommend",

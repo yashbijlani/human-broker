@@ -551,8 +551,11 @@ export function App() {
       setProfileApproved(res.profile_approved);
       // The reply is on screen now: clear the stage chip and streamed copy immediately,
       // or "Writing…" lingers under the finished message until the refresh below resolves.
+      // Ending `sending` here too matters: with stage null the chip falls back to
+      // "X is thinking…" for the whole refresh window.
       setChatStage(null);
       setStreamingText("");
+      setSendingChat(false);
       // Refresh outgoing/incoming counts & lists
       const [meRes, outRes, incRes, convRes] = await Promise.all([
         api.me(),

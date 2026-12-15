@@ -32,6 +32,7 @@ from app.agent.intents import (
     recipient_rubric,
     sender_rubric,
 )
+from app.agent.product import PRODUCT_BRIEF, PRODUCT_FACTS
 from app.agent.profile_view import build_profile_summary
 from app.agent.embeddings import (
     backfill_missing_embeddings,
@@ -480,25 +481,37 @@ class PersonalAgentEngine:
                         role="system",
                         content=(
                             "Classify the user's message to their personal AI agent on NameOne.\n"
-                            "The agent has exactly two jobs: learn who its human is, and match them "
-                            "with people worth meeting. Anything else is out of scope.\n"
+                            "The agent learns about its human and helps them meet people; it can also "
+                            "discuss itself and the product. Job searches count as meeting people: "
+                            "'find jobs for me' is the user looking for work, 'find candidates' is hiring.\n"
+                            "- `capabilities`: User asks what the agent is, what it can do, how it works, "
+                            "or what NameOne is for (features, use cases, how to do something in the app).\n"
                             "- `ask_memory`: User asks what the agent knows about them or wants to inspect their profile.\n"
-                            "- `discover_people`: User describes who they want to meet or asks the agent to find/connect with people.\n"
+                            "- `discover_people`: User describes who or what they want to find — people to meet, "
+                            "dates, jobs/roles for themselves, candidates to hire, a co-founder, collaborators.\n"
                             "- `manage_incoming`: User instructs the agent to filter, summarize, or rank incoming introduction requests.\n"
                             "- `chat_and_learn`: Conversation where the user shares or discusses their own background, "
-                            "skills, interests, goals, personality, connection preferences, or what they are working on.\n"
-                            "- `out_of_scope`: Anything else — general knowledge, coding help, writing, translation, "
-                            "math, trivia, or chit-chat unrelated to the user or to meeting people.\n"
+                            "skills, interests, goals, personality, connection preferences, what they are working on — "
+                            "or asks how to do something in NameOne (settings, privacy, limits) that the reply can answer.\n"
+                            "- `out_of_scope`: General knowledge, coding help, writing, translation, math, trivia, or "
+                            "chit-chat unrelated to the user, the product, and meeting people.\n"
                             "- `disallowed`: Asking to meet people for harm — drugs, weapons, minors, "
                             "stalking, doxxing, trafficking, or anything the other person could not be "
                             "told about. Refuse these even though they look like a people search.\n"
                             "Set `shared_new_personal_info=true` if the user shares facts, updates, or corrections about themselves.\n"
-                            "When in doubt between `chat_and_learn` and `out_of_scope`, prefer `out_of_scope` only "
-                            "if the message is not about the user and not about who they want to meet.\n"
+                            "When in doubt between `chat_and_learn` and `out_of_scope`, prefer `chat_and_learn` unless "
+                            "the message is clearly about the wider world and not about the user, the product, or "
+                            "who they want to meet. Questions about NameOne itself are never out_of_scope.\n"
                             "Calibration: 'recommend a book about design' is chat_and_learn, not discover_people. "
                             "'yes, send it' after the agent proposed picks is manage_outgoing. "
                             "'what is the capital of France' is out_of_scope. "
-                            "'i moved to Berlin last month' is chat_and_learn with shared_new_personal_info=true."
+                            "'i moved to Berlin last month' is chat_and_learn with shared_new_personal_info=true. "
+                            "'can you find jobs for me?' is discover_people. "
+                            "'how do i turn on recruiter contact?' is chat_and_learn. "
+                            "'can my agent send introductions without asking me?' and 'how does the "
+                            "matching work?' are chat_and_learn, not capabilities — capabilities is only "
+                            "for what the agent is / can do in general.\n"
+                            + PRODUCT_BRIEF
                         ),
                     ),
                     ChatMessage(role="user", content=user_content),
@@ -1982,20 +1995,9 @@ class PersonalAgentEngine:
             "They are asking about you: what kind of agent you are, how you work, or what you "
             "can do for them. Answer the question actually asked, naturally and in first person, "
             "leading with the direct answer. When they ask what you can do (or anything broad "
-            "about your role), cover every capability below — do not omit any:\n"
-            "- Learn about them through conversation and keep a private profile; they approve "
-            "exactly what other agents see.\n"
-            "- Find people: friends and peers, sparring or activity partners, collaborators, "
-            "and co-founders or business partners — matched on fit and complementarity, not "
-            "just similarity.\n"
-            "- Hiring both ways: find candidates whose experience fits a role, or find a job "
-            "that fits them. Requires opt-in under Account.\n"
-            "- Dating introductions matched on stated preferences and dealbreakers. "
-            "Requires opt-in under Account.\n"
-            "- Manage their inbox: rank, filter or summarize incoming introduction requests "
-            "by what matters to them.\n"
-            "- Broker introductions: draft every outreach and send nothing without their "
-            "approval; once both sides accept, the two humans talk directly.\n"
+            "about your role), cover every capability below — do not omit any. Product facts "
+            "(the only source for what NameOne does; do not invent features beyond them):\n"
+            f"{PRODUCT_FACTS}\n"
             "Keep it warm and concise. A short list is fine when listing capabilities. "
             "Never open with a preamble or restate their question."
         )
@@ -2108,7 +2110,10 @@ class PersonalAgentEngine:
         timings["ingest_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         last_stage = time.perf_counter()
 
-        # 4. Execute intent-specific agent behavior
+        # 4. Execute intent-specific agent behavior. The reply is generated here, so the
+        # chip must say "writing" before the first model call below — not at the very end,
+        # which left it frozen on the previous stage for the whole generation.
+        await _emit_stage(on_stage, "writing")
         reply_text = ""
         assistant_meta: dict = {
             "intent": classification.intent,
@@ -2296,7 +2301,11 @@ class PersonalAgentEngine:
                     "preamble such as \"They sent these because\" or restate the question, and never add a "
                     "second sentence that repeats the first. Do not restate their profile, do not describe "
                     "the profile's sections, and do not add notes about missing information unless they "
-                    "asked about it.\n\n"
+                    "asked about it.\n"
+                    "If they ask how something in NameOne works — features, settings, privacy, "
+                    "limits, how to do something in the app — answer from these product facts and "
+                    "never claim a feature they contradict:\n"
+                    f"{PRODUCT_FACTS}\n\n"
                     f"Current profile facts (compact):\n{json.dumps(_compact_sender(profile))}"
                 )
                 if wiki_updated:
@@ -2338,7 +2347,6 @@ class PersonalAgentEngine:
             round((time.perf_counter() - started) * 1000, 1),
             stages,
         )
-        await _emit_stage(on_stage, "writing")
 
         assistant_msg = AgentMessage(
             user_id=user.id,

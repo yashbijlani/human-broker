@@ -24,9 +24,9 @@ _DATING_RE = re.compile(
     r"relationship|marriage|marry|in love|love life|soulmate)\b"
 )
 _FIND_JOB_RE = re.compile(
-    r"\b(looking for (a |an )?(job|work|role)|want (a |an )?(job|work)|"
-    r"job seek\w*|unemployed|open to work|need (a |an )?job|"
-    r"find (me )?(a |an )?job|get (a |an )?job|career change|"
+    r"\b(looking for (a |an )?(jobs?|work|roles?)|want (a |an )?(jobs?|work)|"
+    r"job seek\w*|unemployed|open to work|need (a |an )?jobs?|"
+    r"find (me )?(a |an )?jobs?|find jobs|get (a |an )?job|career change|"
     r"my resume|my cv)\b"
 )
 _HIRING_RE = re.compile(
@@ -227,7 +227,7 @@ def candidate_passes_hard_filters(
 # --- Elicitation --------------------------------------------------------------
 
 _JOB_SEEK_HINT = re.compile(
-    r"\b(looking for (a |an )?(job|work|role)|want (a |an )?(job|work)|"
+    r"\b(looking for (a |an )?(jobs?|work|roles?)|want (a |an )?(jobs?|work)|"
     r"unemployed|open to work|career change|new job|job hunt\w*)\b"
 )
 _DATING_HINT = _DATING_RE
