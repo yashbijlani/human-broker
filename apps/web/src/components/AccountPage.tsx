@@ -4,6 +4,7 @@ import { api, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/Avatar";
+import { GoalsChecklist } from "@/components/GoalsChecklist";
 
 interface AccountPageProps {
   user: UserSummary;
@@ -275,6 +276,20 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
                 ))}
               </ul>
             )}
+          </div>
+
+          <div className="rounded-md border border-stone-200 dark:border-stone-700 p-3.5 space-y-2">
+            <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+              What I'm looking for
+            </div>
+            <p className="text-[11px] text-stone-500">
+              Picking Dating also turns on dating introductions above.
+            </p>
+            <GoalsChecklist
+              initialGoals={user.onboarding_goals ?? []}
+              submitLabel="Save goals"
+              onComplete={() => setNotice("Goals saved.")}
+            />
           </div>
 
           <div className="rounded-md border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/40 p-3.5 space-y-2">

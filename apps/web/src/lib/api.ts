@@ -63,6 +63,8 @@ export interface UserSummary {
   contact_note?: string | null;
   open_to_recruiter_contact?: boolean;
   dating_open?: boolean;
+  onboarding_goals?: string[];
+  onboarding_completed_at?: string | null;
   avatar_version?: number;
   outgoing_count: number;
   incoming_count: number;
@@ -182,6 +184,7 @@ export interface ChatMessageItem {
     wiki_change_summary?: string;
     profile_version?: number;
     requires_profile_approval?: boolean;
+    show_goals_checklist?: boolean;
     pending_outreach_id?: string;
     matched_candidates?: PendingOutreach["selected_candidates"];
     dispatched_requests?: Array<{
@@ -549,6 +552,16 @@ export const api = {
     apiFetch<ProfileSummary>("/profile/visibility", {
       method: "PATCH",
       body: JSON.stringify({ hidden_sections: hiddenSections }),
+    }),
+
+  saveOnboardingGoals: (goals: string[]) =>
+    apiFetch<{
+      onboarding_goals: string[];
+      onboarding_completed_at: string | null;
+      dating_open: boolean;
+    }>("/account/onboarding-goals", {
+      method: "PATCH",
+      body: JSON.stringify({ goals }),
     }),
 
   updatePreferences: (payload: {

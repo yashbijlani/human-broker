@@ -185,6 +185,10 @@ async def _serialize_user(db: AsyncSession, user: User) -> dict:
         "contact_note": user.contact_note,
         "open_to_recruiter_contact": bool(getattr(user, "open_to_recruiter_contact", False)),
         "dating_open": bool(getattr(user, "dating_open", False)),
+        "onboarding_goals": list(getattr(user, "onboarding_goals", None) or []),
+        "onboarding_completed_at": user.onboarding_completed_at.isoformat()
+        if getattr(user, "onboarding_completed_at", None)
+        else None,
         "email_verified": user.email_verified_at is not None,
         "needs_age_attestation": user.adult_attested_at is None,
         "outgoing_count": int(outgoing_count),

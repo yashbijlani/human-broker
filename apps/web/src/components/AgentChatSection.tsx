@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { linkifyText, MarkdownView } from "@/components/ui/markdown-view";
 import { ApprovalCard } from "@/components/ApprovalCard";
+import { GoalsChecklist, goalsPlainSentence } from "@/components/GoalsChecklist";
 
 interface AgentChatSectionProps {
   agentName: string;
@@ -35,6 +36,9 @@ interface AgentChatSectionProps {
     selectedRecipientIds?: string[],
   ) => Promise<void>;
   onNavigateTab: (tab: "chat" | "outgoing" | "incoming") => void;
+  onboardingCompletedAt?: string | null;
+  onboardingGoals?: string[];
+  onOnboardingSaved?: () => void;
 }
 
 const SUGGESTED_PROMPTS = [
@@ -71,12 +75,25 @@ export function AgentChatSection({
   onClearChat,
   onQuickApproveAndSend,
   onNavigateTab,
+  onboardingCompletedAt = null,
+  onboardingGoals = [],
+  onOnboardingSaved,
 }: AgentChatSectionProps) {
   const [input, setInput] = useState("");
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [dismissedGoalsFor, setDismissedGoalsFor] = useState<string | null>(null);
   const streamRef = useRef<HTMLDivElement | null>(null);
+
+  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+  const reopenMessageId = lastAssistant?.metadata?.show_goals_checklist
+    ? lastAssistant.id
+    : null;
+  const showGoalsChecklist =
+    !onboardingCompletedAt || reopenMessageId !== null;
+  const goalsKey = reopenMessageId ?? "initial";
+  const goalsVisible = showGoalsChecklist && dismissedGoalsFor !== goalsKey;
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // Follow new messages only while the reader is already at the newest one.
   const stickToBottom = useRef(true);
@@ -434,6 +451,37 @@ export function AgentChatSection({
 
         </div>
       </div>
+
+      {goalsVisible && (
+        <div className="shrink-0 bg-white px-4 pt-3 dark:bg-stone-100">
+          <div className="mx-auto w-full max-w-3xl rounded-2xl border border-stone-300 bg-white p-4 dark:border-stone-500 dark:bg-stone-200">
+            <div className="mb-2 flex items-start justify-between gap-3">
+              <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
+                What brings you here?
+              </p>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => setDismissedGoalsFor(goalsKey)}
+                className="text-xs text-stone-400 hover:text-stone-700"
+              >
+                ✕
+              </button>
+            </div>
+            <GoalsChecklist
+              key={goalsKey}
+              initialGoals={onboardingGoals}
+              onComplete={async (goals) => {
+                setDismissedGoalsFor(goalsKey);
+                onOnboardingSaved?.();
+                if (goals.length > 0) {
+                  await onSendMessage(`I'm here to: ${goalsPlainSentence(goals)}`);
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Composer: docked at the bottom of the viewport, centered with the transcript. */}
       <div className="shrink-0 bg-white px-4 pb-4 pt-2 dark:bg-stone-100">

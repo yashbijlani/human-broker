@@ -50,6 +50,11 @@ class User(UUIDMixin, TimestampMixin, Base):
         Boolean, default=False, server_default="false"
     )
     dating_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Onboarding goals checklist (P1): chosen goals + when the checklist was first completed.
+    onboarding_goals: Mapped[list] = mapped_column(JSONB, default=list)
+    onboarding_completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # First-party/operator accounts can exceed the daily outreach ceiling. The ceiling still
     # protects the model budget and other accounts.
     unlimited_outreach: Mapped[bool] = mapped_column(Boolean, default=False)

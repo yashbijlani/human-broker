@@ -980,6 +980,9 @@ export function App() {
             onClearChat={handleClearChat}
             onQuickApproveAndSend={handleQuickApproveAndSend}
             onNavigateTab={setActiveTab}
+            onboardingCompletedAt={user.onboarding_completed_at ?? null}
+            onboardingGoals={user.onboarding_goals ?? []}
+            onOnboardingSaved={() => void loadWorkspaceData()}
           />
         )}
 

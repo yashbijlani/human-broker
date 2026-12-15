@@ -2178,6 +2178,21 @@ class PersonalAgentEngine:
         # P0.5: deterministic visibility commands ("hide my goals") bypass the
         # model classifier and the wiki ingest entirely.
         visibility_cmd = hidden_section_request(content)
+        # P1: "change what I'm looking for" reopens the onboarding goals checklist.
+        _lower = content.strip().lower()
+        goals_reopen = (
+            "change what i'm looking for" in _lower
+            or "change what i am looking for" in _lower
+            or "update my goals" in _lower
+            or "change my goals" in _lower
+            or "show what i'm looking for" in _lower
+            or "update what i'm looking for" in _lower
+            or (
+                "what i'm looking for" in _lower
+                and len(_lower.split()) < 8
+                and not any(w in _lower for w in ("find", "looking for a", "looking for an"))
+            )
+        )
         timings["classify_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         last_stage = time.perf_counter()
 
@@ -2188,7 +2203,7 @@ class PersonalAgentEngine:
         # Declined, greeting, question and management turns never reach the ingest path,
         # whatever the classifier said about `shared_new_personal_info` — asking
         # "what do you know about me?" must not be stored as a fact about the user.
-        if visibility_cmd is None and classification.intent not in {
+        if visibility_cmd is None and not goals_reopen and classification.intent not in {
             "out_of_scope",
             "greeting",
             "ask_memory",
@@ -2278,6 +2293,13 @@ class PersonalAgentEngine:
             await self.db.flush()
             assistant_meta["hidden_sections"] = current
             assistant_meta["visibility_action"] = action
+
+        elif goals_reopen:
+            reply_text = (
+                "Of course — what are you looking for these days? "
+                "Pick below and I'll update how I search for you."
+            )
+            assistant_meta["show_goals_checklist"] = True
 
         elif classification.intent == "greeting":
             reply_text = GREETING_REPLY

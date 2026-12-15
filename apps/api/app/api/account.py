@@ -41,6 +41,46 @@ class PreferencesPayload(BaseModel):
     dating_open: bool | None = None
 
 
+ONBOARDING_GOALS_ALLOWED = {"job", "hire", "cofounder", "people", "dating"}
+
+
+class OnboardingGoalsPayload(BaseModel):
+    goals: list[str] = Field(default_factory=list, max_length=10)
+
+
+@router.patch("/onboarding-goals")
+async def update_onboarding_goals(
+    payload: OnboardingGoalsPayload,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    """Save onboarding checklist picks (P1). Picking Dating flips dating_open to match."""
+    goals: list[str] = []
+    for goal in payload.goals:
+        value = goal.strip().lower()
+        if value not in ONBOARDING_GOALS_ALLOWED:
+            raise AppError(
+                400,
+                "invalid_onboarding_goal",
+                f"Unknown goal '{goal}'. Pick from: {', '.join(sorted(ONBOARDING_GOALS_ALLOWED))}.",
+            )
+        if value not in goals:
+            goals.append(value)
+    current_user.onboarding_goals = goals
+    if current_user.onboarding_completed_at is None:
+        current_user.onboarding_completed_at = datetime.now(timezone.utc)
+    current_user.dating_open = "dating" in goals
+    await db.commit()
+    return {
+        "onboarding_goals": goals,
+        "onboarding_completed_at": current_user.onboarding_completed_at.isoformat()
+        if current_user.onboarding_completed_at
+        else None,
+        "dating_open": current_user.dating_open,
+    }
+
+
 @router.get("/who-found-me")
 async def who_found_me(
     current_user: User = Depends(get_current_user),
