@@ -16,7 +16,7 @@ from app.agent.intents import (
     extract_age_range,
     intent_allows_recipient,
 )
-from app.agent.text import build_search_criteria
+from app.agent.text import build_search_criteria, classify_user_message
 from app.api.deps import provision_user_records
 from app.core.database import SessionLocal, engine as db_engine
 from app.core.security import create_token
@@ -412,3 +412,24 @@ async def test_preferences_flags_roundtrip_and_external_packet_gate():
         if ids:
             async with SessionLocal() as db:
                 await _cleanup(db, ids)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "tell me what can you do for me",
+        "what can you do for me?",
+        "What do you do?",
+        "how can you help me find people?",
+        "what are the use cases?",
+        "tell me what you can do",
+    ],
+)
+def test_capabilities_question_is_not_a_memory_query(text):
+    # Regression: "tell me what can you do for me" was answered with the profile summary.
+    assert classify_user_message(text).intent == "capabilities"
+
+
+def test_search_request_is_not_swallowed_by_capabilities():
+    assert classify_user_message("find me a cofounder who does go-to-market").intent != "capabilities"
+    assert classify_user_message("what do you know about me").intent == "ask_memory"

@@ -292,8 +292,7 @@ export function AgentChatSection({
               </h1>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-stone-500">
                 I&apos;m {agentName}. Tell me about yourself and who you&apos;d
-                like to meet — I&apos;ll search quietly and ask before anything
-                is sent.
+                like to meet.
               </p>
               <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
                 {SUGGESTED_PROMPTS.map((prompt) => (

@@ -69,8 +69,11 @@ def test_personal_and_matching_turns_stay_in_scope(message):
 
 
 def test_greetings_and_opening_questions_are_cheap():
-    for message in ("hi", "hello there!", "what can you do", "how does this work"):
+    for message in ("hi", "hello there!"):
         assert classify_user_message(message).intent == "greeting"
+    # Opening capability questions get the full use-case list, not the greeting stub.
+    for message in ("what can you do", "how does this work"):
+        assert classify_user_message(message).intent == "capabilities"
 
 
 @pytest.mark.asyncio

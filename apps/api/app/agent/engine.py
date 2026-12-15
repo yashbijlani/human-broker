@@ -218,6 +218,25 @@ GREETING_REPLY = (
     "like to meet."
 )
 
+# Every use case, in one place. "What can you do for me?" must list them all — meeting
+# people is only one of the jobs (hiring, cofounders, dating and inbox management count too).
+CAPABILITIES_REPLY = (
+    "Here's what I can do for you:\n\n"
+    "- **Learn about you** — tell me who you are; I keep a private profile and use it for "
+    "matching. You approve exactly what other agents see.\n"
+    "- **Find people** — friends and peers, sparring or activity partners, collaborators, "
+    "and co-founders or business partners, matched on fit rather than just similarity.\n"
+    "- **Hiring, both ways** — find candidates whose experience fits a role, or find a job "
+    "that fits you. Opt in under Account.\n"
+    "- **Dating introductions** — matched on the preferences and dealbreakers you state. "
+    "Opt in under Account.\n"
+    "- **Manage your inbox** — ask me to rank, filter or summarize incoming requests by "
+    "what matters to you, and I re-order them.\n"
+    "- **Broker introductions** — I draft every outreach and nothing is sent until you "
+    "approve it. Once both sides accept, you two talk directly.\n\n"
+    "Start with something about yourself — or just tell me who you'd like to meet."
+)
+
 
 async def _emit_stage(on_stage, stage: str) -> None:
     """Progress for the streaming UI. A broken listener must never break the turn."""
@@ -1990,6 +2009,7 @@ class PersonalAgentEngine:
             "out_of_scope",
             "greeting",
             "ask_memory",
+            "capabilities",
             "disallowed",
             "manage_incoming",
             "manage_outgoing",
@@ -2046,6 +2066,9 @@ class PersonalAgentEngine:
         elif classification.intent == "disallowed":
             reply_text = DISALLOWED_REPLY
             assistant_meta["rejected"] = True
+
+        elif classification.intent == "capabilities":
+            reply_text = CAPABILITIES_REPLY
 
         elif classification.intent == "ask_memory":
             profile.wiki_log += format_log_entry("query", "User asked what the agent knows about them")

@@ -40,6 +40,7 @@ class AgentIntentClassification(BaseModel):
     intent: Literal[
         "chat_and_learn",
         "ask_memory",
+        "capabilities",
         "discover_people",
         "manage_incoming",
         "manage_outgoing",
