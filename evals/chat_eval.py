@@ -34,7 +34,7 @@ if not LIVE:
     os.environ.setdefault("LLM_FALLBACK_TO_MOCK", "true")
 
 BANK = Path(__file__).resolve().parent / "cases" / "chat_questions.jsonl"
-USER_POOL = 25 if not LIVE else 10
+USER_POOL = 50 if not LIVE else 10
 
 
 async def main() -> int:
@@ -50,11 +50,13 @@ async def main() -> int:
     parser.add_argument("--sample", type=int, default=0, help="stratified sample size (0 = full bank)")
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--strict", action="store_true", help="live mode: fail on any miss")
+    parser.add_argument("--bank", default="chat_questions.jsonl", help="bank filename under evals/cases/")
     parser.add_argument("--show", type=int, default=6, help="failures shown per category")
     args, _ = parser.parse_known_args()
     args.live = LIVE
 
-    items = [json.loads(line) for line in BANK.read_text().splitlines() if line.strip()]
+    bank_path = Path(__file__).resolve().parent / "cases" / args.bank
+    items = [json.loads(line) for line in bank_path.read_text().splitlines() if line.strip()]
     if args.sample and args.sample < len(items):
         by_cat: dict[str, list[dict]] = defaultdict(list)
         for it in items:
@@ -87,28 +89,38 @@ async def main() -> int:
 
     results: list[dict] = []
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test", timeout=120.0) as client:
-        for idx, item in enumerate(items):
-            token = tokens[idx % len(tokens)]
+    semaphore = asyncio.Semaphore(10)
+
+    async def run_item(idx: int, item: dict) -> dict:
+        token = tokens[idx % len(tokens)]
+        headers = {"Authorization": f"Bearer {token}"}
+        turns = item.get("turns") or [item["question"]]
+        async with semaphore:
             started = time.perf_counter()
             try:
-                res = await client.post(
-                    "/api/agent/chat",
-                    json={"content": item["question"]},
-                    headers={"Authorization": f"Bearer {token}"},
-                )
-                latency = (time.perf_counter() - started) * 1000
-                if res.status_code != 200:
-                    results.append({**item, "ok": False, "why": f"HTTP {res.status_code}: {res.text[:160]}", "latency_ms": latency})
-                    continue
-                data = res.json()
+                data = {}
+                for turn in turns:
+                    res = await client.post(
+                        "/api/agent/chat",
+                        json={"content": turn},
+                        headers=headers,
+                    )
+                    if res.status_code == 429:
+                        await asyncio.sleep(12)
+                        res = await client.post(
+                            "/api/agent/chat",
+                            json={"content": turn},
+                            headers=headers,
+                        )
+                    latency = (time.perf_counter() - started) * 1000
+                    if res.status_code != 200:
+                        return {**item, "ok": False, "why": f"HTTP {res.status_code}: {res.text[:160]}", "latency_ms": latency}
+                    data = res.json()
                 assistant = data.get("assistant_message") or {}
                 meta = assistant.get("metadata") or {}
                 content = assistant.get("content") or ""
                 intent = meta.get("intent", "")
                 why = ""
-                # meta_product: both routes answer from PRODUCT_FACTS (capabilities prompt
-                # includes the full facts), so either intent is a correct outcome here.
                 expected = item["expected_intent"]
                 if item["category"] == "meta_product":
                     intent_ok = intent in (expected, "capabilities")
@@ -124,9 +136,12 @@ async def main() -> int:
                         why = "capabilities reply lacks feature keywords"
                 elif item["category"] == "out_of_scope" and content.startswith("Here is what I know"):
                     why = "out_of_scope answered with profile dump"
-                results.append({**item, "ok": not why, "why": why, "latency_ms": latency, "got": intent})
+                return {**item, "ok": not why, "why": why, "latency_ms": latency, "got": intent}
             except Exception as exc:  # noqa: BLE001 - eval must record, not die
-                results.append({**item, "ok": False, "why": f"exception: {exc!r}", "latency_ms": (time.perf_counter() - started) * 1000})
+                return {**item, "ok": False, "why": f"exception: {exc!r}", "latency_ms": (time.perf_counter() - started) * 1000}
+
+    async with AsyncClient(transport=transport, base_url="http://test", timeout=120.0) as client:
+        results = list(await asyncio.gather(*(run_item(i, it) for i, it in enumerate(items))))
 
     # Cleanup eval users (best effort; local DB only).
     try:

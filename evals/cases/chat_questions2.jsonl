@@ -1,0 +1,930 @@
+{"category": "casual_slang", "question": "hook me up with trail running partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Put me on to road cycling folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "anyone open-water swimming tonight in Denver?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me pottery friends \u27f6 actually just in Austin area", "turns": ["find me pottery friends", "actually just in Austin area"], "expected_intent": "discover_people", "known_hard": true}
+{"category": "self_description", "question": "actually i moved to Berlin last month, update that", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "Find people into climate tehc", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "about me - 34yo devops engineer, relocated to Oslo last year, love badminton", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "emotional_vague", "question": "i want friends in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "badminton partner London??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "feeling bored, need friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Quick intro: i'm a devops engineer from Oslo, into modular synths and pottery on weekends", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Any trail running people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Need a photography buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need chess buddy Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "WHO CAN SEE MY SEARCH", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as frontend developer in Oslo please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go salsa dancing with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for badminton partners near Berlin \u27f6 weekends work best for me", "turns": ["looking for badminton partners near Berlin", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need trail running buddy Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need photography buddy London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find someone to go salsa dacing with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for salsa dancing tonight in Denver?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for open-water swimming tomorrow in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "any woodworking people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for road cycling because i am new in Oslo thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "road cycling partner Berlin??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me photography partners \u27f6 and in Denver?", "turns": ["find me photography partners", "and in Denver?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "In simple words please?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Felix, ml engineer in Zurich, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet photography people \u27f6 only ones near me please", "turns": ["i want to meet photography people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find people into sourdough bakiing", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into bouldering in Oslo? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "connect me with people near me", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "cv: ml engineer with 6 yrs experience, figma + figma, based Toronto, open to new oppurtunities", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as rust engineer in Lisbon please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Noor, backend developer in London, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need road cycling buddy Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I need someone to talk to", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Say that again?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Quick intro: i'm a backend developer from Banff, into sourdough baking and badminton on weekends", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Salsa dancing buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as data scientist thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "WHO CAN SEE MY PROFILE", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Tom, data scientist in Denver, into modular synths", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "looking for photography buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Photography in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am looking trail running friends near Amsterdam thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I want friends in London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Aisha, ml engineer in Zurich, into vinyl", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "need a pottery buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am looking salsa dancing friends near Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Elena, ml engineer in Lisbon, into indie film", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "meta_product", "question": "WHAT CAN YOU DO", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "remind me what you know about my hobbies", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "emotional_vague", "question": "Help me make friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into birdwatching in Oslo? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am looking bouldering friends near Banff thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "put me on to chess folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find someone to go photography wiith", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "Connect me with people near me", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for road cycling this weekend in Denver?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am looking open-water swimming friends near Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Friends in London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Chess in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me a job \u27f6 remote ml engineer roles only", "turns": ["find me a job", "remote ml engineer roles only"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "About me - 48yo frontend developer, relocated to Berlin last year, love salsa dancing", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need photography buddy Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "dating in Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "i need friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "Hurry up", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Chess in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with woodworking partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "please find for me work as teacher thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "quick one \u2014 do you remember what job i do", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "Tl;dr?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "caps", "question": "FIND ME TRAIL RUNNING PARTNERS IN BANFF", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to sql engineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Scratch that, Lisbon now, not Austin", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "what did you just say?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Oh and i just quit my job as frontend developer, looking for new things", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any trail running people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please, just pottery partners in Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone woodworking tomorrow in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "Can i use this without verifying email", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into salsa dancing in Oslo? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Need a open-water swimming buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please, just salsa dancing partners in Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as ml engineer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to sql engiineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "help me make friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need jazz piano buddy Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "can i hide my profile from recruiters", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for birdwatching tonight in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Hiring rust engineers??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to product dseigners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "actually i moved to London last month, update that", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "emotional_vague", "question": "Find me people to hang out with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "find me friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "i need to hire a sql developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "explain yourself", "expected_intent": "capabilities", "known_hard": false}
+{"category": "meta_product", "question": "does this work for finding investors", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "hook me up with photography partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Suche eine Rust-Entwicklerin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "oh and i just quit my job as backend developer, looking for new things", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "correction: it's Toronto not Oslo", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Felix, rust engineer in Denver, into astrophotography", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any bouldering people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am searching job as teacher in Banff please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "quick one \u2014 in simple words please", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet chess people \u27f6 only ones near me please", "turns": ["i want to meet chess people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Lukas, frontend developer in Amsterdam, into astrophotography", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "meta_product", "question": "I don't want recruiters to contact me", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "find me birdwatching partners \u27f6 and in Banff?", "turns": ["find me birdwatching partners", "and in Banff?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for road cycling tomorrow in Amsterdam?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find someone to go birdwatching with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for bouldering because i am new in Amsterdam thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet pottery people \u27f6 only ones near me please", "turns": ["i want to meet pottery people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Strictly platonic pottery friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Find pottery partners for this weekend in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with open-water swimming partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "who is up for pottery tomorrow in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Do you remember what job i do?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "caps", "question": "FIND BACKEND DEVELOPERS TO HIRE", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i want job product designer remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "B\u00fascame compa\u00f1eros de escalada en Madrid", "expected_intent": "discover_people", "known_hard": false}
+{"category": "caps", "question": "FIND ML ENGINEERS TO HIRE", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "scratch that, Zurich now, not Banff", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "find me badminton friends \u27f6 actually just in Denver area", "turns": ["find me badminton friends", "actually just in Denver area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me trail running friends \u27f6 actually just in Lisbon area", "turns": ["find me trail running friends", "actually just in Lisbon area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "find me sum1 to climb with lol", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Jonas, rust engineer in Lisbon, into modular synths", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for badminton because i am new in Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "quick one \u2014 repeat that please", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into woodworking?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "wait i forgot to say i speek german too", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "find me photography friends \u27f6 actually just in Austin area", "turns": ["find me photography friends", "actually just in Austin area"], "expected_intent": "discover_people", "known_hard": true}
+{"category": "followup_meta", "question": "how many introductions can i send a day? \u27f6 and what about replies?", "turns": ["how many introductions can i send a day?", "and what about replies?"], "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "i want meet people for pottery because i am new in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i want job devops engineer remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am looking road cycling friends near London thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "are you even working", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "quero conhecer pessoas no Porto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "who is up for trail running tonight in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for woodworking saturday in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "chess in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Remind me what you know about my hobbies?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "emotional_vague", "question": "Find me friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Quiero conocer gente en Sevilla", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "any photography people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet road cycling people \u27f6 only ones near me please", "turns": ["i want to meet road cycling people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "i need someone to talk to", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "find road cycling partners for this weekend in Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "strictly platonic badminton friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me a nurse job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me road cycling friends \u27f6 actually just in Toronto area", "turns": ["find me road cycling friends", "actually just in Toronto area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Product designer gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "chess in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i want meet people for pottery because i am new in Banff thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to data scientists", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Wait i forgot to say i speek portuguese too", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need jazz piano buddy Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Hey so i'm Jonas, devops engineer based in London. looking to meet people into climate tech", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need road cycling buddy Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "Find me a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Actually i moved to London last month, update that", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need jazz piano buddy Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job frontend developer remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to ml engineeers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Priya, data scientist in Berlin, into climate tech", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just pottery buddies in Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "please find for me work as backend developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need jazz piano buddy Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i want meet people for birdwatching because i am new in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into birdwatching in Lisbon? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "hey \u27f6 find me road cycling buddies in Toronto", "turns": ["hey", "find me road cycling buddies in Toronto"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 did i mention my kids", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "Recomi\u00e9ndame a una mujer en Lisboa", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "not looking for romance, just climbing partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into road cycling in Denver? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Put me on to pottery folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with road cycling partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Rust engineer gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "About me - 48yo data scientist, relocated to Amsterdam last year, love bouldering", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "meta_product", "question": "How do i turn email notifications on", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Bio: Elena (27) - data scientist in Denver \ud83e\uddd7 pottery every tuesday", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "meta_product", "question": "Can i pay to get better matches", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Road cycling in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "looking for woodworking buddiees", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "Hello?? anyone there", "expected_intent": "greeting", "known_hard": false}
+{"category": "followup_meta", "question": "who sees my profile? \u27f6 even recruiters?", "turns": ["who sees my profile?", "even recruiters?"], "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "Finde mir einen Job als Designer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go open-water swimming with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "who is this for", "expected_intent": "capabilities", "known_hard": false}
+{"category": "fragment_discover", "question": "Chess in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "looking for bouldering buddeis", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to russt engineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find peeople ito vinyl", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet birdwatching people \u27f6 only ones near me please", "turns": ["i want to meet birdwatching people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "anyone photography this weekend in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I want friends in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "What did i say my job is", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "woodworking buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Marco, devops engineer in Austin, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "wait i forgot to say i speek portuguese too", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "impatient", "question": "seriously where are the matches", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "put me on to birdwatching folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me a teaccher job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "friends in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me open-water swimming friends \u27f6 actually just in Banff area", "turns": ["find me open-water swimming friends", "actually just in Banff area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "who is up for birdwatching saturday in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "yo any woodworking people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Noor, teacher in Amsterdam, into modular synths", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Dating in London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Dating in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Teacher jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Ml engineer gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 tl;dr?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "suche einen Kletterpartner in M\u00fcnchen", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "I neeed to hire a typescript developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Felix, ml engineer in Berlin, into modular synths", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just road cycling buddies in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just photography partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "data scientist gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into birdwatching in Toronto? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "Are you better than tinder?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "no dating please, just photography partners in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need jazz piano buddy London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to baackend developers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me birdwatching friends \u27f6 actually just in Lisbon area", "turns": ["find me birdwatching friends", "actually just in Lisbon area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "correction: it's Oslo not Amsterdam", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet bouldering people \u27f6 only ones near me please", "turns": ["i want to meet bouldering people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Tom, devops engineer in Banff, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone pottery tomorrow in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into jazz piano in Denver? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "anyone to go woodworking with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for chess because i am new in Zurich thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "bouldering in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Correction: it's Zurich not Banff", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need trail running buddy London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "scratch that, Banff now, not Amsterdam", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Photography partner London??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Me: teacher, Toronto, dad of two, hopeless at birdwatching but trying", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "emotional_vague", "question": "find me people to hang out with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into trail running in Denver? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Aisha, product designer in Austin, into astrophotography", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "find people into chess \u27f6 actually make that trail running instead", "turns": ["find people into chess", "actually make that trail running instead"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "still nothing?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "I neeed to hire a ruts developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find someone to go road cycling wth", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am looking photography friends near Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Photography in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find someone to go woodworking wihht", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into open-water swimming in Amsterdam? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "jazz piano in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "trail running in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just salsa dancing partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for open-water swimming after work in Amsterdam?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "anyone chess this weekend in Denver?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "how is this different from linkedin", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Correction: it's Toronto not London", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Pottery buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "salsa dancing partner Zurich??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need trail running buddy Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "This is taking forever", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "meta_product", "question": "HOW DO I TURN ON DATING", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "chess in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into jazz piano in Toronto? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "i sit at home all day working remote, it's depressing", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need bouldering buddy Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find someone to go photography with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Find open-water swimming partners for this weekend in London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "HELLO", "expected_intent": "greeting", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for chess this weekend in Banff?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Marco, rust engineer in Austin, into vinyl", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as data scientist in Denver please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Backend developer jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for photography after work in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am looking jazz piano friends near Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any chess people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into jazz piano?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into trail running in Austin? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for badminton after work in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go bouldering with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "trail running in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for salsa dancing partners near Berlin \u27f6 weekends work best for me", "turns": ["looking for salsa dancing partners near Berlin", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just photography buddies in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with salsa dancing partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into trail running in Amsterdam? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "please find for me work as frontend developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job frontend developer remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "bouldering partner London??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am looking woodworking friends near Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am looking bouldering friends near Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Lukas, nurse in Oslo, into astrophotography", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "What language do i speak?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "oh and i just quit my job as data scientist, looking for new things", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "emotional_vague", "question": "weekends are so empty lately", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "Strictly platonic photography friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "sell me on this app in one sentence", "expected_intent": "capabilities", "known_hard": false}
+{"category": "typo_discover", "question": "Find me cheess partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 what city did i say i'm from", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I want job ml engineer remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "yo any open-water swimming people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me a backkend developer job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Looking for pottery buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find someone to go road cycling with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "why should i use nameone", "expected_intent": "capabilities", "known_hard": false}
+{"category": "typo_discover", "question": "i need to hire a figma develoepr", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me woodworking friends \u27f6 actually just in Banff area", "turns": ["find me woodworking friends", "actually just in Banff area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i want job data scientist remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "i want friends in London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as backend developer thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "DELETE MY ACCOUNT HOW", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "Need a badminton buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for woodworking tomorrow in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Elena, frontend developer in Banff, into modular synths", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "emotional_vague", "question": "need friends honestly", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need chess buddy Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to rust engineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "dating in Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Cv: rust engineer with 6 yrs experience, figma + kubernetes, based Denver, open to new oppurtunities", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into open-water swimming in Berlin? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Looking for trail running buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "repeat that please?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "Find me a data scienntist job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Find me man or woman for serious relationship in lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job devops engineer remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Actually i moved to Lisbon last month, update that", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "Find me a frontend developer job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Friends in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into photography?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find someone to go badmintn with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "hey so i'm Tom, teacher based in London. looking to meet people into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for photography because i am new in Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find me a backend developer job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Woodworking partner Amsterdam??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Sara, nurse in Lisbon, into indie film", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "put me on to open-water swimming folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Dating in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need chess buddy Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "What city did i say i'm from?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with jazz piano partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me a date \u27f6 women in Lisbon, in their 30s", "turns": ["find me a date", "women in Lisbon, in their 30s"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "Can i change my profile picture here", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "about me - 31yo product designer, relocated to Zurich last year, love badminton", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I am looking badminton friends near Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into trail running in Toronto? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "anyone road cycling this weekend in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Oh and i just quit my job as rust engineer, looking for new things", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "looking for trail runninng budddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "trail running buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "strictly platonic trail running friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me trail running partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me woodworking partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Bio: Felix (27) - data scientist in Banff \ud83e\uddd7 trail running every tuesday", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone trail running after work in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 what did you just say?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "scratch that, Denver now, not Berlin", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "find someeone to go pottery with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Nurse gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Tom, data scientist in Berlin, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "find me a date \u27f6 women in Austin, in their 30s", "turns": ["find me a date", "women in Austin, in their 30s"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Noor, teacher in Banff, into climate tech", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "strictly platonic jazz piano friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go road cycling with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for photography partners near Amsterdam \u27f6 weekends work best for me", "turns": ["looking for photography partners near Amsterdam", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "i need to hire a typescript developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as data scientist", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I want friends in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "who is up for chess after work in Amsterdam?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "Gimme the elevator pitch", "expected_intent": "capabilities", "known_hard": false}
+{"category": "time_pressure", "question": "anyone to go jazz piano with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Aisha, teacher in Lisbon, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "encu\u00e9ntrame un empleo de dise\u00f1ador", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I want friends in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "find me a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for salsa dancing this weekend in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "put me on to salsa dancing folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "jazz piano in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "have i told you my age?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_meta", "question": "what do you know about me? \u27f6 and what else?", "turns": ["what do you know about me?", "and what else?"], "expected_intent": "ask_memory", "known_hard": true}
+{"category": "typo_discover", "question": "introduce me to typescript engineres", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Me: devops engineer, Denver, dad of two, hopeless at woodworking but trying", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for photography saturday in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for woodworking because i am new in Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "I need to hire a typesccript developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "need a chess buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into pottery in Lisbon? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into pottery in Austin? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to ml engineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as product designer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Rust engineer jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need trail running buddy Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Road cycling in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "jazz piano partner Toronto??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "who is up for salsa dancing saturday in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Backend developer gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am looking trail running friends near Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any photography people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Correction: it's Berlin not Toronto", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "find me woodworking partners \u27f6 and in Austin?", "turns": ["find me woodworking partners", "and in Austin?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Sara, product designer in Berlin, into climate tech", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 did i tell you where i live", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "i need to hire a python develpoer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for road cycling tomorrow in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "In simple words please", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as devops engineer in London please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me a teacher job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Bio: Tom (27) - devops engineer in Oslo \ud83e\uddd7 pottery every tuesday", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Bouldering in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for open-water swimming saturday in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Correction: it's Oslo not Banff", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Trail running partner Denver??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into open-water swimming in Austin? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into pottery?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Put me on to woodworking folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I miss having people to do things with", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to kubernetes engineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Put me on to badminton folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find peopel into vinyl", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me a date \u27f6 women in Berlin, in their 30s", "turns": ["find me a date", "women in Berlin, in their 30s"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "find badminton partners for this weekend in Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Road cycling in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Did i mention my kids", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "you remember i like salsa dancing right?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "have i told you my age", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for photography because i am new in Lisbon thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into photography in Austin? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me a job \u27f6 remote backend developer roles only", "turns": ["find me a job", "remote backend developer roles only"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Need a trail running buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Not romance just badminton buddies in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find me woodworking partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "i need to hire a figma deveolper", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I need hire person for my restaurant, cook italian food", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Jazz piano in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for chess because i am new in Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need jazz piano buddy Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Find photography partners for this weekend in Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone chess tonight in Amsterdam?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with badminton partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "oh and i just quit my job as product designer, looking for new things", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "need a salsa dancing buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as product designer in Toronto please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just bouldering buddies in Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Product designer jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "who is up for jazz piano after work in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "About me - 34yo product designer, relocated to Denver last year, love trail running", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for open-water swimming because i am new in Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me a job \u27f6 remote product designer roles only", "turns": ["find me a job", "remote product designer roles only"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "New in town and i know nobody", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just chess buddies in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find people into vily", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me birdwatching partenrs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Strictly platonic birdwatching friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find poeple into modular synths", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "teacher gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am searching job as ml engineer in Banff please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as nurse thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Not romance just birdwatching buddies in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just birdwatching partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find people into viyl", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "DELETE MY ACCOUNT", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "impatient", "question": "ok and??", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "Busco amigos para escalar en Valencia", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for jazz piano because i am new in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone bouldering tonight in Banff?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Trail running in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I'm lonely tbh", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "any road cycling people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i need a cofounder \u27f6 preferably someone who knows python", "turns": ["i need a cofounder", "preferably someone who knows python"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Jazz piano in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Scratch that, Lisbon now, not Zurich", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "Find someone to go ces with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Priya, backend developer in Berlin, into astrophotography", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "what city did i say i'm from", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "any1 in berlin wanna go bouldering", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "what language do i speak", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "Do you remember my dog's name?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into bouldering in Banff? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as backend developer in Amsterdam please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Marco, nurse in London, into modular synths", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need chess buddy London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "necesito un socio para mi startup", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Trail running in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone pottery tonight in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "trail running in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to ml engineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job nurse remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Put me on to trail running folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to frontend developers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "need a birdwatching buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "my english not good but i need bouldering friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as nurse in London please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "no dating please just bouldering partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Jazz piano in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "say that again", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I am searching job as product designer in Toronto please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Looking for pottery budddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_meta", "question": "i'm a nurse in Oslo \u27f6 remember that", "turns": ["i'm a nurse in Oslo", "remember that"], "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I am looking chess friends near London thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "looking for salsa dancing buddeis", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i need a cofounder \u27f6 preferably someone who knows typescript", "turns": ["i need a cofounder", "preferably someone who knows typescript"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Hiring devops engineers??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Friends in Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Strictly platonic salsa dancing friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "What's your deal", "expected_intent": "capabilities", "known_hard": false}
+{"category": "typo_discover", "question": "Find me a frontennd developer job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need bouldering buddy Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "What am i supposed to do here", "expected_intent": "capabilities", "known_hard": false}
+{"category": "followup_discover", "question": "looking for trail running partners near Berlin \u27f6 weekends work best for me", "turns": ["looking for trail running partners near Berlin", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need photography buddy Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Cv: teacher with 6 yrs experience, typescript + typescript, based Lisbon, open to new oppurtunities", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to teachers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet jazz piano people \u27f6 only ones near me please", "turns": ["i want to meet jazz piano people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I need friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 what language do i speak", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "explain that again simpler?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into road cycling?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "is my search kept private from the other person", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "find me salsa dancing partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Ich suche Freunde zum Bouldern", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for bouldering tonight in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "hiring nurses??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just jazz piano partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "hiring product designers??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Strictly platonic open-water swimming friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "TURN ON DATING", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "looking for road cycling partners near Banff \u27f6 weekends work best for me", "turns": ["looking for road cycling partners near Banff", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for woodworking partners near Amsterdam \u27f6 weekends work best for me", "turns": ["looking for woodworking partners near Amsterdam", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "ich brauche neue Freunde in Wien", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Dating in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for road cycling tonight in Denver?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Photography buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any salsa dancing people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Need a road cycling buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into woodworking in Oslo? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into bouldering in Oslo? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "I do NOT want job offers, just pottery people", "expected_intent": "discover_people", "known_hard": false}
+{"category": "caps", "question": "FIND ME ROAD CYCLING PARTNERS IN LISBON", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "quick one \u2014 explain that again simpler", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Me: teacher, Toronto, dad of two, hopeless at badminton but trying", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Quick intro: i'm a nurse from Zurich, into vinyl and badminton on weekends", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just trail running partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Bouldering in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "I need to hie a fiigma developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "oh and i just quit my job as rust engineer, looking for new things", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "impatient", "question": "u there?", "expected_intent": "greeting", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for photography after work in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "Can i see who declined me", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "any birdwatching people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "find woodworking partners for this weekend in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "I want more people in my life", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Wait i forgot to say i speek german too", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into photography in Lisbon? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "caps", "question": "FIND ME PHOTOGRAPHY PARTNERS IN LISBON", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "no dating please, just jazz piano partners in Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Find trail running partners for this weekend in London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find me a ml engineer job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Nurse jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "scratch that, Austin now, not London", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "Ich suche eine Freundin in Hamburg", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "i need to hire a pyhton developper", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Priya, backend developer in Oslo, into vinyl", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet woodworking people \u27f6 only ones near me please", "turns": ["i want to meet woodworking people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "introduce me to new people", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "What if someone is weird, can i block them", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to sql enggineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for chess saturday in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any jazz piano people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need bouldering buddy Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me road cycling partners \u27f6 and in Banff?", "turns": ["find me road cycling partners", "and in Banff?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into trail running in Oslo? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please, just trail running partners in Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "ml engineer jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "Social life is basically zero rn", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for trail running tonight in Amsterdam?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 have i told you my age", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "Did i mention my kids?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "who is up for woodworking tomorrow in Banff?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Need a bouldering buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Procura-me amigos para correr no Porto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just open-water swimming buddies in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Chess buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Not romance just trail running buddies in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "open-water swimming partner Oslo??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "quick one \u2014 you remember i like salsa dancing right?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to typpescript engineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find people into vinyyl", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "introduce me to bcakend developers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Birdwatching partner Oslo??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "looking for salsa dancing buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for chess partners near Zurich \u27f6 weekends work best for me", "turns": ["looking for chess partners near Zurich", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone bouldering saturday in Banff?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "jazz piano in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "Introduce me to new people", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Cv: data scientist with 6 yrs experience, kubernetes + typescript, based Zurich, open to new oppurtunities", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "Procura-me um parceiro de escalada", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am searching job as frontend developer in Oslo please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Actually i moved to Banff last month, update that", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "caps", "question": "FIND ME JAZZ PIANO PARTNERS IN BERLIN", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any badminton people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am looking chess friends near London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Cv: data scientist with 6 yrs experience, typescript + sql, based Lisbon, open to new oppurtunities", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Wait i forgot to say i speek spanish too", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Noor, data scientist in Toronto, into astrophotography", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "I need to hrie a sql developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "wow slow", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for road cycling tonight in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me bouldering partners \u27f6 and in London?", "turns": ["find me bouldering partners", "and in London?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Friends in Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with pottery partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job nurse remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find people into astrophotogaphy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Finde mir Kletterpartner in Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "About me - 34yo teacher, relocated to Oslo last year, love badminton", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "do you remember what job i do", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "impatient", "question": "i asked 5 minutes ago", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I am searching job as backend developer in Amsterdam please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Open-water swimming buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "So?? any results", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "i want meet people for salsa dancing because i am new in Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet trail running people \u27f6 only ones near me please", "turns": ["i want to meet trail running people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "Is there a premium plan", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into photography in Toronto? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Scratch that, Denver now, not Amsterdam", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "meta_product", "question": "how do i stop recruiters messaging me?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into pottery in Zurich? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am looking pottery friends near Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Explain that again simpler", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into road cycling in Zurich? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Hiring teachers??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Me: ml engineer, Oslo, dad of two, hopeless at salsa dancing but trying", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Need photography buddy Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Dating in Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "anyone bouldering this weekend in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find someone to go phottography with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "caps", "question": "FIND ME A JOB NOW", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Friends in Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "Do you have dark mode?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "multilingual", "question": "Ich suche einen Mitgr\u00fcnder", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "who is up for woodworking tomorrow in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me trail running partners \u27f6 and in Austin?", "turns": ["find me trail running partners", "and in Austin?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me a date \u27f6 women in Zurich, in their 30s", "turns": ["find me a date", "women in Zurich, in their 30s"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "find jazz piano partners for this weekend in Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "devops engineer jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "hey so i'm Jonas, frontend developer based in Berlin. looking to meet people into climate tech", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Any open-water swimming people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into jazz piano in Lisbon? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "hey so i'm Felix, frontend developer based in Zurich. looking to meet people into astrophotography", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "photography in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Bouldering in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am searching job as teacher in Banff please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for road cycling because i am new in Oslo", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "all my friends moved away", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "meta_product", "question": "Can i look for investors with this", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "meta_product", "question": "HOW MUCH DOES THIS COST?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "did i tell you where i live", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "find me chess friends \u27f6 actually just in Berlin area", "turns": ["find me chess friends", "actually just in Berlin area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone birdwatching after work in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i need a cofounder \u27f6 preferably someone who knows kubernetes", "turns": ["i need a cofounder", "preferably someone who knows kubernetes"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job teacher remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need trail running buddy Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Any badminton people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Frontend developer jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "What do you mean", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "hiring data scientists??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any birdwatching people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for birdwatching saturday in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Hey so i'm Lukas, frontend developer based in Oslo. looking to meet people into indie film", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just pottery partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for bouldering partners near Oslo \u27f6 weekends work best for me", "turns": ["looking for bouldering partners near Oslo", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "looking for chess buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for trail running this weekend in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Bouldering buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Bio: Aisha (34) - product designer in Denver \ud83e\uddd7 pottery every tuesday", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "find me bouldering partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me jazz piano partners \u27f6 and in Oslo?", "turns": ["find me jazz piano partners", "and in Oslo?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Frontend developer gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "bio: Noor (48) - backend developer in Toronto \ud83e\uddd7 chess every tuesday", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for bouldering because i am new in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job teacher remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as devops engineer in London please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find people ino indie film", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Trouve-moi quelqu'un pour randonner", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "cv: product designer with 6 yrs experience, sql + kubernetes, based Oslo, open to new oppurtunities", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Any jazz piano people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "looking for boulderinng buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "Find someone already", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Looking for chhess buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me jazz piano friends \u27f6 actually just in Denver area", "turns": ["find me jazz piano friends", "actually just in Denver area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into photography in Denver? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "caps", "question": "FIND DEVOPS ENGINEERS TO HIRE", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Did i tell you where i live?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Felix, teacher in Denver, into vinyl", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into open-water swimming?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please, just chess partners in Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find people innto sourdough baking", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to sql engineeers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find people ito astrophotography", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Need a gym buddy asap", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into chess in Zurich? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Scratch that, Amsterdam now, not London", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "What did i say my job is?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "turn dating off, i only want pottery friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to ptyhon engineers", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Lukas, nurse in Austin, into climate tech", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as nurse", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me salsa dancing partners \u27f6 and in Banff?", "turns": ["find me salsa dancing partners", "and in Banff?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into badminton in Zurich? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job ml engineer remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Any salsa dancing people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Find birdwatching partners for this weekend in Amsterdam", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need bouldering buddy Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Bouldering in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for open-water swimming partners near Denver \u27f6 weekends work best for me", "turns": ["looking for open-water swimming partners near Denver", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "I need to hire a typeescript developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into road cycling in Austin? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job rust engineer remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just jazz piano buddies in Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for birdwatching tomorrow in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "U good at finding people?", "expected_intent": "capabilities", "known_hard": false}
+{"category": "time_pressure", "question": "find chess partners for this weekend in Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into salsa dancing?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for trail running tonight in Amsterdam?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "trail running in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go chess with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "data scientist jobs remote", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "quick intro: i'm a rust engineer from Oslo, into astrophotography and open-water swimming on weekends", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "You remember i like salsa dancing right??", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "find me a nure job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Bio: Lukas (34) - frontend developer in Lisbon \ud83e\uddd7 photography every tuesday", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "capabilities", "question": "be honest what are you good at", "expected_intent": "capabilities", "known_hard": false}
+{"category": "fragment_discover", "question": "Any pottery people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Any bouldering people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into chess in London? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as rust engineer in Lisbon please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me bouldering friends \u27f6 actually just in Amsterdam area", "turns": ["find me bouldering friends", "actually just in Amsterdam area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "please find for me work as ml engineer thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Aisha, devops engineer in Toronto, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Bouldering in Toronto?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 say that again", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "Strictly platonic chess friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Do you remember my dog's name", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "i want to meet salsa dancing people \u27f6 only ones near me please", "turns": ["i want to meet salsa dancing people", "only ones near me please"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am looking jazz piano friends near Banff thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "need a woodworking buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find someoone to go salsa dancing with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for badminton saturday in Banff?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into woodworking in Denver? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for woodworking saturday in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "impatient", "question": "anyone??", "expected_intent": "greeting", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with bouldering partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find me road cycling partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need road cycling buddy Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go badminton with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am searching job as data scientist in Denver please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "anyone to go birdwatching with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "strictly platonic road cycling friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Road cycling buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "hey so i'm Aisha, devops engineer based in Austin. looking to meet people into climate tech", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone road cycling after work in Banff?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "what can you do? \u27f6 and can it find me jobs?", "turns": ["what can you do?", "and can it find me jobs?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "My dating life is dead lol find me someone", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone photography after work in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "tired of only talking to coworkers", "expected_intent": "chat_and_learn", "known_hard": true}
+{"category": "fragment_discover", "question": "Badminton buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Lukas, frontend developer in Denver, into indie film", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "chess partner Austin??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just chess partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 what did i say my job is", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into pottery in Berlin? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go pottery with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Priya, nurse in Toronto, into modular synths", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "find me bouldering parrtners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Noor, teacher in London, into astrophotography", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for woodworking after work in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "trouve-moi des partenaires d'escalade", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job data scientist remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone road cycling after work in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "how many people will you contact for me", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "need a jazz piano buddy tomorrow morning", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "friends in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 do you remember my dog's name", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "self_description", "question": "Oh and i just quit my job as product designer, looking for new things", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go trail running with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need bouldering buddy Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "repeat that please", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_discover", "question": "find me a date \u27f6 women in Toronto, in their 30s", "turns": ["find me a date", "women in Toronto, in their 30s"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for pottery this weekend in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Noor, ml engineer in Oslo, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into trail running?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for birdwatching partners near Oslo \u27f6 weekends work best for me", "turns": ["looking for birdwatching partners near Oslo", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into bouldering?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "hiring backend developers??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "quick intro: i'm a frontend developer from London, into climate tech and trail running on weekends", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just woodworking partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "photography in Austin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "hiring frontend developers??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 what do you mean", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for road cycling after work in Banff?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need trail running buddy Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just woodworking buddies in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to ml engineerrs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "yo any road cycling people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am searching job as nurse in London please help thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for jazz piano partners near Oslo \u27f6 weekends work best for me", "turns": ["looking for jazz piano partners near Oslo", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me a backend developer job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "Turn dating off please", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "find me jazz piano partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find me a procdut designer job", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just open-water swimming partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me potetry partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Dating in Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_meta", "question": "how do i turn on dating? \u27f6 where exactly is that setting?", "turns": ["how do i turn on dating?", "where exactly is that setting?"], "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into salsa dancing in Denver? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Strictly platonic woodworking friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as teacher", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "find salsa dancing partners for this weekend in Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "What happens if i don't reply to an introduction", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Friends in Toronto", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with birdwatching partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need chess buddy Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am looking photography friends near Toronto thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone chess saturday in Amsterdam?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please just road cycling partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "looking for pottery partners near Banff \u27f6 weekends work best for me", "turns": ["looking for pottery partners near Banff", "weekends work best for me"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Correction: it's Zurich not Lisbon", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "Looking for road cylcing buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into salsa dancing in Berlin? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into chess?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Who is up for open-water swimming tonight in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job backend developer remote, can you find?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "devops engineer gigs", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Jazz piano buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Hook me up with chess partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i am searching job as ml engineer in Banff please help", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "not romance just salsa dancing buddies in Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Trouve-moi un emploi \u00e0 Lyon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "discover_cofounder", "question": "Can you actually find me a cofounder honestly", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Introduce me to daat scientists", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "wait i forgot to say i speek spanish too", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "Put me on to photography folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone birdwatching saturday in Amsterdam?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Find bouldering partners for this weekend in Denver", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "Ok so what is this thing", "expected_intent": "capabilities", "known_hard": false}
+{"category": "followup_discover", "question": "find me a job \u27f6 remote devops engineer roles only", "turns": ["find me a job", "remote devops engineer roles only"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Busco trabajo de enfermera en Madrid", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Dating in Lisbon", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Me: devops engineer, Zurich, dad of two, hopeless at badminton but trying", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_meta", "question": "find me climbing partners \u27f6 wait, how does approval work here?", "turns": ["find me climbing partners", "wait, how does approval work here?"], "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "capabilities", "question": "Is this a dating app", "expected_intent": "capabilities", "known_hard": false}
+{"category": "casual_slang", "question": "Put me on to jazz piano folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone badminton saturday in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i want meet people for jazz piano because i am new in Banff thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find peoople into sourdough baking", "expected_intent": "discover_people", "known_hard": false}
+{"category": "caps", "question": "FIND ME CHESS PARTNERS IN AUSTIN", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "no dating please just badminton partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "estou procurando um emprego de engenheiro", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Je cherche un cofondateur", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Me: rust engineer, Toronto, dad of two, hopeless at road cycling but trying", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "find me photoggraphy partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me pottery partners \u27f6 and in London?", "turns": ["find me pottery partners", "and in London?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Anyone to go photography with tonight?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "please find for me work as devops engineer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please, just road cycling partners in Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need photography buddy Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into woodworking in Amsterdam? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "find someone to go photography with", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "Looking for someone for woodworking this weekend in Zurich?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Tl;dr??", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as devops engineer thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as rust engineer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me a job \u27f6 remote frontend developer roles only", "turns": ["find me a job", "remote frontend developer roles only"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me chess partners \u27f6 and in Banff?", "turns": ["find me chess partners", "and in Banff?"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "caps", "question": "FIND ME BOULDERING PARTNERS IN OSLO", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "please no dating stuff, find me pottery buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "need chess buddy Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Looking for woodworkig buddies", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "what do you mean?", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "typo_discover", "question": "Find peole into astrophotography", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "actually i moved to Banff last month, update that", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "Birdwatching buddies?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me salsa dancing friends \u27f6 actually just in Oslo area", "turns": ["find me salsa dancing friends", "actually just in Oslo area"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "I neeed to hire a figma developer", "expected_intent": "discover_people", "known_hard": false}
+{"category": "typo_discover", "question": "Find me chess partners", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as rust engineer thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "i need a cofounder \u27f6 preferably someone who knows sql", "turns": ["i need a cofounder", "preferably someone who knows sql"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Dating in Zurich", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Photography in Berlin?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "memory_probe", "question": "Quick one \u2014 remind me what you know about my hobbies", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "followup_meta", "question": "i live in Toronto \u27f6 actually i moved to Vancouver", "turns": ["i live in Toronto", "actually i moved to Vancouver"], "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "impatient", "question": "Why did nothing happen", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "any chess people here", "expected_intent": "discover_people", "known_hard": false}
+{"category": "time_pressure", "question": "looking for someone for salsa dancing after work in Oslo?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Friends in Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need bouldering buddy London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "No dating please, just bouldering partners in Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "emotional_vague", "question": "trying to actually meet people this year", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Put me on to bouldering folks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Pottery partner Austin??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Photography in London?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Busco pareja en Barcelona", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Need photography buddy Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "negation_prefs", "question": "Strictly platonic bouldering friends", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into salsa dancing in Zurich? really need a buddy", "expected_intent": "discover_people", "known_hard": false}
+{"category": "meta_product", "question": "Don't match me with men, women only please", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "memory_probe", "question": "What did you just say??", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "I am looking road cycling friends near London", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Quick intro: i'm a ml engineer from Amsterdam, into vinyl and bouldering on weekends", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "fragment_discover", "question": "friends in Austin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for trail running because i am new in Berlin thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Road cycling in Lisbon?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Yo any pottery people around", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want meet people for trail running because i am new in Berlin", "expected_intent": "discover_people", "known_hard": false}
+{"category": "capabilities", "question": "What are the limits here", "expected_intent": "capabilities", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as product designer thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Btw i'm Priya, devops engineer in Berlin, into sourdough baking", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "casual_slang", "question": "know anyone into badminton?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I am looking birdwatching friends near Banff", "expected_intent": "discover_people", "known_hard": false}
+{"category": "fragment_discover", "question": "Hiring ml engineers??", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job rust engineer remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "casual_slang", "question": "Know anyone into birdwatching?", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "i want job backend developer remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "multilingual", "question": "Je cherche des partenaires de course \u00e0 pied", "expected_intent": "discover_people", "known_hard": false}
+{"category": "followup_discover", "question": "find me a date \u27f6 women in London, in their 30s", "turns": ["find me a date", "women in London, in their 30s"], "expected_intent": "discover_people", "known_hard": false}
+{"category": "self_description", "question": "Scratch that, Zurich now, not Amsterdam", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "capabilities", "question": "is this like a job board", "expected_intent": "capabilities", "known_hard": false}
+{"category": "self_description", "question": "btw i'm Felix, ml engineer in Denver, into indie film", "expected_intent": "chat_and_learn", "known_hard": false}
+{"category": "nonnative", "question": "Please find for me work as frontend developer thanks", "expected_intent": "discover_people", "known_hard": false}
+{"category": "nonnative", "question": "I want job product designer remote, can you find? thanks", "expected_intent": "discover_people", "known_hard": false}

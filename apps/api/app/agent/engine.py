@@ -65,6 +65,7 @@ from app.agent.text import (
     extract_normalized_terms,
     is_browse_query,
     is_incoming_decision,
+    is_search_refinement,
     prepare_scoring_context,
     query_genders,
     requested_result_count,
@@ -447,6 +448,31 @@ class PersonalAgentEngine:
             )
         )
         det = classify_user_message(user_text, has_pending_outreach=has_draft)
+        # A refinement right after a search ("and in Denver?", "only near me") re-runs
+        # that search with the papers combined; alone it would read as small talk.
+        if (
+            det.intent == "chat_and_learn"
+            and not det.shared_new_personal_info
+            and recent
+            and is_search_refinement(user_text)
+        ):
+            prev_user_content = ""
+            prev_was_search = False
+            for m in reversed(recent):
+                if m.get("role") == "assistant":
+                    prev_was_search = (m.get("metadata") or {}).get("intent") == "discover_people"
+                    break
+            if prev_was_search:
+                for m in reversed(recent):
+                    if m.get("role") == "user":
+                        prev_user_content = m.get("content", "")
+                        break
+            if prev_was_search and prev_user_content:
+                return AgentIntentClassification(
+                    intent="discover_people",
+                    shared_new_personal_info=False,
+                    search_query=f"{prev_user_content} {user_text}",
+                )
         # Deterministic labels are authoritative: they are cheap, and re-asking the model
         # would leak an off-topic turn back into the chat_and_learn path.
         if det.intent in {
@@ -458,7 +484,7 @@ class PersonalAgentEngine:
             "greeting",
             "out_of_scope",
             "disallowed",
-        }:
+        } or det.deterministic:
             return det
         try:
             gw = self._gateway(user.id, "classify_intent")
@@ -2038,7 +2064,10 @@ class PersonalAgentEngine:
         await _emit_stage(on_stage, "thinking")
         profile = await self.ensure_profile(user)
         history = await self.get_conversation_history(user.id, limit=20)
-        recent_dicts = [{"role": m.role, "content": m.content} for m in history[-8:]]
+        recent_dicts = [
+            {"role": m.role, "content": m.content, "metadata": m.metadata_ or {}}
+            for m in history[-8:]
+        ]
 
         # 1. Persist user message to raw conversation history (database + disk raw log)
         user_msg = AgentMessage(

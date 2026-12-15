@@ -49,6 +49,9 @@ class AgentIntentClassification(BaseModel):
         "disallowed",
     ] = "chat_and_learn"
     shared_new_personal_info: bool = False
+    # Deterministic guards (memory probes, intros, negations) set this: the engine treats
+    # the label as authoritative instead of letting the model classifier override it.
+    deterministic: bool = False
     search_query: str | None = None
     incoming_instruction: str | None = None
     outgoing_instruction: str | None = None

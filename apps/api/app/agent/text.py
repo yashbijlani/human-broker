@@ -778,7 +778,7 @@ def score_candidate_profile(
 # through to the model rather than being turned away.
 
 _GREETING_RE = re.compile(
-    r"^(hi|hey|hello|yo|hiya|howdy|greetings?|sup|good\s+(morning|afternoon|evening|day))\b",
+    r"^(hi|hey|hello|yo|hiya|howdy|greetings?|sup|anyone|u there|you there|good\s+(morning|afternoon|evening|day))\b",
     re.IGNORECASE,
 )
 
@@ -839,6 +839,55 @@ _NEED_PERSON_RE = re.compile(
     r"maker|builder|specialist|consultant|freelancer|contractor|collaborator|cofounder|"
     r"co-founder|therapist|accountant|electrician|plumber|carpenter|musician|artist|"
     r"analyst|manager|gardener|farmer|pilot|sailor|soldier)\b",
+    re.IGNORECASE,
+)
+
+# Common typing slips on routing-critical words, canonicalized before phrase checks.
+_TYPO_CANON = {
+    "peeople": "people", "poeple": "people", "peopel": "people", "peole": "people",
+    "someeone": "someone", "somone": "someone", "someonn": "someone", "someoone": "someone",
+    "peoople": "people", "hrie": "hire", "any1": "anyone", "sum1": "someone", "wanna": "want",
+    "buddiees": "buddies", "buddeis": "buddies", "buddys": "buddies", "buddyes": "buddies",
+    "partnres": "partners", "parnters": "partners", "patners": "partners",
+    "neeeed": "need", "ned": "need", "nede": "need", "nead": "need",
+    "hie": "hire", "hirre": "hire", "haire": "hire",
+    "lokking": "looking", "loocking": "looking", "lookin": "looking",
+    "fnd": "find", "finnd": "find", "fiind": "find",
+    "freinds": "friends", "frends": "friends", "frieds": "friends",
+    "joob": "job", "jbo": "job",
+    "introdce": "introduce", "introdduce": "introduce",
+}
+
+# Fragment discovery: how people actually type searches — no verb required.
+# "anyone climbing tonight?", "just pottery partners in Zurich", "looking trail
+# running friends near Amsterdam", "hiring data scientists??". Product questions
+# ("how does hiring work") are already claimed by the product guard upstream.
+_DISCOVER_FRAGMENT_RE = re.compile(
+    r"\blooking (?:for )?(?:a |an |some )?[\w -]{1,30}?\b(?:friends?|buddies|partners?|people|folks)\b"
+    r"|\blooking for someone (?:for|to)\b"
+    r"|\b(?:need|want)\b[^.]{0,30}?\b(?:friends?|buddies|buddy|partners?|people|someone)\b"
+    r"|\banyone\b[^.]{0,40}\b(?:tonight|tomorrow|this weekend|weekend|saturday|sunday|after work|this evening)\b"
+    r"|\bwho(?:'s| is) up for\b"
+    r"|\bknow anyone\b"
+    r"|\bjust [\w -]{1,40}?\b(?:partners?|buddies|friends?|people)\b"
+    r"|\bplatonic\b[^.]{0,30}\bfriends?\b"
+    r"|\bsearching (?:for )?(?:a )?(?:jobs?|work|roles?)\b"
+    r"|\bfind for me\b"
+    r"|\bmake friends\b"
+    r"|\bhiring\b"
+    r"|\bany [\w -]{2,30}?\b(?:people|folks)\b"
+    r"|\b(?:buddy|buddies|partners?)\b[^.]{0,25}\b(?:in|near|around)\b"
+    r"|\b(?:buddy|buddies|partners?)\s*\?*$"
+    r"|\b(?:buddy|buddies|partners?)\s+[a-z]+\s*\?*$"
+    r"|\banyone\b[^.]{0,40}\bgo [\w-]+ing\b"
+    r"|\bjobs?\b[^.]{0,20}\bremote\b"
+    r"|\bremote\b[^.]{0,20}\bjobs?\b"
+    r"|\b[\w-]+ gigs?\s*\?*$"
+    r"|\bfriends? in\b"
+    r"|\bdating in\b"
+    r"|\bfind\b[^.]{0,40}\bto hire\b"
+    r"|\banyone\b[^.]{0,40}\bto go\b"
+    r"|\bfinding people\b",
     re.IGNORECASE,
 )
 
@@ -987,12 +1036,42 @@ def is_general_question(user_text: str) -> bool:
     return _PERSONAL_CONTEXT_RE.search(text) is None
 
 
+def is_search_refinement(text: str) -> bool:
+    """A follow-up that narrows the previous search: "and in Denver?", "only ones near
+    me", "remote roles only". Only meaningful right after a discovery turn, which the
+    caller checks; on its own it stays out of the deterministic router."""
+    lower = text.strip().lower()
+    if not lower:
+        return False
+    if re.match(r"(don'?t|do not|never|no)\b", lower):
+        return False
+    if lower.startswith((
+        "and ", "also ", "only ", "just ", "actually", "make it", "make that",
+        "preferably", "remote", "near ", "women", "men", "girls", "guys",
+        "online", "under ", "over ", "aged ",
+    )):
+        return True
+    # "in Denver?" refines; "in simple words please" does not (city is capitalized).
+    if re.match(r"in\s+[A-Z]", text.strip()):
+        return True
+    if len(lower.split()) <= 8 and re.search(
+        r"\b(remote|near me|weekend|weekends|women|men|only|instead|after work|tonight|tomorrow)\b",
+        lower,
+    ):
+        return True
+    return False
+
+
 def classify_user_message(user_text: str, *, has_pending_outreach: bool = False):
     """Fast deterministic intent classification; imported lazily to avoid cycles."""
     from app.agent.protocol import AgentIntentClassification
 
     text = (user_text or "").strip()
-    lower = text.lower()
+    # Collapse 3+ repeated letters ("neeeed" -> "need", "buddiees" -> "buddies") so the
+    # phrase checks below survive common typing slips. Routing only; the original text
+    # is what gets stored and searched.
+    lower = re.sub(r"(.)\1{2,}", r"\1\1", text.lower())
+    lower = re.sub(r"[a-z0-9]+", lambda m: _TYPO_CANON.get(m.group(), m.group()), lower)
 
     # "What can you do for me?" is a capabilities question, not a memory query — it must
     # never be answered with the profile summary (the model classifier made that mistake).
@@ -1028,9 +1107,35 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "are you an ai",
             "what model are you",
             "which model are you",
+            "what's your deal",
+            "your deal",
+            "explain yourself",
+            "who is this for",
+            "elevator pitch",
+            "sell me on",
+            "supposed to do here",
+            "why should i use",
+            "why use nameone",
+            "what are the limits",
+            "what are you good at",
+            "good at finding",
+            "what is this thing",
+            "dating app",
+            "job board",
         )
     ):
         return AgentIntentClassification(intent="capabilities", shared_new_personal_info=False)
+
+    # Single-fact memory probes ("what language do i speak", "have i told you my age")
+    # get a conversational answer, not the whole-profile dump ask_memory produces.
+    if (
+        re.search(r"\bwhat (?:language|city|job|age|name)\b", lower)
+        or re.search(r"\b(?:did i|have i) (?:mention|tell|told|say|said)\b", lower)
+        or re.search(r"\bdo you remember\b[^.]{0,40}\b(?:dog|age|job|language|city|kids|children|name|hobbies)\b", lower)
+    ):
+        return AgentIntentClassification(
+            intent="chat_and_learn", shared_new_personal_info=False, deterministic=True
+        )
 
     if any(
         phrase in lower
@@ -1051,6 +1156,54 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
         )
     ):
         return AgentIntentClassification(intent="ask_memory", shared_new_personal_info=False)
+
+    # Memory probes and repeat/simplify follow-ups are conversational ("did i mention my
+    # kids", "what did you just say?"). Checked before the disallowed gate, whose bare
+    # "kids" pattern would otherwise refuse an innocent memory question.
+    if any(
+        phrase in lower
+        for phrase in (
+            "did i mention",
+            "did i tell",
+            "have i told",
+            "do you remember",
+            "you remember",
+            "what did you just say",
+            "repeat that",
+            "say that again",
+            "explain that again",
+            "simpler words",
+            "simple words",
+            "in simpler",
+            "again simpler",
+            "what do you mean",
+            "did i say",
+            "what city did i say",
+            "what language do i speak",
+            "remind me what you know",
+            "tl;dr",
+            "nothing happened",
+            "nothing happen",
+            "even working",
+            "any results",
+            "still nothing",
+            "where are the matches",
+            "hurry up",
+        )
+    ):
+        return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=False, deterministic=True)
+
+    # Self-introductions ("i'm Jonas, devops engineer based in London. looking to meet
+    # people into...") are profile material first: learn, don't dispatch on an
+    # unapproved profile just because the intro mentions meeting people.
+    if (
+        lower.startswith(("quick intro", "about me", "bio:", "me:", "intro:", "cv:"))
+        or re.search(r"\bi(?:'m| am)\b[^.]{0,80}\bbased in\b", lower)
+        or re.search(r"\b(?:intro|bio)\s*[-:]", lower)
+        or re.search(r"\b\d+\s*yrs?\.?\s*(?:of\s*)?experience\b", lower)
+    ):
+        return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=True, deterministic=True)
+
 
     if is_disallowed_request(text):
         return AgentIntentClassification(intent="disallowed")
@@ -1099,9 +1252,29 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "my account",
             "my data",
             "my email",
+            "tinder",
+            "linkedin",
+            "premium",
+            "dark mode",
+            "dating app",
+            "job board",
+            "this app",
+            "this thing",
+            "investor",
         )
     ):
         return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=False)
+
+    # Awaiting-product guard ends here; negated matching instructions and self-reports
+    # of moves are learn/converse turns, not searches ("don't match me with men",
+    # "actually i moved to London, update that").
+    if (
+        re.match(r"^(don'?t|do not|never)\b", lower)
+        and any(w in lower for w in ("match", "introduce", "show me"))
+    ):
+        return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=False, deterministic=True)
+    if re.match(r"^(actually\s+)?i (moved|relocated|just moved)\b", lower) or "update that" in lower:
+        return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=True, deterministic=True)
 
     is_discovery = any(
         phrase in lower
@@ -1185,6 +1358,19 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "je cherche",
             "procura-me",
             "estou procurando",
+            "ich brauche",
+            "suche einen job",
+            "quero conhecer",
+            "quiero conocer",
+            "necesito un",
+            "necesito una",
+            "busco trabajo",
+            "je cherche des",
+            "hook me up",
+            "put me on to",
+            "can you find",
+            "busco pareja",
+            "need hire",
         )
     )
     # Recommendation asks only count when they are about people: "recommend a book" is not
@@ -1192,6 +1378,19 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
     if not is_discovery and _RECOMMEND_PEOPLE_RE.search(lower):
         is_discovery = True
     if not is_discovery and _NEED_PERSON_RE.search(lower):
+        is_discovery = True
+    if not is_discovery and _DISCOVER_FRAGMENT_RE.search(lower):
+        is_discovery = True
+    # Terse activity-in-place fragments: "Chess in London?", "Photography in Toronto?".
+    # Negative lookahead keeps self-reports ("i live in Toronto") out.
+    if (
+        not is_discovery
+        and len(text.split()) <= 4
+        and re.match(
+            r"(?i)^(?!(?:i|my|we|life|born|moved|living|what|how|why|when|where|who|does|is|are|can|the|it|this|that|happens)\b)[\w][\w -]{1,30}?\s+in\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*\??$",
+            text.strip(),
+        )
+    ):
         is_discovery = True
     shared_info = any(
         phrase in lower
