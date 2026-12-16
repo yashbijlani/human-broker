@@ -285,6 +285,14 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
                     </button>
                   </div>
                   {resetNotice && <p className="text-stone-600">{resetNotice}</p>}
+                  <div>
+                    <a
+                      href="/pricing"
+                      className="underline underline-offset-4 hover:text-stone-900"
+                    >
+                      See pricing
+                    </a>
+                  </div>
                 </>
               )}
           </div>
