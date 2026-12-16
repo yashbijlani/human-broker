@@ -15,6 +15,7 @@ from app.api import (
     account,
     avatars,
     agent,
+    billing,
     ai_diagnostics,
     conversations,
     auth,
@@ -274,5 +275,6 @@ for router in (
     moderation.router,
     notifications.router,
     ai_diagnostics.router,
+    billing.router,
 ):
     app.include_router(router, prefix="/api")

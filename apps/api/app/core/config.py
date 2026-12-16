@@ -73,6 +73,19 @@ class Settings(BaseSettings):
     llm_daily_token_budget: int = 0  # 0 = off; sum of input+output tokens per day per user
     discovery_daily_search_cap: int = 20  # searches/day per account (enumeration guard, P0.3)
 
+    # Paddle billing (sandbox defaults; live IDs via env). Empty = checkout/webhook off.
+    paddle_api_key: str = ""
+    paddle_webhook_secret: str = ""
+    paddle_client_token: str = ""
+    paddle_environment: str = "sandbox"
+    paddle_price_starter_monthly: str = ""
+    paddle_price_starter_annual: str = ""
+    paddle_price_plus_monthly: str = ""
+    paddle_price_plus_annual: str = ""
+    paddle_price_premium_monthly: str = ""
+    paddle_price_premium_annual: str = ""
+    paddle_price_team_monthly: str = ""
+
     # Idempotent writes
     idempotency_ttl_hours: int = 24
 

@@ -2719,7 +2719,7 @@ async def enrich_compatibility(request_ids: list[str]) -> None:
                 if not recipient:
                     continue
                 try:
-                    await enforce_llm_budget(db, recipient)
+                    await enforce_llm_budget(db, recipient, exempt_recipient=True)
                 except AppError:
                     continue
                 recipient_profile = await engine.ensure_profile(recipient)

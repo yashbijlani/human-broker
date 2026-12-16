@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.billing import caps_for_user
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.entities import AIInvocation, IntroductionRequest, SearchEvent, User
@@ -18,7 +19,7 @@ def _since(hours: int) -> datetime:
 async def enforce_outreach_daily_cap(db: AsyncSession, sender: User) -> None:
     if sender.unlimited_outreach:
         return
-    cap = get_settings().outreach_daily_cap
+    cap = caps_for_user(sender).intros_per_day
     if cap <= 0:
         return
     used = await db.scalar(
@@ -37,7 +38,31 @@ async def enforce_outreach_daily_cap(db: AsyncSession, sender: User) -> None:
         )
 
 
-async def enforce_llm_budget(db: AsyncSession, user: User) -> None:
+async def enforce_llm_budget(
+    db: AsyncSession, user: User, *, exempt_recipient: bool = False
+) -> None:
+    # Recipient-side compatibility evals are exempt (user decision): the sender's
+    # caps bound that abuse, and a recipient must never be blocked from being
+    # evaluated because of their own usage.
+    if exempt_recipient:
+        return
+    # Per-plan monthly token allowance (billing slice). Checked first so it holds
+    # even if the legacy daily call budget is ever set to 0.
+    monthly_tokens = await db.scalar(
+        select(
+            func.coalesce(func.sum(AIInvocation.input_tokens), 0)
+            + func.coalesce(func.sum(AIInvocation.output_tokens), 0)
+        ).where(
+            AIInvocation.user_id == user.id,
+            AIInvocation.created_at >= _since(24 * 30),
+        )
+    ) or 0
+    if int(monthly_tokens) >= caps_for_user(user).tokens_per_month:
+        raise AppError(
+            429,
+            "llm_budget_exhausted",
+            "Your agent has reached its monthly reasoning budget. Try again later.",
+        )
     budget = get_settings().llm_daily_call_budget
     if budget <= 0:
         return
@@ -78,7 +103,7 @@ async def enforce_discovery_quota(db: AsyncSession, user: User) -> None:
     """Daily search cap (P0.3 enumeration guard). Counts recorded search events."""
     if user.unlimited_outreach:
         return
-    cap = get_settings().discovery_daily_search_cap
+    cap = caps_for_user(user).searches_per_day
     if cap <= 0:
         return
     used = await db.scalar(

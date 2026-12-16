@@ -52,6 +52,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [billingNotice, setBillingNotice] = useState<string | null>(null);
   const [viewers, setViewers] = useState<
     { user_id: string; display_name: string; agent_handle: string; times_found: number; last_seen_at: string | null }[]
   >([]);
@@ -89,6 +90,38 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
       setError(err instanceof Error ? err.message : "Failed to update preferences");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const openCheckout = async (plan: string) => {
+    setBillingNotice(null);
+    try {
+      const cfg = await api.getBillingConfig();
+      const priceId = cfg.prices[plan]?.monthly;
+      if (!cfg.client_token || !priceId) {
+        setBillingNotice("Checkout isn't configured yet — check back soon.");
+        return;
+      }
+      const w = window as unknown as { Paddle?: any };
+      if (!w.Paddle) {
+        await new Promise<void>((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = "https://cdn.paddlejs.com/paddle/paddle.js";
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error("Paddle.js failed to load"));
+          document.head.appendChild(s);
+        });
+      }
+      const paddle = (window as unknown as { Paddle: any }).Paddle;
+      paddle.Initialize({ token: cfg.client_token });
+      paddle.Checkout.open({
+        items: [{ priceId, quantity: 1 }],
+        customData: { user_id: user.id },
+      });
+    } catch (err) {
+      setBillingNotice(
+        err instanceof Error ? err.message : "Checkout couldn't open — try again",
+      );
     }
   };
 
@@ -290,6 +323,39 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               submitLabel="Save goals"
               onComplete={() => setNotice("Goals saved.")}
             />
+          </div>
+
+          <div className="rounded-md border border-stone-200 dark:border-stone-700 p-3.5 space-y-2">
+            <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+              Plan — {(user.plan ?? "free").toUpperCase()}
+            </div>
+            <p className="text-[11px] text-stone-500">
+              Paid plans raise your daily search/introduction limits and monthly
+              reasoning budget. Candidates always stay free.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["starter", "Starter $6/mo"],
+                  ["plus", "Plus $12/mo"],
+                  ["premium", "Premium $25/mo"],
+                  ["team", "Team $79/seat/mo"],
+                ] as const
+              ).map(([plan, label]) => (
+                <Button
+                  key={plan}
+                  variant="outline"
+                  size="sm"
+                  disabled={(user.plan ?? "free") === plan}
+                  onClick={() => void openCheckout(plan)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            {billingNotice && (
+              <p className="text-[11px] text-stone-500">{billingNotice}</p>
+            )}
           </div>
 
           <div className="rounded-md border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/40 p-3.5 space-y-2">

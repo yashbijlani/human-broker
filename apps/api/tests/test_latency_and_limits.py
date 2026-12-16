@@ -151,13 +151,12 @@ async def test_stream_endpoint_sends_stage_then_the_turn():
 
 @pytest.mark.asyncio
 async def test_unlimited_outreach_bypasses_the_daily_ceiling():
-    settings = get_settings()
-    previous = settings.outreach_daily_cap
-    settings.outreach_daily_cap = 1
-    try:
-        async with SessionLocal() as db:
-            sender, _ = await _make_person(db, "Ceiling Sender", headline="x", marker="x")
-            recipient, _ = await _make_person(db, "Ceiling Recipient", headline="y", marker="y")
+    async with SessionLocal() as db:
+        sender, _ = await _make_person(db, "Ceiling Sender", headline="x", marker="x")
+        recipient, _ = await _make_person(db, "Ceiling Recipient", headline="y", marker="y")
+        # Free-plan outreach ceiling is 10/day (core/billing.py); the global
+        # settings.outreach_daily_cap no longer overrides per-plan caps.
+        for _i in range(10):
             db.add(
                 IntroductionRequest(
                     sender_id=sender.id,
@@ -174,17 +173,15 @@ async def test_unlimited_outreach_bypasses_the_daily_ceiling():
                     compatibility_score=80,
                     compatibility_explanation="x",
                     compatibility_breakdown={},
-                    status="pending",
+                    status="declined",
                 )
             )
-            await db.flush()
+        await db.flush()
 
-            with pytest.raises(AppError):
-                await enforce_outreach_daily_cap(db, sender)
+        with pytest.raises(AppError):
+            await enforce_outreach_daily_cap(db, sender)
 
-            sender.unlimited_outreach = True
-            await db.flush()
-            await enforce_outreach_daily_cap(db, sender)  # no raise for a first-party account
-            await db.rollback()
-    finally:
-        settings.outreach_daily_cap = previous
+        sender.unlimited_outreach = True
+        await db.flush()
+        await enforce_outreach_daily_cap(db, sender)  # no raise for a first-party account
+        await db.rollback()

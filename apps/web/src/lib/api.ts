@@ -63,6 +63,7 @@ export interface UserSummary {
   contact_note?: string | null;
   open_to_recruiter_contact?: boolean;
   dating_open?: boolean;
+  plan?: string;
   onboarding_goals?: string[];
   onboarding_completed_at?: string | null;
   avatar_version?: number;
@@ -553,6 +554,14 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ hidden_sections: hiddenSections }),
     }),
+
+  getBillingConfig: () =>
+    apiFetch<{
+      client_token: string;
+      environment: string;
+      prices: Record<string, { monthly?: string; annual?: string }>;
+      current_plan: string;
+    }>("/billing/config"),
 
   saveOnboardingGoals: (goals: string[]) =>
     apiFetch<{

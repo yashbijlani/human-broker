@@ -50,6 +50,11 @@ class User(UUIDMixin, TimestampMixin, Base):
         Boolean, default=False, server_default="false"
     )
     dating_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Billing plan (Paddle-synced, core/billing.py). Free default; webhooks keep it current.
+    plan: Mapped[str] = mapped_column(String(16), default="free", server_default="free")
+    paddle_customer_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    paddle_subscription_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    subscription_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
     # Onboarding goals checklist (P1): chosen goals + when the checklist was first completed.
     onboarding_goals: Mapped[list] = mapped_column(JSONB, default=list)
     onboarding_completed_at: Mapped[datetime | None] = mapped_column(

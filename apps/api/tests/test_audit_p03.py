@@ -119,23 +119,17 @@ async def test_search_records_event_and_impressions():
 @pytest.mark.asyncio
 async def test_discovery_quota_blocks_after_cap(monkeypatch):
     await db_engine.dispose()
-    monkeypatch.setattr(get_settings(), "discovery_daily_search_cap", 2)
     async with SessionLocal() as db:
         searcher = await _provision(db, "Searcher", SEARCHER_MD)
         cand = await _provision(db, "Drummer Two", COMPLETE.format(name="Drummer Two"))
         ids = [searcher.id, cand.id]
         try:
-            engine = PersonalAgentEngine(db=db)
-            out = await engine.process_chat_message(
-                user=searcher, content="find me jazz drummers in Berlin"
-            )
-            assert out["assistant_message"]["metadata"].get("matched_candidates")
-            # Second identical search: picks already in the draft are excluded, so
-            # the result may be empty — but the search still runs and is recorded.
-            await engine.process_chat_message(
-                user=searcher, content="find me jazz drummers in Berlin"
-            )
+            # Per-plan caps supersede the global setting: free plan = 20/day.
+            # Seed today's quota directly instead of spending 20 chat turns.
+            for _ in range(20):
+                db.add(SearchEvent(user_id=searcher.id, query_hash="0" * 64))
             await db.flush()
+            engine = PersonalAgentEngine(db=db)
             out = await engine.process_chat_message(
                 user=searcher, content="find me jazz drummers in Berlin"
             )
@@ -147,7 +141,7 @@ async def test_discovery_quota_blocks_after_cap(monkeypatch):
                     SearchEvent.user_id == searcher.id
                 )
             )
-            assert count == 2  # blocked attempt does not consume/record
+            assert count == 20  # blocked attempt does not consume/record
         finally:
             await db.rollback()
         await _cleanup(db, ids)
