@@ -15,7 +15,7 @@ interface AuthGateProps {
 export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateProps) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [displayName, setDisplayName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [age, setAge] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,7 +34,7 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
     try {
       const res =
         mode === "signup"
-          ? await api.signup(email, password, displayName.trim(), dateOfBirth, acceptTerms)
+          ? await api.signup(email, password, displayName.trim(), Number(age), acceptTerms)
           : await api.login(email, password);
       onAuthenticated(res.user);
     } catch (err) {
@@ -222,18 +222,22 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
             {mode === "signup" && (
               <>
                 <div className="space-y-1">
-                  <label htmlFor="auth-dob" className="text-xs font-medium text-stone-700">
-                    Date of birth
+                  <label htmlFor="auth-age" className="text-xs font-medium text-stone-700">
+                    Age
                   </label>
                   <Input
-                    id="auth-dob"
-                    type="date"
+                    id="auth-age"
+                    type="number"
+                    inputMode="numeric"
+                    min={18}
+                    max={120}
                     required
-                    value={dateOfBirth}
-                    onChange={(e) => setDateOfBirth(e.target.value)}
+                    placeholder="30"
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
                   />
                   <p className="text-[11px] text-stone-500">
-                    NameOne is for adults (18+). Your date of birth only gates access — it is
+                    NameOne is for adults (18+). Your age only gates access — it is
                     never shared with other agents.
                   </p>
                 </div>

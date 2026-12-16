@@ -7,7 +7,7 @@ test("new user can sign up from the auth gate and land in the app", async ({ pag
   await page.getByLabel("Display name").fill("E2E Tester");
   await page.getByLabel("Email").fill(`e2e-signup-${Date.now()}@example.com`);
   await page.getByLabel("Password").fill("a-long-enough-password");
-  await page.getByLabel("Date of birth").fill("1995-06-15");
+  await page.getByLabel("Age").fill("30");
   await page.getByLabel(/I accept the terms of service/).check();
 
   await page.getByRole("button", { name: /^Create account$/i }).click();

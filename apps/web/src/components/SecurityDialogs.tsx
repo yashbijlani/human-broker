@@ -111,7 +111,7 @@ export function AgeAttestationDialog({
 }: {
   onConfirmed: () => void;
 }) {
-  const [dob, setDob] = useState("");
+  const [age, setAge] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -120,7 +120,7 @@ export function AgeAttestationDialog({
     setBusy(true);
     setError(null);
     try {
-      await api.attestAge(dob);
+      await api.attestAge(Number(age));
       onConfirmed();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not confirm your age");
@@ -136,17 +136,20 @@ export function AgeAttestationDialog({
         <h2 id="age-title" className="text-[15px] font-semibold">Confirm your age</h2>
       </div>
       <p className="mt-2 text-[13px] leading-relaxed text-stone-600">
-        NameOne is for adults. We keep only your date of birth, and never show it to
+        NameOne is for adults. We keep only your age, and never show it to
         anyone.
       </p>
       <form onSubmit={submit} className="mt-4 space-y-3">
         <Input
-          aria-label="Date of birth"
-          type="date"
+          aria-label="Age"
+          type="number"
+          inputMode="numeric"
+          min={18}
+          max={120}
           required
-          max={new Date().toISOString().slice(0, 10)}
-          value={dob}
-          onChange={(event) => setDob(event.target.value)}
+          placeholder="30"
+          value={age}
+          onChange={(event) => setAge(event.target.value)}
           autoFocus
         />
         {error && <p className="text-[12px] text-rose-700 dark:text-rose-300">{error}</p>}

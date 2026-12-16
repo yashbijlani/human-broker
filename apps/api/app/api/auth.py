@@ -44,12 +44,15 @@ class SignupRequest(BaseModel):
         if not cleaned:
             raise ValueError("Display name must not be blank.")
         return cleaned[:100]
-    date_of_birth: date
+    # Numeric age is the primary signup input; date_of_birth kept for API back-compat.
+    age: int | None = Field(default=None, ge=0, le=150)
+    date_of_birth: date | None = None
     accept_terms: bool = False
 
 
 class AgeAttestationRequest(BaseModel):
-    date_of_birth: date
+    age: int | None = Field(default=None, ge=0, le=150)
+    date_of_birth: date | None = None
 
 
 class LoginRequest(BaseModel):
@@ -155,6 +158,17 @@ def _is_adult(dob: date) -> bool:
     return (today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))) >= 18
 
 
+def _resolve_dob(age: int | None, dob: date | None) -> date:
+    """Age-first signup: derive a Jan-1 DOB so age_on(dob) == entered age all year."""
+    if age is not None:
+        if not 18 <= age <= 120:
+            raise AppError(400, "invalid_age", "Age must be between 18 and 120.")
+        return date(date.today().year - age, 1, 1)
+    if dob is not None:
+        return dob
+    raise AppError(400, "age_required", "Tell us your age to continue.")
+
+
 async def _serialize_user(db: AsyncSession, user: User) -> dict:
     profile = await db.scalar(select(Profile).where(Profile.user_id == user.id))
     outgoing_count = await db.scalar(
@@ -208,7 +222,8 @@ async def signup(
 ):
     if not payload.accept_terms:
         raise AppError(400, "terms_required", "Accept the terms to create an account.")
-    if not _is_adult(payload.date_of_birth):
+    dob = _resolve_dob(payload.age, payload.date_of_birth)
+    if not _is_adult(dob):
         raise AppError(403, "underage", "You must be 18 or older to use NameOne.")
     normalized_email = payload.email.lower().strip()
     existing = await db.scalar(select(User).where(User.email == normalized_email))
@@ -222,7 +237,7 @@ async def signup(
         password_hash=await asyncio.to_thread(hash_password, payload.password),
         is_demo=False,
     )
-    user.date_of_birth = payload.date_of_birth
+    user.date_of_birth = dob
     user.adult_attested_at = datetime.now(timezone.utc)
     raw_token = await issue_token(db, user.id, "verify_email", 24 * 60)
     await db.commit()
@@ -338,9 +353,10 @@ async def attest_age(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    if not _is_adult(payload.date_of_birth):
+    dob = _resolve_dob(payload.age, payload.date_of_birth)
+    if not _is_adult(dob):
         raise AppError(403, "underage", "You must be 18 or older to use NameOne.")
-    current_user.date_of_birth = payload.date_of_birth
+    current_user.date_of_birth = dob
     current_user.adult_attested_at = datetime.now(timezone.utc)
     await db.commit()
     return {"status": "confirmed"}

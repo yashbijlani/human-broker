@@ -357,7 +357,7 @@ export const api = {
     email: string,
     password: string,
     displayName: string,
-    dateOfBirth: string,
+    age: number,
     acceptTerms: boolean,
   ) => {
     const res = await apiFetch<{ token: string; user: UserSummary }>("/auth/signup", {
@@ -366,7 +366,7 @@ export const api = {
         email,
         password,
         display_name: displayName,
-        date_of_birth: dateOfBirth,
+        age,
         accept_terms: acceptTerms,
       }),
     });
@@ -395,10 +395,10 @@ export const api = {
       body: JSON.stringify({ token, password }),
     }),
 
-  attestAge: (dateOfBirth: string) =>
+  attestAge: (age: number) =>
     apiFetch<{ status: string }>("/auth/age-attestation", {
       method: "POST",
-      body: JSON.stringify({ date_of_birth: dateOfBirth }),
+      body: JSON.stringify({ age }),
     }),
 
   logout: async () => {

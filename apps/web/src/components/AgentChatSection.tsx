@@ -42,7 +42,7 @@ interface AgentChatSectionProps {
 }
 
 const SUGGESTED_PROMPTS = [
-  "What do you know about me?",
+  "Introduce me to someone I'd actually enjoy meeting.",
   "I enjoy building local-first software, calm interfaces, and hiking on weekends.",
   "Find me a product designer or frontend architect interested in calm AI interfaces.",
   "Summarize and rank my incoming requests by technical collaboration fit.",
@@ -90,10 +90,12 @@ export function AgentChatSection({
   const reopenMessageId = lastAssistant?.metadata?.show_goals_checklist
     ? lastAssistant.id
     : null;
-  const showGoalsChecklist =
-    !onboardingCompletedAt || reopenMessageId !== null;
+  // First completion is required: no dismiss, composer stays locked until picked.
+  // Later reopens (via chat) are dismissible.
+  const goalsRequired = !onboardingCompletedAt;
   const goalsKey = reopenMessageId ?? "initial";
-  const goalsVisible = showGoalsChecklist && dismissedGoalsFor !== goalsKey;
+  const goalsVisible =
+    goalsRequired || (reopenMessageId !== null && dismissedGoalsFor !== goalsKey);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // Follow new messages only while the reader is already at the newest one.
   const stickToBottom = useRef(true);
@@ -457,16 +459,18 @@ export function AgentChatSection({
           <div className="mx-auto w-full max-w-3xl rounded-2xl border border-stone-300 bg-white p-4 dark:border-stone-500 dark:bg-stone-200">
             <div className="mb-2 flex items-start justify-between gap-3">
               <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
-                What brings you here?
+                What brings you here? Pick all that apply.
               </p>
-              <button
-                type="button"
-                aria-label="Dismiss"
-                onClick={() => setDismissedGoalsFor(goalsKey)}
-                className="text-xs text-stone-400 hover:text-stone-700"
-              >
-                ✕
-              </button>
+              {!goalsRequired && (
+                <button
+                  type="button"
+                  aria-label="Dismiss"
+                  onClick={() => setDismissedGoalsFor(goalsKey)}
+                  className="text-xs text-stone-400 hover:text-stone-700"
+                >
+                  ✕
+                </button>
+              )}
             </div>
             <GoalsChecklist
               key={goalsKey}
@@ -503,14 +507,19 @@ export function AgentChatSection({
                 resizeComposer(e.currentTarget);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Tell me who you want to meet…"
+              disabled={goalsRequired}
+              placeholder={
+                goalsRequired
+                  ? "Pick what you're looking for above first…"
+                  : "Tell me who you want to meet…"
+              }
               enterKeyHint="send"
               className="min-h-[40px] max-h-40 resize-none border-0 bg-transparent px-2 py-2 text-[16px] shadow-none focus-visible:ring-0 sm:text-[13.5px]"
             />
             <Button
               type="submit"
               size="icon"
-              disabled={sending || !input.trim()}
+              disabled={sending || goalsRequired || !input.trim()}
               className="h-9 w-9 shrink-0 rounded-full bg-stone-900 text-stone-50 disabled:opacity-35 dark:bg-stone-900 dark:text-stone-100"
               title="Send message"
               aria-label="Send message"

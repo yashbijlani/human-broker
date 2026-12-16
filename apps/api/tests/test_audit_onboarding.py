@@ -135,3 +135,50 @@ async def test_chat_change_goals_phrase_reopens_checklist():
         finally:
             await db.rollback()
         await _cleanup(db, ids)
+
+
+@pytest.mark.asyncio
+async def test_signup_with_numeric_age_derives_dob_and_rejects_underage():
+    await db_engine.dispose()
+    suffix = uuid.uuid4().hex[:8]
+    async with SessionLocal() as db:
+        created_id = None
+        try:
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                r = await client.post(
+                    "/api/auth/signup",
+                    json={
+                        "email": f"age-signup-{suffix}@example.com",
+                        "password": "a-long-enough-password",
+                        "display_name": "Age Tester",
+                        "age": 34,
+                        "accept_terms": True,
+                    },
+                )
+                assert r.status_code == 200, r.text
+                created_id = uuid.UUID(r.json()["user"]["id"])
+                assert r.json()["user"]["onboarding_completed_at"] is None
+
+                r2 = await client.post(
+                    "/api/auth/signup",
+                    json={
+                        "email": f"age-minor-{suffix}@example.com",
+                        "password": "a-long-enough-password",
+                        "display_name": "Too Young",
+                        "age": 17,
+                        "accept_terms": True,
+                    },
+                )
+                assert r2.status_code == 400, r2.text
+            await db.commit()
+
+            from app.agent.intents import age_on
+
+            user = await db.get(User, created_id)
+            assert user is not None
+            assert age_on(user.date_of_birth) == 34
+        finally:
+            await db.rollback()
+        if created_id is not None:
+            await _cleanup(db, [created_id])
