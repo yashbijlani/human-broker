@@ -147,6 +147,9 @@ async def test_blank_own_profile_search_prompts_elicitation_no_draft():
             meta = result["assistant_message"]["metadata"]
             assert meta.get("profile_incomplete") is True
             assert meta.get("matched_candidates") == []
+            assert "The more information you give me about yourself, the better" in (
+                result["assistant_message"]["content"]
+            )
             from sqlalchemy import func, select
 
             count = await db.scalar(

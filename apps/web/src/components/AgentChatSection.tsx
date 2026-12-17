@@ -301,7 +301,7 @@ export function AgentChatSection({
                 Who should we look for?
               </h1>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-stone-500">
-                {`I'm ${agentName}. Tell me about yourself and who you'd like to meet.`}
+                I'm your personal agent. Tell me about yourself and who you'd like to meet.
               </p>
               <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
                 {SUGGESTED_PROMPTS.map((prompt) => (

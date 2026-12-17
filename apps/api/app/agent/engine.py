@@ -2380,10 +2380,13 @@ class PersonalAgentEngine:
                 # owner an elicitation, not a stranger's shortlist. No search runs.
                 assistant_meta["profile_incomplete"] = True
                 candidates = []
-                match_summary = elicitation_question(user, profile, content) or (
-                    "Tell me a bit about yourself first — where you are, what you do, "
-                    "and who you want to meet — then I can search."
-                )
+                match_summary = (
+                    elicitation_question(user, profile, content)
+                    or (
+                        "Tell me a bit about yourself first — where you are, what you do, "
+                        "and who you want to meet — then I can search."
+                    )
+                ) + " The more information you give me about yourself, the better."
             elif not user.email_verified_at:
                 # Searching requires a verified mailbox (P0.3): unverified accounts
                 # could otherwise enumerate the corpus before proving ownership.
