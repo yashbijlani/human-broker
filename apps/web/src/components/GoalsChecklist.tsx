@@ -33,16 +33,10 @@ export function GoalsChecklist({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const allSelected = ALL_GOALS.every((g) => selected.includes(g));
-
   const toggle = (id: string) => {
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id],
     );
-  };
-
-  const toggleAll = () => {
-    setSelected(allSelected ? [] : [...ALL_GOALS]);
   };
 
   const save = async () => {
@@ -98,17 +92,6 @@ export function GoalsChecklist({
             </button>
           );
         })}
-        <button
-          type="button"
-          aria-pressed={allSelected}
-          onClick={toggleAll}
-          className={chipClass(allSelected) + (variant === "cards" ? " sm:col-span-2" : "")}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            {allSelected && <Check className="h-3.5 w-3.5" />}
-            Everything
-          </span>
-        </button>
       </div>
       {error && <p className="text-[11px] text-rose-600">{error}</p>}
       <div>
