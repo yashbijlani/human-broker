@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 export const GOAL_OPTIONS: { id: string; label: string; plain: string }[] = [
   { id: "job", label: "Find a job", plain: "find a job" },
   { id: "hire", label: "Hire people", plain: "hire people" },
-  { id: "cofounder", label: "Find a cofounder", plain: "find a cofounder" },
   { id: "people", label: "Meet people", plain: "meet people" },
   { id: "dating", label: "Dating", plain: "date" },
 ];
