@@ -96,6 +96,9 @@ export function AgentChatSection({
   const goalsKey = reopenMessageId ?? "initial";
   const goalsVisible =
     goalsRequired || (reopenMessageId !== null && dismissedGoalsFor !== goalsKey);
+  // After first-run goals are saved, the hero acknowledges the picks and offers
+  // suggestions; the goals ride along with the first real message the human sends.
+  const [ackGoals, setAckGoals] = useState<string[] | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // Follow new messages only while the reader is already at the newest one.
   const stickToBottom = useRef(true);
@@ -183,8 +186,13 @@ export function AgentChatSection({
     // Re-focusing it afterwards (or keeping it) made it flicker shut and open again.
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     if (coarse) composerRef.current?.blur();
+    let content = trimmed;
+    if (ackGoals && ackGoals.length > 0) {
+      content = `I'm here to: ${goalsPlainSentence(ackGoals)}. ${trimmed}`;
+      setAckGoals(null);
+    }
     try {
-      await onSendMessage(trimmed);
+      await onSendMessage(content);
     } finally {
       // Desktop keeps the caret where the human types; `preventScroll` keeps the page still.
       if (!coarse) composerRef.current?.focus({ preventScroll: true });
@@ -307,14 +315,18 @@ export function AgentChatSection({
                 <Sparkles className="h-5 w-5" />
               </div>
               <h1 className="mt-5 text-2xl font-semibold tracking-tight text-stone-900">
-                Who should we look for?
+                {goalsRequired && !ackGoals
+                  ? "What are you looking for?"
+                  : "Who should we look for?"}
               </h1>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-stone-500">
-                {goalsRequired
+                {goalsRequired && !ackGoals
                   ? "Pick all that apply — then I'll start finding people."
-                  : `I'm ${agentName}. Tell me about yourself and who you'd like to meet.`}
+                  : ackGoals
+                    ? `Got it — ${goalsPlainSentence(ackGoals)}. Pick a starting point:`
+                    : `I'm ${agentName}. Tell me about yourself and who you'd like to meet.`}
               </p>
-              {goalsRequired ? (
+              {goalsRequired && !ackGoals ? (
                 <div className="mt-8 w-full text-left">
                   <GoalsChecklist
                     variant="cards"
@@ -323,9 +335,7 @@ export function AgentChatSection({
                     onComplete={async (goals) => {
                       setDismissedGoalsFor(goalsKey);
                       onOnboardingSaved?.();
-                      if (goals.length > 0) {
-                        await onSendMessage(`I'm here to: ${goalsPlainSentence(goals)}`);
-                      }
+                      setAckGoals(goals);
                     }}
                   />
                 </div>
@@ -477,7 +487,7 @@ export function AgentChatSection({
           <div className="mx-auto w-full max-w-3xl rounded-2xl border border-stone-300 bg-white p-4 dark:border-stone-500 dark:bg-stone-200">
             <div className="mb-2 flex items-start justify-between gap-3">
               <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
-                What brings you here? Pick all that apply.
+                What are you looking for? Pick all that apply.
               </p>
               {!goalsRequired && (
                 <button
