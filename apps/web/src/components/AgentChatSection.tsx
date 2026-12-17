@@ -307,25 +307,43 @@ export function AgentChatSection({
                 <Sparkles className="h-5 w-5" />
               </div>
               <h1 className="mt-5 text-2xl font-semibold tracking-tight text-stone-900">
-                What should we look for?
+                Who should we look for?
               </h1>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-stone-500">
-                I&apos;m {agentName}. Tell me about yourself and who you&apos;d
-                like to meet.
+                {goalsRequired
+                  ? "Pick all that apply — then I'll start finding people."
+                  : `I'm ${agentName}. Tell me about yourself and who you'd like to meet.`}
               </p>
-              <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
-                {SUGGESTED_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    disabled={sending}
-                    onClick={() => void submit(prompt)}
-                    className="rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-left text-xs leading-relaxed text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 dark:border-stone-500 dark:bg-stone-200 dark:text-stone-600 dark:hover:border-stone-400 dark:hover:bg-stone-300"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
+              {goalsRequired ? (
+                <div className="mt-8 w-full text-left">
+                  <GoalsChecklist
+                    variant="cards"
+                    key={goalsKey}
+                    initialGoals={onboardingGoals}
+                    onComplete={async (goals) => {
+                      setDismissedGoalsFor(goalsKey);
+                      onOnboardingSaved?.();
+                      if (goals.length > 0) {
+                        await onSendMessage(`I'm here to: ${goalsPlainSentence(goals)}`);
+                      }
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
+                  {SUGGESTED_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      disabled={sending}
+                      onClick={() => void submit(prompt)}
+                      className="rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-left text-xs leading-relaxed text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 dark:border-stone-500 dark:bg-stone-200 dark:text-stone-600 dark:hover:border-stone-400 dark:hover:bg-stone-300"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -454,7 +472,7 @@ export function AgentChatSection({
         </div>
       </div>
 
-      {goalsVisible && (
+      {goalsVisible && !showHero && (
         <div className="shrink-0 bg-white px-4 pt-3 dark:bg-stone-100">
           <div className="mx-auto w-full max-w-3xl rounded-2xl border border-stone-300 bg-white p-4 dark:border-stone-500 dark:bg-stone-200">
             <div className="mb-2 flex items-start justify-between gap-3">

@@ -18,12 +18,15 @@ interface GoalsChecklistProps {
   /** Called after the picks are saved server-side. */
   onComplete?: (goals: string[]) => void | Promise<void>;
   submitLabel?: string;
+  /** 'cards' = suggestion-grid style for the chat hero; 'chips' = pill row elsewhere. */
+  variant?: "chips" | "cards";
 }
 
 export function GoalsChecklist({
   initialGoals = [],
   onComplete,
   submitLabel = "Continue",
+  variant = "chips",
 }: GoalsChecklistProps) {
   const [selected, setSelected] = useState<string[]>(
     initialGoals.filter((g) => ALL_GOALS.includes(g)),
@@ -58,15 +61,27 @@ export function GoalsChecklist({
   };
 
   const chipClass = (active: boolean) =>
-    `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-      active
-        ? "border-stone-900 bg-stone-900 text-stone-50 dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
-        : "border-stone-300 bg-white text-stone-700 hover:border-stone-500 dark:border-stone-600 dark:bg-stone-200 dark:text-stone-800"
-    }`;
+    variant === "cards"
+      ? `rounded-xl border px-3.5 py-3 text-left text-xs leading-relaxed transition-colors ${
+          active
+            ? "border-stone-900 bg-stone-900 text-stone-50 dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
+            : "border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50 dark:border-stone-500 dark:bg-stone-200 dark:text-stone-600 dark:hover:border-stone-400 dark:hover:bg-stone-300"
+        }`
+      : `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+          active
+            ? "border-stone-900 bg-stone-900 text-stone-50 dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
+            : "border-stone-300 bg-white text-stone-700 hover:border-stone-500 dark:border-stone-600 dark:bg-stone-200 dark:text-stone-800"
+        }`;
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="What are you looking for?">
+      <div
+        className={
+          variant === "cards" ? "grid w-full gap-2 sm:grid-cols-2" : "flex flex-wrap gap-2"
+        }
+        role="group"
+        aria-label="What are you looking for?"
+      >
         {GOAL_OPTIONS.map((goal) => {
           const active = selected.includes(goal.id);
           return (
@@ -77,8 +92,10 @@ export function GoalsChecklist({
               onClick={() => toggle(goal.id)}
               className={chipClass(active)}
             >
-              {active && <Check className="h-3.5 w-3.5" />}
-              {goal.label}
+              <span className="inline-flex items-center gap-1.5">
+                {active && <Check className="h-3.5 w-3.5" />}
+                {goal.label}
+              </span>
             </button>
           );
         })}
@@ -86,10 +103,12 @@ export function GoalsChecklist({
           type="button"
           aria-pressed={allSelected}
           onClick={toggleAll}
-          className={chipClass(allSelected)}
+          className={chipClass(allSelected) + (variant === "cards" ? " sm:col-span-2" : "")}
         >
-          {allSelected && <Check className="h-3.5 w-3.5" />}
-          Everything
+          <span className="inline-flex items-center gap-1.5">
+            {allSelected && <Check className="h-3.5 w-3.5" />}
+            Everything
+          </span>
         </button>
       </div>
       {error && <p className="text-[11px] text-rose-600">{error}</p>}
