@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { linkifyText, MarkdownView } from "@/components/ui/markdown-view";
 import { ApprovalCard } from "@/components/ApprovalCard";
-import { GoalsChecklist, goalsPlainSentence } from "@/components/GoalsChecklist";
 
 interface AgentChatSectionProps {
   agentName: string;
@@ -75,30 +74,18 @@ export function AgentChatSection({
   onClearChat,
   onQuickApproveAndSend,
   onNavigateTab,
-  onboardingCompletedAt = null,
-  onboardingGoals = [],
-  onOnboardingSaved,
 }: AgentChatSectionProps) {
   const [input, setInput] = useState("");
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
-  const [dismissedGoalsFor, setDismissedGoalsFor] = useState<string | null>(null);
   const streamRef = useRef<HTMLDivElement | null>(null);
 
-  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
-  const reopenMessageId = lastAssistant?.metadata?.show_goals_checklist
-    ? lastAssistant.id
-    : null;
-  // First completion is required: no dismiss, composer stays locked until picked.
-  // Later reopens (via chat) are dismissible.
-  const goalsRequired = !onboardingCompletedAt;
-  const goalsKey = reopenMessageId ?? "initial";
-  const goalsVisible =
-    goalsRequired || (reopenMessageId !== null && dismissedGoalsFor !== goalsKey);
-  // After first-run goals are saved, the hero acknowledges the picks and offers
-  // suggestions; the goals ride along with the first real message the human sends.
-  const [ackGoals, setAckGoals] = useState<string[] | null>(null);
+  // The "What are you looking for?" goals checklist is parked for now: the chat
+  // starts straight at "Who should we look for?" + suggestions. The checklist
+  // component still lives in GoalsChecklist.tsx (used from Account settings)
+  // and the onboarding-goals endpoint/meta are kept, so it can be re-mounted
+  // here later without backend changes.
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // Follow new messages only while the reader is already at the newest one.
   const stickToBottom = useRef(true);
@@ -186,11 +173,7 @@ export function AgentChatSection({
     // Re-focusing it afterwards (or keeping it) made it flicker shut and open again.
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     if (coarse) composerRef.current?.blur();
-    let content = trimmed;
-    if (ackGoals && ackGoals.length > 0) {
-      content = `I'm here to: ${goalsPlainSentence(ackGoals)}. ${trimmed}`;
-      setAckGoals(null);
-    }
+    const content = trimmed;
     try {
       await onSendMessage(content);
     } finally {
@@ -315,45 +298,24 @@ export function AgentChatSection({
                 <Sparkles className="h-5 w-5" />
               </div>
               <h1 className="mt-5 text-2xl font-semibold tracking-tight text-stone-900">
-                {goalsRequired && !ackGoals
-                  ? "What are you looking for?"
-                  : "Who should we look for?"}
+                Who should we look for?
               </h1>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-stone-500">
-                {goalsRequired && !ackGoals
-                  ? "Pick all that apply — then I'll start finding people."
-                  : ackGoals
-                    ? `Got it — ${goalsPlainSentence(ackGoals)}. Pick a starting point:`
-                    : `I'm ${agentName}. Tell me about yourself and who you'd like to meet.`}
+                {`I'm ${agentName}. Tell me about yourself and who you'd like to meet.`}
               </p>
-              {goalsRequired && !ackGoals ? (
-                <div className="mt-8 w-full text-left">
-                  <GoalsChecklist
-                    variant="cards"
-                    key={goalsKey}
-                    initialGoals={onboardingGoals}
-                    onComplete={async (goals) => {
-                      setDismissedGoalsFor(goalsKey);
-                      onOnboardingSaved?.();
-                      setAckGoals(goals);
-                    }}
-                  />
-                </div>
-              ) : (
-                <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
-                  {SUGGESTED_PROMPTS.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      disabled={sending}
-                      onClick={() => void submit(prompt)}
-                      className="rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-left text-xs leading-relaxed text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 dark:border-stone-500 dark:bg-stone-200 dark:text-stone-600 dark:hover:border-stone-400 dark:hover:bg-stone-300"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
+                {SUGGESTED_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void submit(prompt)}
+                    className="rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-left text-xs leading-relaxed text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 dark:border-stone-500 dark:bg-stone-200 dark:text-stone-600 dark:hover:border-stone-400 dark:hover:bg-stone-300"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -482,38 +444,9 @@ export function AgentChatSection({
         </div>
       </div>
 
-      {goalsVisible && !showHero && (
-        <div className="shrink-0 bg-white px-4 pt-3 dark:bg-stone-100">
-          <div className="mx-auto w-full max-w-3xl rounded-2xl border border-stone-300 bg-white p-4 dark:border-stone-500 dark:bg-stone-200">
-            <div className="mb-2 flex items-start justify-between gap-3">
-              <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
-                What are you looking for? Pick all that apply.
-              </p>
-              {!goalsRequired && (
-                <button
-                  type="button"
-                  aria-label="Dismiss"
-                  onClick={() => setDismissedGoalsFor(goalsKey)}
-                  className="text-xs text-stone-400 hover:text-stone-700"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-            <GoalsChecklist
-              key={goalsKey}
-              initialGoals={onboardingGoals}
-              onComplete={async (goals) => {
-                setDismissedGoalsFor(goalsKey);
-                onOnboardingSaved?.();
-                if (goals.length > 0) {
-                  await onSendMessage(`I'm here to: ${goalsPlainSentence(goals)}`);
-                }
-              }}
-            />
-          </div>
-        </div>
-      )}
+      {/* Parked: the docked "What are you looking for?" goals checklist used to
+          render here for first-run and chat-reopen cases. Re-mount
+          GoalsChecklist here (see GoalsChecklist.tsx) to bring it back. */}
 
       {/* Composer: docked at the bottom of the viewport, centered with the transcript. */}
       <div className="shrink-0 bg-white px-4 pb-4 pt-2 dark:bg-stone-100">
@@ -535,19 +468,14 @@ export function AgentChatSection({
                 resizeComposer(e.currentTarget);
               }}
               onKeyDown={handleKeyDown}
-              disabled={goalsRequired}
-              placeholder={
-                goalsRequired
-                  ? "Pick what you're looking for above first…"
-                  : "Tell me who you want to meet…"
-              }
+              placeholder="Tell me who you want to meet…"
               enterKeyHint="send"
               className="min-h-[40px] max-h-40 resize-none border-0 bg-transparent px-2 py-2 text-[16px] shadow-none focus-visible:ring-0 sm:text-[13.5px]"
             />
             <Button
               type="submit"
               size="icon"
-              disabled={sending || goalsRequired || !input.trim()}
+              disabled={sending || !input.trim()}
               className="h-9 w-9 shrink-0 rounded-full bg-stone-900 text-stone-50 disabled:opacity-35 dark:bg-stone-900 dark:text-stone-100"
               title="Send message"
               aria-label="Send message"
