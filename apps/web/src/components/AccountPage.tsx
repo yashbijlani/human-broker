@@ -185,8 +185,8 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
         <div>
-          <h1 className="text-base font-semibold text-stone-900 dark:text-stone-50">Account</h1>
-          <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+          <h1 className="text-base font-semibold text-stone-900">Account</h1>
+          <p className="mt-0.5 text-[11px] text-stone-500">
             {user.email}
           </p>
         </div>
@@ -211,12 +211,12 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               className="h-12 w-12 text-base"
             />
             <div className="min-w-0">
-              <div className="text-xs font-medium text-stone-900 dark:text-stone-100">Profile picture</div>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <div className="text-xs font-medium text-stone-900">Profile picture</div>
+              <p className="text-[11px] text-stone-500">
                 Shown wherever your name appears. Downscaled to 320px on upload.
               </p>
               <div className="mt-1.5 flex items-center gap-2">
-                <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-stone-200 dark:border-stone-700 px-2 text-[11px] text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 focus-within:ring-2 focus-within:ring-stone-400">
+                <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-stone-200 px-2 text-[11px] text-stone-700 hover:bg-stone-50 focus-within:ring-2 focus-within:ring-stone-400">
                   <Camera className="h-3.5 w-3.5" />
                   {avatarBusy ? "Working…" : "Upload"}
                   <input
@@ -236,7 +236,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
                     type="button"
                     onClick={removeAvatar}
                     disabled={avatarBusy}
-                    className="text-[11px] text-stone-500 dark:text-stone-400 underline hover:text-stone-800 dark:hover:text-stone-100"
+                    className="text-[11px] text-stone-500 underline hover:text-stone-800"
                   >
                     Remove
                   </button>
@@ -245,14 +245,14 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-stone-100 dark:border-stone-800 pt-3">
+          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
             <div className="flex items-start gap-2">
-              <Briefcase className="mt-0.5 h-4 w-4 text-stone-500 dark:text-stone-400" />
+              <Briefcase className="mt-0.5 h-4 w-4 text-stone-500" />
               <div>
-                <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+                <div className="text-xs font-medium text-stone-900">
                   Open to recruiter contact
                 </div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                <p className="text-[11px] text-stone-500">
                   Off: people hiring can&apos;t reach you through their agents. On: your
                   agent can receive recruiter introductions matched to your profile.
                 </p>
@@ -266,14 +266,14 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
             />
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-stone-100 dark:border-stone-800 pt-3">
+          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
             <div className="flex items-start gap-2">
-              <Heart className="mt-0.5 h-4 w-4 text-stone-500 dark:text-stone-400" />
+              <Heart className="mt-0.5 h-4 w-4 text-stone-500" />
               <div>
-                <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+                <div className="text-xs font-medium text-stone-900">
                   Open to dating introductions
                 </div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                <p className="text-[11px] text-stone-500">
                   Off: nobody&apos;s agent can send you a dating introduction. On: your
                   agent evaluates dating introductions against your preferences.
                 </p>
@@ -287,22 +287,22 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
             />
           </div>
 
-          <div className="rounded-md border border-stone-200 dark:border-stone-700 p-3.5 space-y-2">
+          <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
             <div className="flex items-start gap-2">
-              <Eye className="mt-0.5 h-3.5 w-3.5 text-stone-500 dark:text-stone-400" />
-              <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+              <Eye className="mt-0.5 h-3.5 w-3.5 text-stone-500" />
+              <div className="text-xs font-medium text-stone-900">
                 Who found you
               </div>
             </div>
             {viewers.length === 0 ? (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="text-[11px] text-stone-500">
                 Nobody has been shown your profile in a search yet.
               </p>
             ) : (
               <ul className="space-y-1">
                 {viewers.map((v) => (
-                  <li key={v.user_id} className="text-[11px] text-stone-600 dark:text-stone-300">
-                    <span className="font-medium text-stone-900 dark:text-stone-100">{v.display_name}</span>
+                  <li key={v.user_id} className="text-[11px] text-stone-600">
+                    <span className="font-medium text-stone-900">{v.display_name}</span>
                     {" "}· @{v.agent_handle} · shown {v.times_found}×
                     {v.last_seen_at
                       ? ` · last ${new Date(v.last_seen_at).toLocaleDateString()}`
@@ -313,11 +313,11 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
             )}
           </div>
 
-          <div className="rounded-md border border-stone-200 dark:border-stone-700 p-3.5 space-y-2">
-            <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+          <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
+            <div className="text-xs font-medium text-stone-900">
               What I'm looking for
             </div>
-            <p className="text-[11px] text-stone-500 dark:text-stone-400">
+            <p className="text-[11px] text-stone-500">
               Picking Dating also turns on dating introductions above.
             </p>
             <GoalsChecklist
@@ -327,11 +327,11 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
             />
           </div>
 
-          <div className="rounded-md border border-stone-200 dark:border-stone-700 p-3.5 space-y-2">
-            <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+          <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
+            <div className="text-xs font-medium text-stone-900">
               Plan — {(user.plan ?? "free").toUpperCase()}
             </div>
-            <p className="text-[11px] text-stone-500 dark:text-stone-400">
+            <p className="text-[11px] text-stone-500">
               Paid plans raise your daily search/introduction limits and monthly
               reasoning budget. Candidates always stay free.
             </p>
@@ -356,16 +356,16 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               ))}
             </div>
             {billingNotice && (
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">{billingNotice}</p>
+              <p className="text-[11px] text-stone-500">{billingNotice}</p>
             )}
           </div>
 
-          <div className="rounded-md border border-stone-200 dark:border-stone-700 p-3.5 space-y-2">
+          <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
             <div className="flex items-start gap-2">
-              <UserX className="mt-0.5 h-3.5 w-3.5 text-stone-500 dark:text-stone-400" />
+              <UserX className="mt-0.5 h-3.5 w-3.5 text-stone-500" />
               <div>
-                <div className="text-xs font-medium text-stone-900 dark:text-stone-100">Delete account</div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                <div className="text-xs font-medium text-stone-900">Delete account</div>
+                <p className="text-[11px] text-stone-500">
                   Permanently removes your profile, conversations and requests. This can't be undone.
                 </p>
               </div>
@@ -376,7 +376,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               </Button>
             ) : (
               <div className="space-y-2">
-                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                <p className="text-[11px] text-stone-500">
                   Type DELETE to confirm.
                 </p>
                 <div className="flex items-center gap-2">
@@ -413,7 +413,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
           </div>
         </div>
 
-        <div className="flex items-center border-t border-stone-200 dark:border-stone-800 pt-4">
+        <div className="flex items-center border-t border-stone-200 pt-4">
           <Button variant="ghost" size="sm" onClick={onSignOut}>
             <LogOut className="h-3.5 w-3.5" />
             Sign out

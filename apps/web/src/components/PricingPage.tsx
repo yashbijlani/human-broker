@@ -167,7 +167,7 @@ export function PricingPage() {
     <div className="min-h-screen bg-stone-50 px-4 py-12 dark:bg-stone-950">
       <div className="mx-auto w-full max-w-5xl space-y-8">
         <div className="space-y-2 text-center">
-          <h1 className="font-serif text-4xl tracking-tight text-stone-900 dark:text-stone-100">
+          <h1 className="font-serif text-4xl tracking-tight text-stone-900">
             Pricing
           </h1>
           <p className="text-sm text-stone-600 dark:text-stone-400">
@@ -205,11 +205,11 @@ export function PricingPage() {
               key={tier.name}
               className="flex flex-col rounded-2xl border border-stone-300 bg-white p-5 dark:border-stone-700 dark:bg-stone-900"
             >
-              <h2 className="font-serif text-xl text-stone-900 dark:text-stone-100">
+              <h2 className="font-serif text-xl text-stone-900">
                 {tier.name}
               </h2>
               <p className="mt-1 text-xs text-stone-500">{tier.description}</p>
-              <p className="mt-4 text-2xl font-semibold text-stone-900 dark:text-stone-100">
+              <p className="mt-4 text-2xl font-semibold text-stone-900">
                 {prices[tier.name] ?? "…"}
                 <span className="ml-1 text-xs font-normal text-stone-500">
                   / {cycle === "month" ? "month" : "year"}
@@ -249,7 +249,7 @@ export function WelcomePage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 dark:bg-stone-950">
       <div className="w-full max-w-md space-y-4 text-center">
-        <h1 className="font-serif text-3xl tracking-tight text-stone-900 dark:text-stone-100">
+        <h1 className="font-serif text-3xl tracking-tight text-stone-900">
           You're in.
         </h1>
         <p className="text-sm leading-relaxed text-stone-600 dark:text-stone-400">

@@ -122,7 +122,7 @@ export function ProfileHover({
                 className="h-10 w-10 shrink-0 text-[13px]"
               />
               <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-x-1.5 text-[14px] font-semibold text-stone-900 dark:text-stone-100">
+                <p className="flex flex-wrap items-center gap-x-1.5 text-[14px] font-semibold text-stone-900">
                   <span className="truncate">{name}</span>
                   {isSynthetic && <DemoProfileChip />}
                 </p>
@@ -152,7 +152,7 @@ export function ProfileHover({
             <p
               className={`text-[12.5px] leading-relaxed ${
                 summary?.headline ? "mt-1.5" : "mt-2.5"
-              } ${description ? "text-stone-700 dark:text-stone-200" : "text-stone-500 dark:text-stone-400"}`}
+              } ${description ? "text-stone-700" : "text-stone-500"}`}
             >
               {description || `${name} hasn't shared a description yet.`}
             </p>
