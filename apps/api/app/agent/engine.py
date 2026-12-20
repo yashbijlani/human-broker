@@ -1286,7 +1286,7 @@ class PersonalAgentEngine:
 
         await enforce_outreach_daily_cap(self.db, sender)
         if not sender.unlimited_outreach:
-            cap = get_settings().outreach_daily_cap
+            cap = caps_for_user(sender).intros_per_day
             if cap > 0:
                 used = int(
                     await self.db.scalar(

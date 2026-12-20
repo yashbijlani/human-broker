@@ -8,6 +8,7 @@ The webhook is the source of truth for users.plan. Paddle sends
 import hashlib
 import hmac
 import json
+import time
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
@@ -57,6 +58,11 @@ def _verify_signature(secret: str, signature_header: str, raw_body: bytes) -> bo
         elif key.strip() == "h1":
             expected = value.strip()
     if not ts or not expected:
+        return False
+    try:
+        if abs(time.time() - int(ts)) > 300:
+            return False
+    except (TypeError, ValueError):
         return False
     digest = hmac.new(
         secret.encode("utf-8"), f"{ts}:".encode("utf-8") + raw_body, hashlib.sha256
@@ -119,7 +125,7 @@ async def paddle_webhook(request: Request, db: AsyncSession = Depends(get_db)):
 
     if event_type == "subscription.canceled":
         user.plan = "free"
-    else:
+    elif data.get("status") in ("active", "trialing"):
         plan = plan_for_price(_first_price_id(data))
         if plan:
             user.plan = plan

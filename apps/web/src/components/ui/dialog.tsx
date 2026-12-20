@@ -12,6 +12,8 @@ export function DialogShell({
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const restoreFocus = useRef<Element | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     restoreFocus.current = document.activeElement;
@@ -27,7 +29,7 @@ export function DialogShell({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -48,7 +50,7 @@ export function DialogShell({
       window.removeEventListener("keydown", onKey, true);
       (restoreFocus.current as HTMLElement | null)?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div

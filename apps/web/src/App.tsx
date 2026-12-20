@@ -1229,7 +1229,15 @@ export function App() {
         <ResetPasswordDialog token={resetToken} onClose={() => setResetToken(null)} />
       )}
       {user?.needs_age_attestation && (
-        <AgeAttestationDialog onConfirmed={() => void loadWorkspaceData()} />
+        <AgeAttestationDialog
+          onConfirmed={() => {
+            void api
+              .me()
+              .then((r) => setUser(r.user))
+              .catch(() => undefined);
+            void loadWorkspaceData();
+          }}
+        />
       )}
       {verifyNotice && (
         <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-stone-900 px-4 py-2 text-[12px] text-stone-50">

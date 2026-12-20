@@ -205,7 +205,10 @@ export function PricingPage() {
                 key={c}
                 type="button"
                 aria-pressed={cycle === c}
-                onClick={() => setCycle(c)}
+                onClick={() => {
+                  setCycle(c);
+                  setPrices({});
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                   cycle === c
                     ? "border-stone-900 bg-stone-900 text-stone-50"

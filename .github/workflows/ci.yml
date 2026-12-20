@@ -152,7 +152,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   deploy-api:
-    needs: [api, web, e2e, docker]
+    needs: [api, web, e2e, docker, secrets-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -164,7 +164,7 @@ jobs:
   # Frontend deploys only through this job: apps/web/vercel.json disables
   # git-triggered deploys, so a push alone can never reach production.
   deploy-web:
-    needs: [web, e2e]
+    needs: [web, e2e, secrets-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:

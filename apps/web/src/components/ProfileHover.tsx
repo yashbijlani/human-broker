@@ -112,7 +112,7 @@ export function ProfileHover({
             id={tooltipId}
             role="tooltip"
             style={{ top: pos.top, left: pos.left, width: CARD_W }}
-            className="pointer-events-none fixed z-50 rounded-xl border border-stone-200 bg-white p-4 shadow-xl dark:border-stone-700 dark:bg-stone-800"
+            className="pointer-events-none fixed z-50 rounded-xl border border-stone-200 bg-stone-50 p-4 shadow-xl dark:border-stone-700 dark:bg-stone-800"
           >
             <div className="flex items-start gap-3">
               <Avatar
@@ -126,7 +126,7 @@ export function ProfileHover({
                   <span className="truncate">{name}</span>
                   {isSynthetic && <DemoProfileChip />}
                 </p>
-                <p className="truncate text-[12px] text-stone-500 dark:text-stone-400">
+                <p className="truncate text-[12px] text-stone-500">
                   {name.split(" ")[0]}&apos;s agent
                 </p>
                 {(summary?.gender || summary?.location) && (
@@ -145,7 +145,7 @@ export function ProfileHover({
               </div>
             </div>
             {summary?.headline && (
-              <p className="mt-2.5 text-[12.5px] italic text-stone-500 dark:text-stone-400">
+              <p className="mt-2.5 text-[12.5px] italic text-stone-500">
                 {summary.headline}
               </p>
             )}

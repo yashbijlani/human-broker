@@ -131,7 +131,7 @@ async def blocked_recipient_ids(db: AsyncSession, sender: User) -> set[UUID]:
         select(IntroductionRequest.recipient_id).where(
             IntroductionRequest.sender_id == sender.id,
             IntroductionRequest.status == "declined",
-            IntroductionRequest.created_at >= _since(days * 24),
+            IntroductionRequest.responded_at >= _since(days * 24),
         )
     )
     return set(rows.all())

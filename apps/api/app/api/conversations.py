@@ -264,6 +264,7 @@ async def list_messages(
             ConversationMessage.conversation_id == conversation_id,
             ConversationMessage.sender_id != current_user.id,
             ConversationMessage.seen_at.is_(None),
+            ConversationMessage.id.in_([m.id for m in messages]),
         )
         .values(seen_at=datetime.now(timezone.utc))
     )

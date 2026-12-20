@@ -61,6 +61,7 @@ services:
     runtime: docker
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
+    dockerCommand: python -m app.worker
     autoDeploy: false
     envVars:
       - key: ADMIN_TOKEN

@@ -120,6 +120,7 @@ async def update_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("respond")),
+    __: None = Depends(within_llm_budget),
 ):
     """Keep the typed index in sync when the raw profile is edited server-side."""
     engine = PersonalAgentEngine(db=db)

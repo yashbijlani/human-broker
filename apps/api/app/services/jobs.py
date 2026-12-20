@@ -49,7 +49,7 @@ async def enqueue_job(kind: str, payload) -> None:
     client = get_redis()
     if client is not None:
         try:
-            await client.rpush(QUEUE_KEY, json.dumps({"kind": kind, "payload": payload}))
+            await client.rpush(QUEUE_KEY, json.dumps({"kind": kind, "payload": payload}, default=str))
             return
         except Exception:  # noqa: BLE001 - Redis down must not lose the job outright
             pass
