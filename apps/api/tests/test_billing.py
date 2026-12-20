@@ -34,7 +34,7 @@ from app.models.entities import (
 )
 
 PLUS_MONTHLY = "pri_01m9zxpefsgz0pr8g29jh9hxk9"
-STARTER_MONTHLY = "pri_01m9zxpcvwcs0svvkqcs7pd9ry"
+STARTER_MONTHLY = "pri_01ma9pqkdavys587fm63fqhfaj"
 
 
 async def _provision(db, name: str, plan: str = "free") -> User:

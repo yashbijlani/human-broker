@@ -8,10 +8,12 @@ export interface Tier {
   description: string;
   features: string[];
   priceId: { month: string; year: string };
+  badge?: string;
 }
 
-// Sandbox price IDs (Paddle catalog created via MCP, 2026-12-17). To go live,
-// replace with live price IDs (or override via env-driven config later).
+// Sandbox price IDs (Paddle catalog created via MCP, 2026-12-17; Starter
+// repriced to $5/mo, $40/yr on 2026-12-20). To go live, replace with live
+// price IDs (or override via env-driven config later).
 export const TIERS: Tier[] = [
   {
     name: "Starter",
@@ -23,13 +25,14 @@ export const TIERS: Tier[] = [
       "4M tokens a month",
     ],
     priceId: {
-      month: "pri_01m9zxpcvwcs0svvkqcs7pd9ry",
-      year: "pri_01m9zxpd56zkgajhdzfd1r4tae",
+      month: "pri_01ma9pqkdavys587fm63fqhfaj",
+      year: "pri_01ma9pqksf95d2x5xgfd8127hx",
     },
   },
   {
     name: "Pro",
     description: "For active job seekers and hirers.",
+    badge: "Most popular",
     features: [
       "Everything in Starter",
       "Priority matching queue",
@@ -57,6 +60,13 @@ export const TIERS: Tier[] = [
       year: "pri_01m9zxpfrtkv698dy2jtw3bpk7",
     },
   },
+];
+
+const FREE_FEATURES = [
+  "25 searches a day",
+  "5 introductions a day",
+  "3M tokens a month",
+  "Free forever",
 ];
 
 type Cycle = "month" | "year";
@@ -164,15 +174,30 @@ export function PricingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 px-4 py-12 dark:bg-stone-950">
-      <div className="mx-auto w-full max-w-5xl space-y-8">
-        <div className="space-y-2 text-center">
-          <h1 className="font-serif text-4xl tracking-tight text-stone-900">
-            Pricing
-          </h1>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+    <div className="min-h-screen bg-stone-50 px-4 py-10 text-stone-900">
+      <div className="mx-auto w-full max-w-6xl space-y-10">
+        <header className="flex items-center justify-between">
+          <a href="/" className="font-serif text-lg font-semibold tracking-tight">
+            NameOne
+          </a>
+          <nav className="flex items-center gap-5 text-xs text-stone-500">
+            <a href="/about" className="underline-offset-4 hover:underline">
+              About
+            </a>
+            <a href="/pricing" className="font-medium text-stone-900 underline-offset-4 hover:underline">
+              Pricing
+            </a>
+            <a href="/" className="underline-offset-4 hover:underline">
+              Open app
+            </a>
+          </nav>
+        </header>
+
+        <div className="space-y-3 text-center">
+          <h1 className="font-serif text-4xl tracking-tight">Pricing</h1>
+          <p className="mx-auto max-w-xl text-sm text-stone-600">
             Free for people being discovered. Paid tiers upgrade your own searching
-            and matching.
+            and matching — smarter evaluations, more searches, more introductions.
           </p>
           <div className="flex items-center justify-center gap-2 pt-2">
             {(["month", "year"] as Cycle[]).map((c) => (
@@ -181,13 +206,22 @@ export function PricingPage() {
                 type="button"
                 aria-pressed={cycle === c}
                 onClick={() => setCycle(c)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                   cycle === c
-                    ? "border-stone-900 bg-stone-900 text-stone-50 dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
-                    : "border-stone-300 bg-white text-stone-700 hover:border-stone-500"
+                    ? "border-stone-900 bg-stone-900 text-stone-50"
+                    : "border-stone-300 bg-stone-100 text-stone-700 hover:border-stone-500"
                 }`}
               >
                 {c === "month" ? "Monthly" : "Yearly"}
+                {c === "year" && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                      cycle === c ? "bg-stone-50 text-stone-900" : "bg-stone-900 text-stone-50"
+                    }`}
+                  >
+                    save 33%
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -199,30 +233,65 @@ export function PricingPage() {
           </p>
         )}
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {/* Free card */}
+          <div className="flex flex-col rounded-2xl border border-stone-300 bg-stone-100 p-5">
+            <h2 className="font-serif text-xl">Free</h2>
+            <p className="mt-1 text-xs text-stone-500">For meeting people.</p>
+            <p className="mt-4 text-2xl font-semibold">
+              $0
+              <span className="ml-1 text-xs font-normal text-stone-500">forever</span>
+            </p>
+            <ul className="mt-4 flex-1 space-y-1.5 text-xs text-stone-600">
+              {FREE_FEATURES.map((feature) => (
+                <li key={feature}>— {feature}</li>
+              ))}
+            </ul>
+            <a
+              href="/"
+              className="mt-5 inline-flex items-center justify-center rounded-full border border-stone-400 bg-stone-100 px-4 py-2 text-sm font-medium transition-colors hover:border-stone-900"
+            >
+              Get started
+            </a>
+          </div>
+
           {TIERS.map((tier) => (
             <div
               key={tier.name}
-              className="flex flex-col rounded-2xl border border-stone-300 bg-white p-5 dark:border-stone-700 dark:bg-stone-900"
+              className={`relative flex flex-col rounded-2xl border bg-stone-100 p-5 ${
+                tier.badge
+                  ? "border-stone-900 shadow-lg ring-1 ring-stone-900"
+                  : "border-stone-300"
+              }`}
             >
-              <h2 className="font-serif text-xl text-stone-900">
-                {tier.name}
-              </h2>
+              {tier.badge && (
+                <span className="absolute -top-2.5 right-4 rounded-full bg-stone-900 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-stone-50">
+                  {tier.badge}
+                </span>
+              )}
+              <h2 className="font-serif text-xl">{tier.name}</h2>
               <p className="mt-1 text-xs text-stone-500">{tier.description}</p>
-              <p className="mt-4 text-2xl font-semibold text-stone-900">
-                {prices[tier.name] ?? "…"}
-                <span className="ml-1 text-xs font-normal text-stone-500">
+              <p className="mt-4 flex items-baseline gap-1 text-2xl font-semibold">
+                {prices[tier.name] ? (
+                  <>{prices[tier.name]}</>
+                ) : (
+                  <span
+                    aria-label="Loading price"
+                    className="inline-block h-7 w-20 animate-pulse rounded bg-stone-300 align-middle"
+                  />
+                )}
+                <span className="text-xs font-normal text-stone-500">
                   / {cycle === "month" ? "month" : "year"}
                 </span>
               </p>
-              <ul className="mt-4 flex-1 space-y-1.5 text-xs text-stone-600 dark:text-stone-300">
+              <ul className="mt-4 flex-1 space-y-1.5 text-xs text-stone-600">
                 {tier.features.map((feature) => (
                   <li key={feature}>— {feature}</li>
                 ))}
               </ul>
               <Button
                 type="button"
-                className="mt-5 bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900"
+                className="mt-5 bg-stone-900 text-stone-50 hover:bg-stone-700"
                 onClick={() => subscribe(tier)}
               >
                 Subscribe
@@ -231,15 +300,26 @@ export function PricingPage() {
           ))}
         </div>
 
-        <p className="text-center text-[11px] text-stone-400">
-          Prices shown in your local currency, taxes included where Paddle calculates
-          them. Cancel anytime from your account.
-        </p>
-        <p className="text-center">
-          <a href="/" className="text-xs underline underline-offset-4 hover:text-stone-900">
-            Back to NameOne
-          </a>
-        </p>
+        <div className="space-y-2 text-center">
+          <p className="text-[11px] text-stone-500">
+            Prices shown in your local currency, taxes included where Paddle calculates
+            them. Cancel anytime from your account.
+          </p>
+          <nav className="flex items-center justify-center gap-5 text-xs text-stone-500">
+            <a href="/about" className="underline-offset-4 hover:underline">
+              About
+            </a>
+            <a href="/terms" className="underline-offset-4 hover:underline">
+              Terms
+            </a>
+            <a href="/privacy" className="underline-offset-4 hover:underline">
+              Privacy
+            </a>
+            <a href="/" className="font-medium text-stone-900 underline underline-offset-4">
+              Back to NameOne
+            </a>
+          </nav>
+        </div>
       </div>
     </div>
   );
@@ -247,18 +327,16 @@ export function PricingPage() {
 
 export function WelcomePage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 dark:bg-stone-950">
+    <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 text-stone-900">
       <div className="w-full max-w-md space-y-4 text-center">
-        <h1 className="font-serif text-3xl tracking-tight text-stone-900">
-          You're in.
-        </h1>
-        <p className="text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+        <h1 className="font-serif text-3xl tracking-tight">You're in.</h1>
+        <p className="text-sm leading-relaxed text-stone-600">
           Your subscription is being set up — your agent will pick up your new plan
           in a moment. Head back to your agent to start searching.
         </p>
         <a
           href="/"
-          className="inline-block rounded-full bg-stone-900 px-5 py-2 text-sm font-medium text-stone-50 dark:bg-stone-100 dark:text-stone-900"
+          className="inline-block rounded-full bg-stone-900 px-5 py-2 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-700"
         >
           Open NameOne
         </a>

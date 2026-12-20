@@ -35,6 +35,7 @@ import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
 import { MessagesSection } from "@/components/MessagesSection";
 import { PrivacyPage, TermsPage } from "@/components/LegalPages";
 import { PricingPage, WelcomePage } from "@/components/PricingPage";
+import { AboutPage } from "@/components/AboutPage";
 import { AgeAttestationDialog, ResetPasswordDialog } from "@/components/SecurityDialogs";
 import { OutgoingRequestsSection } from "@/components/OutgoingRequestsSection";
 import { AboutYouModal } from "@/components/AboutYouModal";
@@ -167,6 +168,10 @@ export function App() {
   if (path === "/privacy" || page === "privacy") {
     document.title = "Privacy Policy — NameOne";
     return <PrivacyPage />;
+  }
+  if (path === "/about") {
+    document.title = "About — NameOne";
+    return <AboutPage />;
   }
   if (path === "/pricing" || path === "/checkout") {
     document.title = "Pricing — NameOne";

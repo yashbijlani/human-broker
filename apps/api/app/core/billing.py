@@ -26,8 +26,8 @@ PLAN_CAPS: dict[str, PlanCaps] = {
 # Paddle sandbox price IDs (created 2026-12-17). Monthly always; annual except team.
 _SANDBOX_PRICES: dict[str, dict[str, str]] = {
     "starter": {
-        "monthly": "pri_01m9zxpcvwcs0svvkqcs7pd9ry",
-        "annual": "pri_01m9zxpd56zkgajhdzfd1r4tae",
+        "monthly": "pri_01ma9pqkdavys587fm63fqhfaj",
+        "annual": "pri_01ma9pqksf95d2x5xgfd8127hx",
     },
     "plus": {
         "monthly": "pri_01m9zxpefsgz0pr8g29jh9hxk9",
