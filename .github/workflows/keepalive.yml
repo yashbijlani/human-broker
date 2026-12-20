@@ -16,4 +16,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Ping the health endpoint
-        run: curl -fsS --max-time 30 --retry 2 --retry-delay 5 https://nameone-api.onrender.com/health
+        # Canonical URL via the Vercel rewrite (the old nameone-api.onrender.com/health path 404s).
+        # max-time 60 covers the 30-50s cold wake so the ping succeeds once the dyno is up.
+        run: curl -fsS --max-time 60 --retry 2 --retry-delay 5 https://nameone.ai/api/health

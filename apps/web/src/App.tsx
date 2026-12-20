@@ -13,6 +13,8 @@ import {
 import {
   api,
   getStoredToken,
+  getStoredUser,
+  setStoredUser,
   type ChatMessageItem,
   type ConversationItem,
   type DemoUserOption,
@@ -182,7 +184,9 @@ export function App() {
     return <WelcomePage />;
   }
 
-  const [user, setUser] = useState<UserSummary | null>(null);
+  // Seed from the cached summary so returning users get the shell instantly;
+  // boot revalidates with api.me() and clears the cache on 401.
+  const [user, setUser] = useState<UserSummary | null>(() => getStoredUser());
   const [demoUsers, setDemoUsers] = useState<DemoUserOption[]>([]);
   const [initializing, setInitializing] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -385,6 +389,10 @@ export function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (user) setStoredUser(user);
+  }, [user]);
+
   // Generation guard: overlapping loads (boot, poll, post-action refresh) must not let a
   // slower earlier response overwrite fresher state.
   const loadGen = useRef(0);
@@ -393,15 +401,13 @@ export function App() {
     setLoadingRequests(true);
     setErrorBanner(null);
     try {
-      const [meRes, chatRes, outRes, incRes, convRes] = await Promise.all([
-        api.me(),
+      const [chatRes, outRes, incRes, convRes] = await Promise.all([
         api.getChatState(),
         api.getOutgoingRequests(),
         api.getIncomingRequests(),
         api.getConversations(),
       ]);
       if (gen !== loadGen.current) return;
-      setUser(meRes.user);
       setProfileSummary(chatRes.profile_summary);
       setProfileApproved(chatRes.profile_approved);
       // A refresh mid-turn must not wipe the optimistic message the human just sent.
@@ -500,6 +506,7 @@ export function App() {
       } catch (err) {
         const status = (err as { status?: number } | null)?.status;
         if (status === 401) {
+          setUser(null);
           await api.logout();
         } else if (mounted) {
           // Transient failure (offline, 5xx, asleep worker): keep the stored session
@@ -778,7 +785,7 @@ export function App() {
     setActiveTab("chat");
   };
 
-  if (initializing) {
+  if (initializing && !user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-stone-50 text-xs font-mono text-stone-500">
         Initializing NameOne...

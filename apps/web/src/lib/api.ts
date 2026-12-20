@@ -275,12 +275,41 @@ export function getStoredToken(): string | null {
   return null;
 }
 
+const USER_STORAGE_KEY = "human_broker_cached_user";
+
+export function getStoredUser(): UserSummary | null {
+  // Cached profile summary so a returning user sees the app shell instantly
+  // while boot revalidates the session in the background. Boot always refreshes
+  // (and clears on 401), so stale fields never survive a real sign-out.
+  try {
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as UserSummary;
+    return parsed && parsed.id ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredUser(user: UserSummary | null): void {
+  try {
+    if (user) {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_STORAGE_KEY);
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function setStoredToken(token: string | null): void {
   try {
     if (token) {
       localStorage.setItem(TOKEN_STORAGE_KEY, token);
     } else {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(USER_STORAGE_KEY);
     }
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
