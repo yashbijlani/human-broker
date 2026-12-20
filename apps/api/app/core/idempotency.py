@@ -28,16 +28,28 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# A NULL-response claim older than this belongs to a crashed owner; take it over.
+_STALE_CLAIM_AGE = timedelta(minutes=5)
+
+
 async def fetch_cached_response(
     db: AsyncSession, user_id, endpoint: str, key: str | None
 ) -> dict | None:
     """Claim-or-replay: returns the cached response, or None with the key claimed.
 
-    The claim is an INSERT ... ON CONFLICT DO NOTHING with a NULL response, executed
-    before any work. Postgres speculatively waits on a concurrent uncommitted insert of
-    the same key, so exactly one caller proceeds; the others fall through to polling
-    for the winner's stored response (409 if it never lands). A check-then-store pair
-    let concurrent retries both execute — duplicate LLM charges and side effects.
+    The claim is an INSERT ... ON CONFLICT DO NOTHING with a NULL response, committed
+    in its own short transaction before any work. Committing matters: Postgres
+    speculatively waits on a concurrent *uncommitted* insert of the same key, so a
+    claim left open inside the LLM work transaction blocks the retry inside the INSERT
+    itself — long enough to hit the statement timeout (20s < 60s provider timeout) and
+    surface a DB error instead of the polling path below. A committed claim lets
+    concurrent retries see the row and poll for the winner's stored response (409 if
+    it never lands). A check-then-store pair let concurrent retries both execute —
+    duplicate LLM charges and side effects.
+
+    A claim whose owner crashed mid-work stays NULL-response forever; a retry may take
+    over a claim older than _STALE_CLAIM_AGE (the original owner is presumed dead —
+    an LLM turn never legitimately runs that long uncommitted).
     """
     if not key:
         return None
@@ -51,6 +63,15 @@ async def fetch_cached_response(
             )
         )
         if row is not None and row.created_at < _now() - ttl:
+            await db.delete(row)
+            await db.flush()
+            row = None
+        if (
+            row is not None
+            and row.response is None
+            and row.created_at < _now() - _STALE_CLAIM_AGE
+        ):
+            # Owner crashed mid-work (claim committed, response never stored).
             await db.delete(row)
             await db.flush()
             row = None
@@ -76,9 +97,12 @@ async def fetch_cached_response(
                 .returning(IdempotencyKey.id)
             )
         ).scalar_one_or_none()
-        await db.flush()
         if inserted is not None:
-            return None  # claimed; store_response fills the row before commit
+            # Commit the claim in its own transaction (see docstring): concurrent
+            # retries must find the committed row and poll, not block inside the
+            # INSERT on our uncommitted one. store_response fills it in later.
+            await db.commit()
+            return None
         await db.rollback()
         await asyncio.sleep(0.1)
     raise AppError(
