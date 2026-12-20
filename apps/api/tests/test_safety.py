@@ -118,6 +118,7 @@ def test_demo_endpoints_require_explicit_dev_configuration():
             llm_api_key="test-key",
             llm_fallback_to_mock=False,
             redis_url="redis://127.0.0.1:6379/0",
+            database_url="postgresql+asyncpg://u:p@db.internal:5432/nameone",
         ).demo_endpoints_enabled
         is False
     )
@@ -173,6 +174,7 @@ def test_production_configuration_fails_fast():
         llm_api_key="test-key",
         llm_fallback_to_mock=False,
         redis_url="redis://127.0.0.1:6379/0",
+        database_url="postgresql+asyncpg://u:p@db.internal:5432/nameone",
     )
     assert prod.demo_endpoints_enabled is False
 

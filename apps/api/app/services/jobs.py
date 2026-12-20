@@ -1,7 +1,8 @@
 """Redis-backed job queue for post-response work (enrichment, notifications).
 
-Hand-rolled on redis-py lists: RPUSH on enqueue, BLPOP in the worker gives FIFO
-with blocking wakeups and no extra dependency. Without `REDIS_URL` every job runs
+Hand-rolled on redis-py lists: RPUSH on enqueue, BLMOVE in the worker gives FIFO
+with blocking wakeups and no extra dependency. In-flight items sit in a processing
+list until acked, so a crash mid-job does not lose them. Without `REDIS_URL` every job runs
 in-process via `asyncio.create_task` — identical to the old BackgroundTasks
 behaviour, so local dev and tests need no Redis. With Redis, jobs survive API
 deploys/restarts and run on a separate worker process (`python -m app.worker`)
@@ -22,6 +23,7 @@ from app.core.config import get_settings
 logger = logging.getLogger(__name__)
 
 QUEUE_KEY = "hb:jobs"
+PROCESSING_KEY = "hb:jobs:processing"
 DLQ_KEY = "hb:jobs:dlq"
 
 JOB_MAX_ATTEMPTS = 3

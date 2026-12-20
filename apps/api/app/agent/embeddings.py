@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.protocol import ProfileStructuredData
+from app.agent.safety import redact_profile, redacted_structured
 from app.agent.wiki import profile_completeness_predicate
 from app.core.config import get_settings
 from app.models.entities import Profile, ProfileEmbedding, User
@@ -142,11 +143,16 @@ async def refresh_profile_embedding(
     structured: dict | ProfileStructuredData | None,
     *,
     force: bool = False,
+    hidden_sections: list[str] | None = None,
 ) -> bool:
     """Embeds (or re-embeds) one profile. Best-effort: never raises into the request path."""
     settings = get_settings()
     if not embeddings_available(settings):
         return False
+    # Semantic index must respect the same privacy toggles as Markdown sharing.
+    markdown = redact_profile(markdown, hidden_sections)
+    if isinstance(structured, dict):
+        structured = redacted_structured(structured, hidden_sections)
     text = embedding_text(headline, markdown, structured)
     if not text.strip():
         return False
@@ -216,7 +222,11 @@ async def backfill_missing_embeddings(
         return 0
 
     texts = [
-        embedding_text(profile.headline, profile.profile_markdown, profile.structured_data)
+        embedding_text(
+            profile.headline,
+            redact_profile(profile.profile_markdown, profile.hidden_sections),
+            redacted_structured(profile.structured_data or {}, profile.hidden_sections),
+        )
         for _, profile in rows
     ]
     try:

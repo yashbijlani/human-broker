@@ -8,6 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete
 
 from app.agent.engine import PersonalAgentEngine
+from app.agent.safety import redacted_structured
 from app.agent.text import build_search_criteria
 from app.api.deps import provision_user_records
 from app.core.database import SessionLocal, engine as db_engine
@@ -231,3 +232,27 @@ async def test_visibility_patch_only_affects_caller():
         finally:
             await db.rollback()
         await _cleanup(db, ids)
+
+
+def test_redacted_structured_blanks_hidden_categories():
+    structured = {
+        "skills": ["go"],
+        "interests": ["jazz"],
+        "goals": ["secret startup"],
+        "looking_for": ["cofounders"],
+        "personality": ["calm"],
+        "preferences": ["remote"],
+        "location": "Berlin",
+    }
+    redacted = redacted_structured(structured, ["Current Goals", "Summary"])
+    assert redacted["goals"] == []
+    assert redacted["location"] == ""
+    # Untouched categories survive, and the source dict is not mutated.
+    assert redacted["skills"] == ["go"]
+    assert redacted["looking_for"] == ["cofounders"]
+    assert structured["goals"] == ["secret startup"]
+    assert structured["location"] == "Berlin"
+
+    redacted2 = redacted_structured(structured, ["Background & Skills"])
+    assert redacted2["skills"] == []
+    assert redacted2["interests"] == ["jazz"]

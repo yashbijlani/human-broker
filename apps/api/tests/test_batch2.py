@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 import uuid
 
@@ -193,6 +194,7 @@ async def test_database_backed_budget_and_recipient_limits(monkeypatch):
                 compatibility_score=70,
                 compatibility_explanation="test",
                 status="declined",
+                responded_at=datetime.now(timezone.utc),
             )
         )
         await db.flush()

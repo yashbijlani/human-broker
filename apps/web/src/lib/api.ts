@@ -695,7 +695,11 @@ export const api = {
     if (token) headers.Authorization = `Bearer ${token}`;
 
     const res = await fetch(`${API_BASE}/api/conversations/stream`, { headers, signal });
-    if (!res.ok || !res.body) return;
+    if (!res.ok || !res.body) {
+      // Throwing lets the caller's backoff actually engage: a silent return
+      // reset the reconnect delay and hammered the endpoint every second.
+      throw new Error(`conversation stream unavailable (${res.status})`);
+    }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";

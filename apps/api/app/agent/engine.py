@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import asyncio
 import hashlib
 import json
@@ -58,6 +58,7 @@ from app.agent.safety import (
     blend_scores,
     overlap_baseline,
     redact_profile,
+    redacted_structured,
     sanitize_untrusted,
     wrap_untrusted,
 )
@@ -417,6 +418,7 @@ class PersonalAgentEngine:
             profile.headline,
             profile.profile_markdown,
             profile.structured_data,
+            hidden_sections=profile.hidden_sections,
         )
 
     async def get_conversation_history(self, user_id: UUID, limit: int = 50) -> list[AgentMessage]:
@@ -880,6 +882,11 @@ class PersonalAgentEngine:
             # they already reached out, so checking them is not a privacy leak.
             if not profile_is_complete(cand_profile) and candidate_user.id not in incoming_sender_ids:
                 continue
+            # Typed facts must respect the same privacy toggles as the Markdown:
+            # scoring and the sender prompt read structured_data, not just the prose.
+            cand_structured = redacted_structured(
+                cand_profile.structured_data or {}, cand_profile.hidden_sections
+            )
             cand_gender = _profile_gender(cand_markdown)
             if not candidate_passes_hard_filters(
                 intent_kind,
@@ -897,7 +904,7 @@ class PersonalAgentEngine:
             score = score_candidate_profile(
                 query_text,
                 cand_text,
-                candidate_structured=cand_profile.structured_data or {},
+                candidate_structured=cand_structured,
                 prepared=scoring_ctx,
             )
             scored_candidates.append(
@@ -910,7 +917,7 @@ class PersonalAgentEngine:
                     "profile_markdown": cand_markdown,
                     "profile_summary": _profile_summary_snippet(cand_markdown),
                     "gender": cand_gender,
-                    "structured": cand_profile.structured_data or {},
+                    "structured": cand_structured,
                     "heuristic_score": score["heuristic_score"],
                     "matched_terms": score["matched_terms"],
                     "query_relevant": score.get("query_relevant", False),
@@ -2095,6 +2102,7 @@ class PersonalAgentEngine:
         query is hashed, never stored.
         """
         try:
+          async with self.db.begin_nested():
             llm_calls = await self.db.scalar(
                 select(func.count())
                 .select_from(AIInvocation)
@@ -2133,6 +2141,13 @@ class PersonalAgentEngine:
                     )
                 )
             await self.db.flush()
+            # Retention: search_events grow unbounded otherwise (JSONB result ids).
+            await self.db.execute(
+                delete(SearchEvent).where(
+                    SearchEvent.user_id == user.id,
+                    SearchEvent.created_at < datetime.now(timezone.utc) - timedelta(days=90),
+                )
+            )
         except Exception:
             logger.warning("search_audit_record_failed", extra={"user_id": str(user.id)})
 
@@ -2713,6 +2728,7 @@ async def enrich_compatibility(request_ids: list[str]) -> None:
         return
     started = time.perf_counter()
     updated = 0
+    failed = 0
     for raw_id in request_ids:
         async with SessionLocal() as db:
             engine = PersonalAgentEngine(db=db)
@@ -2765,8 +2781,9 @@ async def enrich_compatibility(request_ids: list[str]) -> None:
                 await engine.recalculate_recipient_ranks(recipient.id)
                 await db.commit()
                 updated += 1
-            except Exception as exc:  # noqa: BLE001 - enrichment is best-effort
+            except Exception as exc:  # noqa: BLE001 - enrichment is best-effort per row
                 await db.rollback()
+                failed += 1
                 logger.warning(
                     "dispatch.enrich_failed",
                     extra={"request_id": str(raw_id), "error": type(exc).__name__},
@@ -2779,3 +2796,7 @@ async def enrich_compatibility(request_ids: list[str]) -> None:
             "duration_ms": round((time.perf_counter() - started) * 1000, 1),
         },
     )
+    if failed:
+        # Visible to the job retry/DLQ policy instead of silently leaving rows
+        # provisional forever. Rows that succeeded stay committed.
+        raise RuntimeError(f"enrich_failed:{failed}")

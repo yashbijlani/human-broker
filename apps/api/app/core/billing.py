@@ -46,6 +46,19 @@ def price_ids() -> dict[str, dict[str, str]]:
     from app.core.config import get_settings
 
     settings = get_settings()
+    if getattr(settings, "paddle_environment", "sandbox") == "live":
+        # Never serve sandbox price IDs in live mode: a missing override must fail
+        # loudly here (and again at boot via enforce_production_posture).
+        missing = [
+            f"paddle_price_{plan}_{cycle}"
+            for plan, prices in _SANDBOX_PRICES.items()
+            for cycle in prices
+            if not getattr(settings, f"paddle_price_{plan}_{cycle}", "")
+        ]
+        if missing:
+            raise RuntimeError(
+                "Paddle live price overrides missing: " + ", ".join(sorted(missing))
+            )
     out: dict[str, dict[str, str]] = {}
     for plan, prices in _SANDBOX_PRICES.items():
         entry = dict(prices)

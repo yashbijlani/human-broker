@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
 from app.agent.profile_view import build_profile_summary
-from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
+from app.api.deps import get_current_user, user_rate_limit
+from app.core.abuse import enforce_llm_budget
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
@@ -95,13 +96,15 @@ async def send_chat_message(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("chat")),
-    __: None = Depends(within_llm_budget),
     x_idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     key = normalize_key(x_idempotency_key)
     cached = await fetch_cached_response(db, current_user.id, "agent.chat", key)
     if cached is not None:
         return cached
+    # Budget check after the replay cache: a retry of a completed turn must
+    # return the cached result even if the daily budget is now exhausted.
+    await enforce_llm_budget(db, current_user)
 
     req_id = getattr(request.state, "request_id", None)
     engine = PersonalAgentEngine(db=db, request_id=req_id)
@@ -132,14 +135,22 @@ async def stream_chat_message(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("chat")),
-    __: None = Depends(within_llm_budget),
+    x_idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     """Same turn as POST /chat, with server-sent stage events while it runs.
 
     Turns that end in a plain-language reply also stream `token` events fragment by fragment.
     Turns whose work is a structured document (search, ingest) stream stages only, since there
-    is no partial document worth showing.
+    is no partial document worth showing. Honors Idempotency-Key like POST /chat:
+    a replay returns the cached result JSON instead of re-running the turn.
     """
+    key = normalize_key(x_idempotency_key)
+    if key:
+        cached = await fetch_cached_response(db, current_user.id, "agent.chat.stream", key)
+        if cached is not None:
+            return cached
+    await enforce_llm_budget(db, current_user)
+
     req_id = getattr(request.state, "request_id", None)
     engine = PersonalAgentEngine(db=db, request_id=req_id)
     queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue(maxsize=128)
@@ -160,6 +171,11 @@ async def stream_chat_message(
                 on_token=on_token,
             )
             await db.commit()
+            if key:
+                # Claim the result so a client retry after a dropped stream
+                # replays instead of re-spending the turn.
+                await store_response(db, current_user.id, "agent.chat.stream", key, result)
+                await db.commit()
             if engine.notifications:
                 background.add_task(enqueue_job, "notify", engine.notifications)
             if engine.pending_compatibility_ids:

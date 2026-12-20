@@ -14,6 +14,7 @@ from app.agent.wiki import (
     hydrate_structured_from_markdown,
 )
 from app.api.deps import get_current_user, user_rate_limit, within_llm_budget
+from app.core.abuse import enforce_llm_budget
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
@@ -163,13 +164,15 @@ async def approve_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("outreach")),
-    __: None = Depends(within_llm_budget),
     x_idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     key = normalize_key(x_idempotency_key)
     cached = await fetch_cached_response(db, current_user.id, "profile.approve", key)
     if cached is not None:
         return cached
+    # After the replay cache, mirroring chat: retries of a completed approve
+    # must not be rejected by an exhausted budget.
+    await enforce_llm_budget(db, current_user)
 
     engine = PersonalAgentEngine(db=db, request_id=getattr(request.state, "request_id", None))
     result = await engine.approve_profile_and_dispatch_pending(

@@ -7,6 +7,7 @@ and no worker is needed.
 """
 
 import asyncio
+import contextlib
 import json
 import os
 import signal
@@ -16,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import structlog
 
 from app.core.observability import configure_logging
-from app.services.jobs import QUEUE_KEY, get_redis, run_job_with_retry
+from app.services.jobs import PROCESSING_KEY, QUEUE_KEY, get_redis, run_job_with_retry
 
 logger = structlog.get_logger()
 
@@ -64,20 +65,55 @@ async def main() -> None:
         except NotImplementedError:  # non-Unix fallback
             signal.signal(sig, lambda *_a: _request_stop())
 
+    # Requeue anything a previous incarnation claimed but never acked (crash,
+    # OOM, or a deploy mid-job) before taking new work.
+    try:
+        requeued = 0
+        while True:
+            leftover = await redis.lpop(PROCESSING_KEY)
+            if leftover is None:
+                break
+            await redis.rpush(QUEUE_KEY, leftover)
+            requeued += 1
+        if requeued:
+            logger.info("worker_requeued", count=requeued)
+    except Exception:  # noqa: BLE001 - recovery must not block startup
+        logger.warning("worker_requeue_failed")
+
     logger.info("worker_started", queue=QUEUE_KEY)
     try:
         while not stop.is_set():
-            item = await redis.blpop(QUEUE_KEY, timeout=5)
-            if item is None:
-                continue
-            _key, raw = item
+            # Claim atomically into the processing list; acked (LREM) only after
+            # the job finishes, so a crash cannot silently drop it.
             try:
-                job = json.loads(raw)
-            except (TypeError, ValueError):
-                logger.warning("worker_bad_job", raw=str(raw)[:200])
+                raw = await redis.blmove(
+                    QUEUE_KEY, PROCESSING_KEY, timeout=5, src="LEFT", dest="RIGHT"
+                )
+            except AttributeError:  # redis-py < 4.2: fall back to destructive pop
+                item = await redis.blpop(QUEUE_KEY, timeout=5)
+                raw = item[1] if item else None
+                if raw is None:
+                    continue
+                try:
+                    job = json.loads(raw)
+                except (TypeError, ValueError):
+                    logger.warning("worker_bad_job", raw=str(raw)[:200])
+                    continue
+                await run_job_with_retry(job.get("kind", ""), job.get("payload"))
                 continue
-            # Retry + DLQ live in run_job_with_retry; it never raises.
-            await run_job_with_retry(job.get("kind", ""), job.get("payload"))
+            if raw is None:
+                continue
+            try:
+                try:
+                    job = json.loads(raw)
+                except (TypeError, ValueError):
+                    logger.warning("worker_bad_job", raw=str(raw)[:200])
+                    continue
+                # Retry + DLQ live in run_job_with_retry; it never raises.
+                await run_job_with_retry(job.get("kind", ""), job.get("payload"))
+            finally:
+                with contextlib.suppress(Exception):
+                    await redis.lrem(PROCESSING_KEY, 1, raw)
     finally:
         await redis.aclose()
         logger.info("worker_stopped")

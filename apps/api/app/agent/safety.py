@@ -130,3 +130,42 @@ def redact_profile(markdown: str, hidden_sections: list[str] | None) -> str:
     redacted = "\n".join(kept)
     redacted = re.sub(r"\n{3,}", "\n\n", redacted).strip()
     return redacted
+
+
+# Section title (lowercased) -> structured_data categories it owns. Kept in sync with
+# wiki._CANONICAL_SECTION_MAP; duplicated here because safety is a leaf module.
+_SECTION_STRUCTURED_MAP = {
+    "background & skills": ["skills"],
+    "skills": ["skills"],
+    "background": ["skills"],
+    "interests & curiosity": ["interests"],
+    "interests": ["interests"],
+    "current goals": ["goals"],
+    "goals": ["goals"],
+    "personality & working style": ["personality"],
+    "personality": ["personality"],
+    "preferences & who they want to meet": ["looking_for", "preferences"],
+    "who they want to meet": ["looking_for", "preferences"],
+    "preferences": ["preferences"],
+}
+
+
+def redacted_structured(structured: dict | None, hidden_sections: list[str] | None) -> dict:
+    """Copy of typed profile facts with owner-hidden sections blanked out.
+
+    redact_profile only strips Markdown; scoring and the candidate prompt also read
+    structured_data, so hidden categories must be removed there too or the privacy
+    toggle is advisory. Hiding Summary also blanks location (it lives in the summary).
+    """
+    out = dict(structured or {})
+    if not hidden_sections:
+        return out
+    for heading in hidden_sections:
+        if not heading or not heading.strip():
+            continue
+        key = heading.strip().lower()
+        for category in _SECTION_STRUCTURED_MAP.get(key, []):
+            out[category] = []
+        if key == "summary":
+            out["location"] = ""
+    return out

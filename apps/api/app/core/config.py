@@ -168,8 +168,15 @@ class Settings(BaseSettings):
             self.database_url = (
                 "postgresql+asyncpg://" + self.database_url[len("postgresql://") :]
             )
-        if self.supabase_db_url and not self.database_url:
-            self.database_url = self.supabase_db_url
+        if self.supabase_db_url and self.database_url.startswith(
+            ("postgresql+asyncpg://human:human@localhost", "postgresql+asyncpg://human:human@127.0.0.1")
+        ):
+            url = self.supabase_db_url
+            if url.startswith("postgres://"):
+                url = "postgresql+asyncpg://" + url[len("postgres://") :]
+            elif url.startswith("postgresql://"):
+                url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+            self.database_url = url
         if self.llm_provider:
             self.ai_provider = self.llm_provider
         if self.llm_base_url:
@@ -216,6 +223,25 @@ class Settings(BaseSettings):
         # In-process limits multiply per replica; production must share them via Redis.
         if not self.redis_url:
             problems.append("REDIS_URL must be set when DEBUG=false")
+        if "localhost" in self.database_url or "127.0.0.1" in self.database_url:
+            problems.append("DATABASE_URL must be set (not the localhost default)")
+        if self.paddle_environment == "live":
+            if not self.paddle_client_token:
+                problems.append("PADDLE_CLIENT_TOKEN must be set when PADDLE_ENVIRONMENT=live")
+            if not self.paddle_webhook_secret:
+                problems.append("PADDLE_WEBHOOK_SECRET must be set when PADDLE_ENVIRONMENT=live")
+            for _plan, _cycles in {
+                "starter": ("monthly", "annual"),
+                "plus": ("monthly", "annual"),
+                "premium": ("monthly", "annual"),
+                "team": ("monthly",),
+            }.items():
+                for _cycle in _cycles:
+                    if not getattr(self, f"paddle_price_{_plan}_{_cycle}", ""):
+                        problems.append(
+                            f"PADDLE_PRICE_{_plan.upper()}_{_cycle.upper()} must be set "
+                            "when PADDLE_ENVIRONMENT=live"
+                        )
         if problems:
             raise ValueError("Invalid production configuration: " + "; ".join(problems))
         return self

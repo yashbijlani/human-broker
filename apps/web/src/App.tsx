@@ -542,6 +542,7 @@ export function App() {
     void (async () => {
       let delay = 1000;
       while (!controller.signal.aborted) {
+        const startedAt = Date.now();
         try {
           await api.streamConversations((payload) => {
             setLiveMessage(payload);
@@ -562,7 +563,9 @@ export function App() {
           }, controller.signal, (payload) => {
             setTypingEvent({ ...payload, at: Date.now() });
           });
-          delay = 1000;
+          // Only a long-lived connection earns a reset; quick returns (401/429,
+          // server errors) keep doubling toward the 30s cap below.
+          if (Date.now() - startedAt > 30_000) delay = 1000;
         } catch {
           /* fall through to the wait below */
         }

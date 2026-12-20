@@ -135,6 +135,7 @@ def test_production_validator_rejects_fallback_and_missing_redis():
         llm_api_key="sk-test",
         redis_url="redis://127.0.0.1:6379/0",
         llm_fallback_to_mock=False,
+        database_url="postgresql+asyncpg://u:p@db.internal:5432/nameone",
     )
     Settings(**base)  # sane production config boots
     with pytest.raises(ValueError):

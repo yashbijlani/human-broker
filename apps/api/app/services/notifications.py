@@ -196,7 +196,12 @@ async def send_email(
 
 
 async def send_incoming_notifications(notifications: list[dict]) -> None:
-    """Called as a background task after the request has been committed."""
+    """Called as a background task after the request has been committed.
+
+    Raises after attempting every note if any delivery failed, so the job
+    retry policy (not a silent drop) decides what happens next.
+    """
+    failed = 0
     for note in notifications or []:
         headers: dict[str, str] = {}
         body = note["body"]
@@ -206,9 +211,12 @@ async def send_incoming_notifications(notifications: list[dict]) -> None:
             url = unsubscribe_url(user_id)
             if url:
                 body = f"{body}\n--\nUnsubscribe from these emails: {url}\n"
-        await send_email(
+        if not await send_email(
             note["to"],
             note["subject"],
             body,
             headers=headers,
-        )
+        ):
+            failed += 1
+    if failed:
+        raise RuntimeError(f"notification_delivery_failed:{failed}")
