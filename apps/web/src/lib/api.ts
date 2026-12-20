@@ -186,6 +186,7 @@ export interface ChatMessageItem {
     profile_version?: number;
     requires_profile_approval?: boolean;
     show_goals_checklist?: boolean;
+    discovery_quota_exceeded?: boolean;
     pending_outreach_id?: string;
     matched_candidates?: PendingOutreach["selected_candidates"];
     dispatched_requests?: Array<{

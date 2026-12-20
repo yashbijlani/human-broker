@@ -880,17 +880,11 @@ export function App() {
           <button
             type="button"
             onClick={() => setActiveTab("account")}
-            className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors hover:bg-stone-200/40 hover:text-stone-900 dark:hover:bg-stone-200/10 ${
-              activeTab === "account"
-                ? "bg-stone-200/60 text-stone-900"
-                : "text-stone-600"
+            aria-label="Open account settings"
+            className={`mt-1 flex w-full items-center gap-2 border-t border-stone-200/60 px-2 pb-1 pt-2.5 text-left transition-colors hover:bg-stone-200/40 ${
+              activeTab === "account" ? "bg-stone-200/60" : ""
             }`}
           >
-            <Settings2 className="h-4 w-4" />
-            <span>Account</span>
-          </button>
-
-          <div className="mt-1 flex items-center gap-2 border-t border-stone-200/60 px-2 pb-1 pt-2.5">
             <Avatar
               name={user.display_name}
               userId={user.id}
@@ -901,11 +895,8 @@ export function App() {
               <div className="truncate text-xs font-medium text-stone-800">
                 {user.display_name}
               </div>
-              <div className="truncate text-[10px] text-stone-500 dark:text-stone-400">
-                {user.email}
-              </div>
             </div>
-          </div>
+          </button>
         </div>
       </aside>
 

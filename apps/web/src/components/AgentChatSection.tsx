@@ -354,6 +354,15 @@ export function AgentChatSection({
                     <MarkdownView content={msg.content} />
                   </div>
 
+                  {meta.discovery_quota_exceeded && (
+                    <div className="mt-3 rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-xs text-stone-600">
+                      You've hit today's free search limit.{" "}
+                      <a className="font-medium underline" href="/pricing">
+                        Upgrade for more searches
+                      </a>
+                    </div>
+                  )}
+
                   {/* First outgoing request: review what is shared, deselect, approve.
                       Only while the draft is still active: the message metadata is permanent,
                       so after dispatch the card must not render (or re-send) again. */}

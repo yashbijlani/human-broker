@@ -34,7 +34,7 @@ async def enforce_outreach_daily_cap(db: AsyncSession, sender: User) -> None:
         raise AppError(
             429,
             "outreach_daily_limit",
-            f"You've reached the daily limit of {cap} introduction requests. Try again tomorrow.",
+            f"You've reached the daily limit of {cap} introduction requests. Try again tomorrow, or upgrade for a higher limit: https://nameone.ai/pricing",
         )
 
 
@@ -118,7 +118,7 @@ async def enforce_discovery_quota(db: AsyncSession, user: User) -> None:
         raise AppError(
             429,
             "discovery_quota_exceeded",
-            f"You've reached today's search limit ({cap}). Try again tomorrow.",
+            f"You've reached today's search limit ({cap}). Try again tomorrow, or upgrade for a higher limit: https://nameone.ai/pricing",
         )
 
 

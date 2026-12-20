@@ -82,6 +82,7 @@ from app.core.abuse import (
     enforce_outreach_daily_cap,
     recipient_contact_block,
 )
+from app.core.billing import caps_for_user
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError
@@ -2401,8 +2402,9 @@ class PersonalAgentEngine:
                 candidates = []
                 match_summary = (
                     f"You've reached today's search limit "
-                    f"({get_settings().discovery_daily_search_cap}). "
-                    "Try again tomorrow — your existing shortlist is still there."
+                    f"({caps_for_user(user).searches_per_day}). "
+                    "Try again tomorrow — your existing shortlist is still there. "
+                    "Want more searches today? Upgrade: https://nameone.ai/pricing"
                 )
             else:
                 candidates, match_summary = await self.discover_and_rank_candidates(

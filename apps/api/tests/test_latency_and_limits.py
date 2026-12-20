@@ -154,9 +154,9 @@ async def test_unlimited_outreach_bypasses_the_daily_ceiling():
     async with SessionLocal() as db:
         sender, _ = await _make_person(db, "Ceiling Sender", headline="x", marker="x")
         recipient, _ = await _make_person(db, "Ceiling Recipient", headline="y", marker="y")
-        # Free-plan outreach ceiling is 10/day (core/billing.py); the global
+        # Free-plan outreach ceiling is 5/day (core/billing.py); the global
         # settings.outreach_daily_cap no longer overrides per-plan caps.
-        for _i in range(10):
+        for _i in range(5):
             db.add(
                 IntroductionRequest(
                     sender_id=sender.id,

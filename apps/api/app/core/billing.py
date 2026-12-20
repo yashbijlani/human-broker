@@ -16,7 +16,7 @@ class PlanCaps:
 
 
 PLAN_CAPS: dict[str, PlanCaps] = {
-    "free": PlanCaps(tokens_per_month=3_000_000, searches_per_day=20, intros_per_day=10),
+    "free": PlanCaps(tokens_per_month=3_000_000, searches_per_day=25, intros_per_day=5),
     "starter": PlanCaps(tokens_per_month=4_000_000, searches_per_day=40, intros_per_day=20),
     "plus": PlanCaps(tokens_per_month=9_000_000, searches_per_day=60, intros_per_day=30),
     "premium": PlanCaps(tokens_per_month=6_000_000, searches_per_day=100, intros_per_day=50),

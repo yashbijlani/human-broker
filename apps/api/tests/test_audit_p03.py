@@ -124,9 +124,9 @@ async def test_discovery_quota_blocks_after_cap(monkeypatch):
         cand = await _provision(db, "Drummer Two", COMPLETE.format(name="Drummer Two"))
         ids = [searcher.id, cand.id]
         try:
-            # Per-plan caps supersede the global setting: free plan = 20/day.
-            # Seed today's quota directly instead of spending 20 chat turns.
-            for _ in range(20):
+            # Per-plan caps supersede the global setting: free plan = 25/day.
+            # Seed today's quota directly instead of spending 25 chat turns.
+            for _ in range(25):
                 db.add(SearchEvent(user_id=searcher.id, query_hash="0" * 64))
             await db.flush()
             engine = PersonalAgentEngine(db=db)
@@ -141,7 +141,7 @@ async def test_discovery_quota_blocks_after_cap(monkeypatch):
                     SearchEvent.user_id == searcher.id
                 )
             )
-            assert count == 20  # blocked attempt does not consume/record
+            assert count == 25  # blocked attempt does not consume/record
         finally:
             await db.rollback()
         await _cleanup(db, ids)
