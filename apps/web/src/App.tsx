@@ -27,6 +27,7 @@ import {
   isSupabaseAuthConfigured,
 } from "@/lib/supabaseAuth";
 import { Avatar } from "@/components/Avatar";
+import { AccountMenu } from "@/components/AccountMenu";
 import { AgentChatSection } from "@/components/AgentChatSection";
 import { AccountPage } from "@/components/AccountPage";
 import { AuthGate } from "@/components/AuthGate";
@@ -181,6 +182,39 @@ export function App() {
   const [initializing, setInitializing] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SectionTab>("chat");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem("hb-sidebar-width"));
+      return saved >= 56 && saved <= 384 ? saved : 256;
+    } catch {
+      return 256;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("hb-sidebar-width", String(sidebarWidth));
+    } catch {
+      /* private mode */
+    }
+  }, [sidebarWidth]);
+  const sidebarCollapsed = sidebarWidth < 96;
+  const startSidebarDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    const move = (ev: PointerEvent) => {
+      setSidebarWidth(Math.min(384, Math.max(56, startW + ev.clientX - startX)));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    document.body.style.cursor = "col-resize";
+  };
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     typeof document !== "undefined" &&
     document.documentElement.classList.contains("dark")
@@ -198,6 +232,15 @@ export function App() {
       /* private mode: the class still applies for this page */
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [accountOpen]);
 
   // On a phone the keyboard shrinks the visual viewport but not the layout viewport, so a
   // `100dvh` shell keeps its old height and the composer ends up underneath the keyboard.
@@ -791,22 +834,72 @@ export function App() {
       style={{ top: "var(--app-top, 0px)", height: "var(--app-height, 100dvh)" }}
     >
       {/* Desktop rail: navigation lives here, the conversation owns the rest of the page. */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-300/70 bg-stone-300/60 dark:border-stone-300/30 dark:bg-stone-50 md:flex">
-        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-stone-200/60 px-4 dark:border-stone-300/20">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-stone-50">
+      <aside
+        style={{ width: sidebarWidth }}
+        className="relative hidden shrink-0 flex-col border-r border-stone-300/70 bg-stone-300/60 dark:border-stone-300/30 dark:bg-stone-50 md:flex"
+      >
+        <div
+          role="separator"
+          aria-label="Resize sidebar"
+          aria-orientation="vertical"
+          onPointerDown={startSidebarDrag}
+          className="group absolute inset-y-0 right-0 z-20 w-2 cursor-col-resize touch-none"
+        >
+          <span className="absolute inset-y-0 right-0 w-px bg-transparent transition-colors group-hover:bg-stone-400" />
+        </div>
+        <div
+          className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-stone-200/60 px-4 dark:border-stone-300/20 ${
+            sidebarCollapsed ? "justify-center px-2" : ""
+          }`}
+        >
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-stone-50">
             <Terminal className="h-3.5 w-3.5" />
           </div>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold tracking-tight">
-              NameOne
+          {!sidebarCollapsed && (
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold tracking-tight">
+                NameOne
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <nav
           aria-label="Primary sections"
           className="flex-1 space-y-0.5 overflow-y-auto p-2"
         >
+          {sidebarCollapsed ? (
+            <div className="flex flex-col items-center gap-1">
+              <IconNavButton
+                active={activeTab === "chat"}
+                label="Agent Chat"
+                icon={<MessageSquare className="h-4 w-4" />}
+                onClick={() => setActiveTab("chat")}
+              />
+              <IconNavButton
+                active={activeTab === "messages"}
+                label="Messages"
+                icon={<MessageCircle className="h-4 w-4" />}
+                badge={conversations.reduce((sum, item) => sum + item.unread, 0)}
+                onClick={() => setActiveTab("messages")}
+              />
+              <IconNavButton
+                active={activeTab === "incoming"}
+                label="Incoming Requests"
+                icon={<ArrowDownLeft className="h-4 w-4" />}
+                badge={pendingIncomingCount}
+                onClick={openIncoming}
+              />
+              <IconNavButton
+                active={activeTab === "outgoing"}
+                label="Outgoing Requests"
+                icon={<ArrowUpRight className="h-4 w-4" />}
+                badge={outgoingTotal}
+                onClick={openOutgoing}
+              />
+            </div>
+          ) : (
+            <>
           <NavButton
             active={activeTab === "chat"}
             label="Agent Chat"
@@ -836,10 +929,12 @@ export function App() {
             dot={newOutgoing > 0}
             onClick={openOutgoing}
           />
+            </>
+          )}
         </nav>
 
         <div className="shrink-0 space-y-0.5 border-t border-stone-200/60 p-2">
-          {demoUsers.length > 0 && (
+          {demoUsers.length > 0 && !sidebarCollapsed && (
             <label className="block px-1 pb-1.5">
               <span className="sr-only">Switch user account</span>
               <select
@@ -864,39 +959,60 @@ export function App() {
             </label>
           )}
 
-          <button
-            type="button"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-stone-600 transition-colors hover:bg-stone-200/40 hover:text-stone-900 dark:hover:bg-stone-200/10"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
+          <div className="relative">
+            {accountOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-30 cursor-default"
+                  onClick={() => setAccountOpen(false)}
+                />
+                <div className="absolute bottom-full left-0 z-40 mb-2">
+                  <AccountMenu
+                    email={user.email}
+                    plan={user.plan}
+                    theme={theme}
+                    onToggleTheme={() =>
+                      setTheme(theme === "dark" ? "light" : "dark")
+                    }
+                    onSettings={() => {
+                      setAccountOpen(false);
+                      setActiveTab("account");
+                    }}
+                    onLogout={() => {
+                      setAccountOpen(false);
+                      void handleSignOut();
+                    }}
+                  />
+                </div>
+              </>
             )}
-            <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("account")}
-            aria-label="Open account settings"
-            className={`mt-1 flex w-full items-center gap-2 border-t border-stone-200/60 px-2 pb-1 pt-2.5 text-left transition-colors hover:bg-stone-200/40 ${
-              activeTab === "account" ? "bg-stone-200/60" : ""
-            }`}
-          >
-            <Avatar
-              name={user.display_name}
-              userId={user.id}
-              version={user.avatar_version}
-              className="h-7 w-7 text-[11px]"
-            />
-            <div className="min-w-0">
-              <div className="truncate text-xs font-medium text-stone-800">
-                {user.display_name}
-              </div>
-            </div>
-          </button>
+            <button
+              type="button"
+              onClick={() => setAccountOpen((v) => !v)}
+              aria-label="Open account menu"
+              aria-expanded={accountOpen}
+              title={user.display_name}
+              className={`mt-1 flex w-full items-center gap-2 border-t border-stone-200/60 px-2 pb-1 pt-2.5 text-left transition-colors hover:bg-stone-200/40 ${
+                sidebarCollapsed ? "justify-center px-0" : ""
+              } ${activeTab === "account" ? "bg-stone-200/60" : ""} ${
+                accountOpen ? "bg-stone-200/60" : ""
+              }`}
+            >
+              <Avatar
+                name={user.display_name}
+                userId={user.id}
+                version={user.avatar_version}
+                className="h-7 w-7 shrink-0 text-[11px]"
+              />
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-medium text-stone-800">
+                    {user.display_name}
+                  </div>
+                </div>
+              )}
+            </button>
+          </div>
         </div>
       </aside>
 
