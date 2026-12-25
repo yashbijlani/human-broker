@@ -17,7 +17,7 @@ class OpenCodeProtocol(StrEnum):
 class OpenCodeGoProvider(AIProvider):
     name = "opencode_go"
     RESPONSE_MODELS = {"gpt-5.6-luna"}
-    CHAT_COMPLETION_MODELS = {"glm-5.2", "glm-5.3-flash", "kimi-k2.6", "muse-ember-1.1-free"}
+    CHAT_COMPLETION_MODELS = {"glm-5.2", "glm-5.3-flash", "kimi-k2.6", "muse-ember-1.1"}
 
     def __init__(
         self,

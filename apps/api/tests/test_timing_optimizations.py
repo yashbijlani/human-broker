@@ -132,7 +132,7 @@ async def test_patch_ingest_falls_back_to_full_rewrite_when_asked():
 
 def test_fast_model_defaults_to_ember_and_explicit_setting_wins_over_llm_model():
     defaults = Settings(_env_file=None, debug=True)
-    assert defaults.ai_fast_model == "muse-ember-1.1-free"
+    assert defaults.ai_fast_model == "muse-ember-1.1"
     assert defaults.ai_reasoning_model == "glm-5.3-flash"
 
     pinned = Settings(_env_file=None, debug=True, llm_model="glm-5.3-flash")
@@ -142,9 +142,9 @@ def test_fast_model_defaults_to_ember_and_explicit_setting_wins_over_llm_model()
         _env_file=None,
         debug=True,
         llm_model="glm-5.3-flash",
-        ai_fast_model="muse-ember-1.1-free",
+        ai_fast_model="muse-ember-1.1",
     )
-    assert explicit.ai_fast_model == "muse-ember-1.1-free"
+    assert explicit.ai_fast_model == "muse-ember-1.1"
     assert explicit.ai_reasoning_model == "glm-5.3-flash"
 
 

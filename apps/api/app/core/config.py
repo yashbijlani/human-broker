@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     ai_reasoning_model: str = "glm-5.3-flash"
     # Plain chat replies only. Structured calls keep the reasoning model: the fast model
     # spent ~500 reasoning tokens on a one-word classification and got it wrong.
-    ai_fast_model: str = "muse-ember-1.1-free"
+    ai_fast_model: str = "muse-ember-1.1"
     ai_embedding_model: str = ""
     ai_evaluator_model: str = "glm-5.3-flash"
     llm_fallback_to_mock: bool = False
