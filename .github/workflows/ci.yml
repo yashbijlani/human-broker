@@ -63,7 +63,7 @@ jobs:
       - name: API tests
         run: cd apps/api && pytest -q
       - name: Evaluation harness
-        run: python evals/run.py
+        run: python evals/run.py && python evals/hiring_eval.py
 
   web:
     runs-on: ubuntu-latest

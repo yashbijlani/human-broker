@@ -490,6 +490,23 @@ GENERIC_VERB_TERMS = frozenset(
     }
 )
 
+# Hiring frame words are filters, not traits: "senior/junior/staff" is seniority,
+# "remote/hybrid/onsite" is work mode, "engineer/developer/candidate/years/
+# experience" frame every job ask. Counting them as concrete terms let a
+# wrong-domain senior in the right city pass coverage ("senior Rust" matched a
+# senior Python engineer on senior+engineer+years alone). The QueryPlan filters
+# enforce these dimensions; the relevance gate must judge skill/domain terms.
+FRAME_TERMS = frozenset(
+    {
+        "senior", "junior", "staff", "principal", "lead",
+        "engineer", "engineers", "engineering", "developer", "developers",
+        "remote", "hybrid", "onsite",
+        "year", "years", "experience", "experienced",
+        "candidate", "candidates", "hire", "hiring", "hired",
+        "job", "jobs", "role", "roles", "work", "working", "must", "know",
+    }
+)
+
 # When, not who/what: profiles carry no availability facts, so a temporal word can never
 # be trait evidence ("free this weekend" must match on the activity, not the weekend)
 # and must not dilute trait coverage either.
@@ -787,6 +804,7 @@ def score_candidate_profile(
         query_norm
         - set(FILLER_TERMS)
         - set(GENERIC_VERB_TERMS)
+        - set(FRAME_TERMS)
         - set(TEMPORAL_TERMS)
         - set(q_negated)
         - set(_GENDER_TERMS)
