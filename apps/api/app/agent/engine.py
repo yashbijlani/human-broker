@@ -25,6 +25,7 @@ from app.agent.protocol import (
 )
 from app.agent.intents import (
     candidate_passes_hard_filters,
+    candidate_passes_query_filters,
     classify_search_intent,
     elicitation_question,
     intent_allows_recipient,
@@ -192,6 +193,28 @@ def _short_reason(cand: dict) -> str:
         return f"Mentions {', '.join(terms[:3])}."
     return "Profile overlaps with what you asked for."
 
+
+def _evidence_lines(markdown: str, matched_terms) -> list[str]:
+    """Verbatim lines from the redacted profile that contain a matched term."""
+    out: list[str] = []
+    seen: set[str] = set()
+    lines = [ln.strip() for ln in (markdown or "").splitlines() if ln.strip()]
+    for term in (matched_terms or [])[:3]:
+        needle = str(term).lower()[:6]
+        if len(needle) < 3:
+            continue
+        for line in lines:
+            if needle in line.lower():
+                clipped = " ".join(line.lstrip("-*• ").split())[:160]
+                if clipped and clipped not in seen:
+                    seen.add(clipped)
+                    out.append(clipped)
+                break
+    return out
+
+
+def _dead_short_reason(candidate_text, matched_terms):  # pragma: no cover
+    from app.agent.text import extract_location as _el  # noqa: F401
     confirmation = extract_location(candidate_text)
     seen: set[str] = set()
     terms: list[str] = []
@@ -649,6 +672,13 @@ class PersonalAgentEngine:
                             Profile.profile_markdown,
                             Profile.structured_data,
                             Profile.hidden_sections,
+                            Profile.seniority,
+                            Profile.remote_preference,
+                            Profile.availability,
+                            Profile.comp_expectation,
+                            Profile.work_authorization,
+                            Profile.years_experience,
+                            Profile.primary_role,
                         )
                     )
                     .where(
@@ -899,6 +929,8 @@ class PersonalAgentEngine:
                 if not intent_allows_recipient(intent_kind, hiring_direction, candidate_user):
                     consent_skipped += 1
                 continue
+            if not candidate_passes_query_filters(criteria, cand_profile):
+                continue
 
             cand_text = f"{candidate_user.display_name}\n{cand_profile.headline}\n{cand_markdown}"
             score = score_candidate_profile(
@@ -907,8 +939,10 @@ class PersonalAgentEngine:
                 candidate_structured=cand_structured,
                 prepared=scoring_ctx,
             )
+            evidence = _evidence_lines(cand_markdown, score.get("matched_terms") or [])
             scored_candidates.append(
                 {
+                    "evidence": evidence,
                     "user_id": str(candidate_user.id),
                     "is_synthetic": bool(getattr(candidate_user, "is_synthetic", False)),
                     "display_name": candidate_user.display_name,
@@ -1012,6 +1046,7 @@ class PersonalAgentEngine:
                     "recipient_gender": cand.get("gender", ""),
                     "match_score": blend_scores(m.match_score, cand["heuristic_score"], max_delta=15),
                     "sender_reason": _short_reason(cand),
+                    "evidence": cand.get("evidence", []),
                 }
             )
 
@@ -1030,6 +1065,7 @@ class PersonalAgentEngine:
                         "recipient_gender": cand.get("gender", ""),
                         "match_score": cand["heuristic_score"],
                         "sender_reason": _short_reason(cand),
+                        "evidence": cand.get("evidence", []),
                     }
                 )
                 if len(selected) >= limit:
@@ -1059,6 +1095,7 @@ class PersonalAgentEngine:
                     "recipient_gender": strongest.get("gender", ""),
                     "match_score": strongest["heuristic_score"],
                     "sender_reason": _short_reason(strongest),
+                    "evidence": strongest.get("evidence", []),
                 }
             )
             selected.sort(key=lambda x: (_incoming_tier(x), -x["match_score"]))

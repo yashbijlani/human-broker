@@ -23,6 +23,7 @@ from app.api import (
     notifications,
     profile,
     requests,
+    saved_searches,
 )
 from app.agent.embeddings import embeddings_available
 from app.ai.http import close_shared_clients
@@ -276,5 +277,6 @@ for router in (
     notifications.router,
     ai_diagnostics.router,
     billing.router,
+    saved_searches.router,
 ):
     app.include_router(router, prefix="/api")

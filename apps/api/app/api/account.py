@@ -71,6 +71,8 @@ async def update_onboarding_goals(
     if current_user.onboarding_completed_at is None:
         current_user.onboarding_completed_at = datetime.now(timezone.utc)
     current_user.dating_open = "dating" in goals
+    # Picking "Find a job" is the explicit act of consent to recruiter contact.
+    current_user.open_to_recruiter_contact = "job" in goals
     await db.commit()
     return {
         "onboarding_goals": goals,
@@ -78,6 +80,7 @@ async def update_onboarding_goals(
         if current_user.onboarding_completed_at
         else None,
         "dating_open": current_user.dating_open,
+        "open_to_recruiter_contact": current_user.open_to_recruiter_contact,
     }
 
 

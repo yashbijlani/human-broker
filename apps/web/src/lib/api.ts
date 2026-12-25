@@ -171,6 +171,7 @@ export interface PendingOutreach {
     recipient_headline?: string;
     match_score: number;
     sender_reason: string;
+    evidence?: string[];
   }>;
   created_at: string;
 }

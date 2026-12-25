@@ -32,7 +32,11 @@ class Settings(BaseSettings):
     # Plain chat replies only. Structured calls keep the reasoning model: the fast model
     # spent ~500 reasoning tokens on a one-word classification and got it wrong.
     ai_fast_model: str = "muse-ember-1.1"
-    ai_embedding_model: str = ""
+    ai_embedding_model: str = "text-embedding-3-small"
+    # Embeddings are not routed on /zen/go/v1 (404); the Go inference gateway serves them.
+    # Verified live: POST {ai_embedding_base_url}/embeddings with the Go key works, dim 1536.
+    ai_embedding_base_url: str = "https://opencode.ai/inference/go/openai/v1"
+    ai_embedding_api_key: str = ""
     ai_evaluator_model: str = "glm-5.3-flash"
     llm_fallback_to_mock: bool = False
 

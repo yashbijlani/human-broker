@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
 from app.agent.profile_view import build_profile_summary, profile_section_titles
+from app.agent.text import extract_resume_facts
 from app.agent.wiki import (
     WIKI_SCHEMA_DOCUMENT,
     apply_profile_budget,
@@ -40,6 +41,10 @@ class VisibilityRequest(BaseModel):
     hidden_sections: list[str] = Field(default_factory=list, max_length=20)
 
 
+class ResumeImportRequest(BaseModel):
+    text: str = Field(min_length=20, max_length=20000)
+
+
 class ApproveProfileRequest(BaseModel):
     pending_outreach_id: UUID | None = None
     selected_recipient_ids: list[UUID] | None = None
@@ -62,6 +67,15 @@ def _profile_payload(profile, *, debug: bool = False) -> dict:
         # to build_profile_summary itself — that projection is shared with others.
         "hidden_sections": list(profile.hidden_sections or []),
         "section_titles": profile_section_titles(profile.profile_markdown),
+        "typed": {
+            "seniority": getattr(profile, "seniority", None),
+            "remote_preference": getattr(profile, "remote_preference", None),
+            "availability": getattr(profile, "availability", None),
+            "comp_expectation": getattr(profile, "comp_expectation", None),
+            "work_authorization": getattr(profile, "work_authorization", None),
+            "years_experience": getattr(profile, "years_experience", None),
+            "primary_role": getattr(profile, "primary_role", None),
+        },
     }
     if debug:
         # Operator/debug visibility only; never shipped in production responses.
@@ -111,6 +125,38 @@ async def update_visibility(
     profile.wiki_log += format_log_entry(
         "visibility", f"Hidden sections updated: {kept or 'none'}"
     )
+    await db.commit()
+    return _profile_payload(profile, debug=get_settings().debug)
+
+
+@router.post("/import-resume")
+async def import_resume(
+    payload: ResumeImportRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+    __: None = Depends(within_llm_budget),
+):
+    """Deterministic resume import: typed facts + skills/location into structured_data."""
+    engine = PersonalAgentEngine(db=db)
+    profile = await engine.ensure_profile(current_user)
+    facts = extract_resume_facts(payload.text)
+    for field in ("seniority", "remote_preference", "availability", "comp_expectation", "work_authorization", "years_experience", "primary_role"):
+        if facts.get(field) is not None:
+            setattr(profile, field, facts[field])
+    structured = dict(profile.structured_data or {})
+    skills = list(structured.get("skills") or [])
+    for s in facts.get("skills") or []:
+        if s not in skills:
+            skills.append(s)
+    structured["skills"] = skills[:30]
+    if facts.get("location"):
+        structured["location"] = facts["location"]
+    profile.structured_data = structured
+    profile.version += 1
+    profile.wiki_log += format_log_entry("import", "Resume imported (typed facts extracted)")
+    await engine.wiki_store.sync_to_disk(current_user.id, profile.profile_markdown, profile.wiki_log)
+    await engine.refresh_embedding(current_user.id, profile)
     await db.commit()
     return _profile_payload(profile, debug=get_settings().debug)
 

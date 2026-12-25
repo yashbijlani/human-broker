@@ -109,6 +109,13 @@ class SearchCriteria(BaseModel):
     # anything unclassified, so older stored criteria keep working unchanged.
     intent_kind: str = Field(default="peer", max_length=24)
     hiring_direction: str = Field(default="", max_length=24)
+    # QueryPlan hard filters (deterministic parse; unknown candidate values pass).
+    location: str = Field(default="", max_length=80)
+    remote: str = Field(default="", max_length=16)
+    seniority: str = Field(default="", max_length=32)
+    min_years: int | None = None
+    availability: str = Field(default="", max_length=32)
+    must_skills: list[str] = Field(default_factory=list, max_length=20)
 
 
 class SenderCandidateMatch(BaseModel):

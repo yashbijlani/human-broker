@@ -224,6 +224,48 @@ def candidate_passes_hard_filters(
     return True
 
 
+def candidate_passes_query_filters(criteria: object, profile: object) -> bool:
+    """QueryPlan hard filters against typed profile fields. Unknowns pass."""
+    if criteria is None or profile is None:
+        return True
+    seniority = (getattr(criteria, "seniority", "") or "").strip().lower()
+    cand_sen = (getattr(profile, "seniority", None) or "").strip().lower() if hasattr(profile, "seniority") else ""
+    if seniority and cand_sen and cand_sen != seniority:
+        # staff satisfies a senior ask and vice versa is a mismatch only downward
+        if not (seniority == "senior" and cand_sen == "staff"):
+            return False
+    remote = (getattr(criteria, "remote", "") or "").strip().lower()
+    cand_remote = (getattr(profile, "remote_preference", None) or "").strip().lower() if hasattr(profile, "remote_preference") else ""
+    if remote and cand_remote and cand_remote not in (remote, "any"):
+        return False
+    min_years = getattr(criteria, "min_years", None)
+    years = getattr(profile, "years_experience", None) if hasattr(profile, "years_experience") else None
+    if min_years is not None and years is not None and years < min_years:
+        return False
+    availability = (getattr(criteria, "availability", "") or "").strip().lower()
+    cand_avail = (getattr(profile, "availability", None) or "").strip().lower() if hasattr(profile, "availability") else ""
+    if availability == "available_now" and cand_avail and cand_avail != "available_now":
+        return False
+    location = (getattr(criteria, "location", "") or "").strip().lower()
+    if location:
+        structured = getattr(profile, "structured_data", None) or {}
+        haystack = " ".join([
+            str(structured.get("location") or ""),
+            str(getattr(profile, "headline", "") or ""),
+            str(getattr(profile, "profile_markdown", "") or "")[:2000],
+        ]).lower()
+        if haystack.strip() and location not in haystack:
+            return False
+    must = getattr(criteria, "must_skills", None) or []
+    if must:
+        structured = getattr(profile, "structured_data", None) or {}
+        skills = " ".join(str(s).lower() for s in (structured.get("skills") or []))
+        haystack = (skills + " " + str(getattr(profile, "profile_markdown", "") or "")[:2000]).lower()
+        if haystack.strip() and not any(str(m).lower()[:6] in haystack for m in must):
+            return False
+    return True
+
+
 # --- Elicitation --------------------------------------------------------------
 
 _JOB_SEEK_HINT = re.compile(

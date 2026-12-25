@@ -137,6 +137,15 @@ class Profile(UUIDMixin, TimestampMixin, Base):
     profile_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Markdown section headings the user has chosen not to share with other agents.
     hidden_sections: Mapped[list] = mapped_column(JSONB, default=list)
+    # Typed professional facts (resume import / explicit fields). Additive + nullable:
+    # unknowns pass hard filters; peer/dating profiles simply leave these blank.
+    seniority: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    remote_preference: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    availability: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    comp_expectation: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    work_authorization: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    years_experience: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    primary_role: Mapped[str | None] = mapped_column(String(120), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1)
     # Generated in Postgres so lexical recall is an index scan instead of a per-row
     # `to_tsvector()` over every profile. See migration 0007.
@@ -154,6 +163,19 @@ class Profile(UUIDMixin, TimestampMixin, Base):
         Index("ix_profiles_search_vector", "search_vector", postgresql_using="gin"),
         Index("ix_profiles_updated_at", text("updated_at DESC")),
     )
+
+
+class SavedSearch(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "saved_searches"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), default="")
+    query_text: Mapped[str] = mapped_column(Text, default="")
+    criteria: Mapped[dict] = mapped_column(JSONB, default=dict)
+    intent_kind: Mapped[str] = mapped_column(String(24), default="peer")
+    last_result_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AgentMessage(UUIDMixin, Base):

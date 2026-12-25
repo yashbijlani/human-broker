@@ -179,7 +179,25 @@ class OpenCodeGoProvider(AIProvider):
     async def embed(self, texts: list[str]) -> list[list[float]]:
         if not self.settings.ai_embedding_model:
             raise AIProviderError(self.name, "embeddings", None, "No embedding model is configured for OpenCode Go")
-        payload = await self._post("embeddings", {"model": self.settings.ai_embedding_model, "input": texts}, OpenCodeProtocol.CHAT_COMPLETIONS)
+        base = (getattr(self.settings, "ai_embedding_base_url", "") or "").rstrip("/")
+        key = getattr(self.settings, "ai_embedding_api_key", "") or self.settings.ai_api_key
+        body = {"model": self.settings.ai_embedding_model, "input": texts}
+        try:
+            if base:
+                response = await self.client.post(
+                    f"{base}/embeddings",
+                    json=body,
+                    headers={"Authorization": f"Bearer {key}", "x-opencode-session": self.session_id},
+                )
+            else:
+                response = await self.client.post(
+                    "embeddings", json=body, headers={"x-opencode-session": self.session_id}
+                )
+        except httpx.HTTPError as exc:
+            raise AIProviderError(self.name, "embeddings", None, type(exc).__name__) from exc
+        if response.is_error:
+            raise AIProviderError(self.name, "embeddings", response.status_code, self._error_detail(response))
+        payload = response.json()
         return [item["embedding"] for item in payload["data"]]
 
     async def aclose(self) -> None:

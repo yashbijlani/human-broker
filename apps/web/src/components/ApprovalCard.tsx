@@ -120,6 +120,15 @@ export function ApprovalCard({
                 <span className="mt-1 block leading-relaxed text-stone-600">
                   {candidate.sender_reason}
                 </span>
+                {candidate.evidence?.length ? (
+                  <span className="mt-2 block space-y-1">
+                    {candidate.evidence.map((line) => (
+                      <span key={line} className="block text-[12px] leading-relaxed text-stone-500">
+                        &ldquo;{line}&rdquo;
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
               </span>
             </label>
           );

@@ -362,13 +362,82 @@ def build_search_criteria(query_text: str, *, max_results: int = 5):
 
     text = (query_text or "").strip()
     kind, direction = classify_search_intent(text)
+    lower = text.lower()
+    seniority = ""
+    if re.search(r"\b(staff|principal)\b", lower):
+        seniority = "staff"
+    elif re.search(r"\b(senior|sr\.?)\b", lower):
+        seniority = "senior"
+    elif re.search(r"\b(junior|entry[- ]level)\b", lower):
+        seniority = "junior"
+    remote = ""
+    if re.search(r"\bremote\b", lower):
+        remote = "remote"
+    elif re.search(r"\bhybrid\b", lower):
+        remote = "hybrid"
+    elif re.search(r"\b(on[- ]?site|in[- ]office)\b", lower):
+        remote = "onsite"
+    years_m = re.search(r"(\d{1,2})\+?\s*years?", lower)
+    availability = "available_now" if re.search(r"available (now|immediately|right away)", lower) else ""
+    must_skills: list[str] = []
+    if re.search(r"\b(must|only|required|requires)\b", lower):
+        must_skills = extract_keywords(text)[:6]
     return SearchCriteria(
         intent_summary=text[:200],
         keywords=extract_keywords(text)[:8],
         max_results=max_results,
         intent_kind=kind,
         hiring_direction=direction,
+        location=extract_location(text),
+        remote=remote,
+        seniority=seniority,
+        min_years=int(years_m.group(1)) if years_m else None,
+        availability=availability,
+        must_skills=must_skills,
     )
+
+
+def extract_resume_facts(text: str) -> dict:
+    """Deterministic resume/paste extraction into typed profile facts. No LLM call."""
+    raw = (text or "").strip()
+    lower = raw.lower()
+    facts: dict = {}
+    years_m = re.search(r"(\d{1,2})\+?\s*years?", lower)
+    if years_m:
+        facts["years_experience"] = int(years_m.group(1))
+    if re.search(r"\b(staff|principal)\b", lower):
+        facts["seniority"] = "staff"
+    elif re.search(r"\b(senior|sr\.?)\b", lower):
+        facts["seniority"] = "senior"
+    elif re.search(r"\b(junior|entry[- ]level)\b", lower):
+        facts["seniority"] = "junior"
+    if re.search(r"\bremote\b", lower):
+        facts["remote_preference"] = "remote"
+    elif re.search(r"\bhybrid\b", lower):
+        facts["remote_preference"] = "hybrid"
+    elif re.search(r"\b(on[- ]?site|in[- ]office)\b", lower):
+        facts["remote_preference"] = "onsite"
+    if re.search(r"available (now|immediately|right away)", lower):
+        facts["availability"] = "available_now"
+    elif re.search(r"open to (work|opportunities|roles)", lower):
+        facts["availability"] = "open"
+    comp_m = re.search(r"\$\s?\d{2,3}\s?k(?:\s*[-–]\s?\$?\s?\d{2,3}\s?k)?", raw, re.I)
+    if comp_m:
+        facts["comp_expectation"] = comp_m.group(0)[:120]
+    if re.search(r"(no|not).{0,20}(sponsorship|visa)", lower):
+        facts["work_authorization"] = "no sponsorship needed"
+    elif re.search(r"(work permit|authorized to work|citizen|right to work)", lower):
+        facts["work_authorization"] = "authorized to work"
+    elif re.search(r"\bvisa\b", lower):
+        facts["work_authorization"] = "visa mentioned"
+    loc = extract_location(raw)
+    if loc:
+        facts["location"] = loc
+    facts["skills"] = extract_keywords(raw)[:16]
+    role_m = re.search(r"(?:^|\n)\s*(?:senior\s+|staff\s+|principal\s+)?([A-Z][A-Za-z ]{2,40}(?:engineer|designer|manager|developer|scientist|recruiter|founder))", raw)
+    if role_m:
+        facts["primary_role"] = role_m.group(0).strip()[:120]
+    return facts
 
 
 def extract_location(text: str) -> str:

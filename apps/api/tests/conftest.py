@@ -16,6 +16,9 @@ os.environ.setdefault("DEBUG", "true")
 os.environ.setdefault("DEMO_MODE", "true")
 os.environ.setdefault("LLM_PROVIDER", "mock")
 os.environ.setdefault("LLM_FALLBACK_TO_MOCK", "true")
+# Semantic recall defaults ON in prod now; keep the suite lexical-deterministic
+# (embedding-specific tests construct their own settings explicitly).
+os.environ.setdefault("AI_EMBEDDING_MODEL", "")
 if not os.environ.get("TEST_USE_REDIS"):
     # Environment variables outrank .env, so this guarantees per-test isolation.
     os.environ["REDIS_URL"] = ""
