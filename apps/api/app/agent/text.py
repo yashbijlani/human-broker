@@ -673,6 +673,21 @@ FRAME_TERMS = frozenset(
     }
 )
 
+# Filter metadata, like gender/location below: an age band ("30s", "25-35") and the
+# dating-intent words themselves are hard filters applied elsewhere, never traits a
+# profile must literally contain. Counting them as concrete terms made most dating
+# queries fail the coverage gate (only the interest term could ever match).
+DATING_INTENT_TERMS = frozenset(
+    {
+        "date", "dating", "romantic", "romance", "girlfriend", "boyfriend",
+        "wife", "husband", "spouse", "relationship", "marriage", "marry", "soulmate",
+    }
+)
+_AGE_WORD_TERMS = frozenset(
+    {"aged", "age", "ages", "twenties", "thirties", "forties", "fifties", "decade"}
+)
+_AGE_TOKEN_RE = re.compile(r"\d0s|\d{2}-\d{2}")
+
 # When, not who/what: profiles carry no availability facts, so a temporal word can never
 # be trait evidence ("free this weekend" must match on the activity, not the weekend)
 # and must not dilute trait coverage either.
@@ -971,6 +986,9 @@ def score_candidate_profile(
         - set(FILLER_TERMS)
         - set(GENERIC_VERB_TERMS)
         - set(FRAME_TERMS)
+        - set(DATING_INTENT_TERMS)
+        - set(_AGE_WORD_TERMS)
+        - {t for t in query_norm if _AGE_TOKEN_RE.fullmatch(t)}
         - set(TEMPORAL_TERMS)
         - set(q_negated)
         - set(_GENDER_TERMS)

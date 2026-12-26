@@ -419,6 +419,7 @@ class SearchEvent(UUIDMixin, Base):
     query_hash: Mapped[str] = mapped_column(String(64))
     result_count: Mapped[int] = mapped_column(Integer, default=0)
     result_user_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    funnel: Mapped[dict] = mapped_column(JSONB, default=dict)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     llm_calls: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(

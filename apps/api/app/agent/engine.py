@@ -984,6 +984,15 @@ class PersonalAgentEngine:
         top_pool = relevant_pool[:limit] or pool[:limit]
 
         if not top_pool:
+            self._last_funnel = {
+                "lexical": len(lexical_ids),
+                "semantic": len(semantic_ids),
+                "fused": len(fused_ids),
+                "scored": len(scored_candidates),
+                "relevant": len(relevant_pool),
+                "top_pool": 0,
+                "selected": 0,
+            }
             return [], "I searched the network, but there are no other profiles available to match with yet."
 
         gw = self._gateway(sender.id, "evaluate_candidates")
@@ -1155,6 +1164,16 @@ class PersonalAgentEngine:
                 "I searched every profile I can see and nobody genuinely matches that yet. "
                 "Try loosening the description."
             )
+        self._last_funnel = {
+            "lexical": len(lexical_ids),
+            "semantic": len(semantic_ids),
+            "fused": len(fused_ids),
+            "scored": len(scored_candidates),
+            "relevant": len(relevant_pool),
+            "pool": len(pool),
+            "top_pool": len(top_pool),
+            "selected": len(selected),
+        }
         logger.info(
             "discovery.rank",
             extra={
@@ -2160,6 +2179,7 @@ class PersonalAgentEngine:
                 ).hexdigest(),
                 result_count=len(result_ids),
                 result_user_ids=result_ids,
+                funnel=getattr(self, "_last_funnel", {}) or {},
                 latency_ms=max(0, int(latency_ms)),
                 llm_calls=int(llm_calls),
             )
