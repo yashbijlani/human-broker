@@ -100,3 +100,60 @@ def test_dating_query_relevance_ignores_age_and_intent_words():
 async def test_funnel_defaults_empty_dict_on_model():
     ev = SearchEvent(user_id=uuid.uuid4(), query_hash="0" * 64)
     assert ev.funnel in ({}, None) or isinstance(ev.funnel, dict)
+
+
+def test_dating_mutual_preference_filters():
+    # Recipient stated prefs ("men in their 20s") exclude a known-mismatched
+    # sender; unknown sender facts and empty prefs always pass.
+    from types import SimpleNamespace
+
+    from app.agent.intents import candidate_passes_hard_filters
+
+    recip = SimpleNamespace(
+        dating_open=True, is_synthetic=False, date_of_birth=date(1990, 1, 1))
+    prefs = "looking for men in their 20s"
+    base = ("dating", "", "find me someone to date", recip)
+    assert candidate_passes_hard_filters(
+        *base, sender_gender="woman", sender_age=34, recipient_prefs_text=prefs) is False
+    assert candidate_passes_hard_filters(
+        *base, sender_gender="man", sender_age=28, recipient_prefs_text=prefs) is True
+    assert candidate_passes_hard_filters(
+        *base, sender_gender="man", sender_age=None, recipient_prefs_text=prefs) is True
+    assert candidate_passes_hard_filters(
+        *base, sender_gender="woman", sender_age=34, recipient_prefs_text="") is True
+
+
+@pytest.mark.asyncio
+async def test_rerank_toggle_off_skips_llm_rerank(monkeypatch):
+    # Phase 4 ablation toggle: with search_rerank_llm off, discovery never
+    # calls the evaluate_candidates structured output and still returns the
+    # deterministic relevant picks.
+    from app.agent.protocol import SenderEvaluationBatch
+    from app.ai.gateway import AIGateway
+    from app.core.config import get_settings
+
+    await db_engine.dispose()
+    rerank_calls: list[str] = []
+
+    async def _fake_structured(self, messages, schema, **kw):
+        if schema is SenderEvaluationBatch:
+            rerank_calls.append("rerank")
+            raise AssertionError("rerank must be skipped when toggle is off")
+        raise RuntimeError("other structured call")
+
+    monkeypatch.setattr(AIGateway, "structured_output", _fake_structured)
+    monkeypatch.setattr(get_settings(), "search_rerank_llm", False)
+    async with SessionLocal() as db:
+        searcher = await _provision(db, "Rerank Searcher", DRUMMER.format(name="Rerank Searcher"))
+        cand = await _provision(db, "Rerank Candidate", DRUMMER.format(name="Rerank Candidate"))
+        await db.commit()
+        ids = [searcher.id, cand.id]
+        try:
+            engine = PersonalAgentEngine(db=db)
+            result = await engine.process_chat_message(searcher, "find me jazz drummers in Berlin")
+            assert rerank_calls == []
+            matched = result["assistant_message"]["metadata"].get("matched_candidates") or []
+            assert matched, "deterministic fallback must still return picks"
+            assert str(cand.id) in [str(c.get("recipient_user_id")) for c in matched]
+        finally:
+            await _cleanup(db, ids)

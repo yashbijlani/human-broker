@@ -24,6 +24,7 @@ from app.agent.protocol import (
     SenderEvaluationBatch,
 )
 from app.agent.intents import (
+    age_on,
     candidate_passes_hard_filters,
     candidate_passes_query_filters,
     classify_search_intent,
@@ -892,6 +893,9 @@ class PersonalAgentEngine:
         wanted_genders = (
             frozenset(query_genders(query_text)) if intent_kind == "dating" else frozenset()
         )
+        # Sender facts for dating mutual-preference filters (unknowns pass).
+        sender_gender = _profile_gender(sender_profile.profile_markdown)
+        sender_age = age_on(getattr(sender, "date_of_birth", None))
         consent_skipped = 0
 
         scored_candidates: list[dict] = []
@@ -925,6 +929,14 @@ class PersonalAgentEngine:
                 candidate_user,
                 candidate_gender=cand_gender,
                 wanted_genders=wanted_genders,
+                sender_gender=sender_gender,
+                sender_age=sender_age,
+                recipient_prefs_text=" ".join(
+                    [
+                        *(cand_structured.get("preferences") or []),
+                        *(cand_structured.get("looking_for") or []),
+                    ]
+                ),
             ):
                 if not intent_allows_recipient(intent_kind, hiring_direction, candidate_user):
                     consent_skipped += 1
@@ -999,6 +1011,10 @@ class PersonalAgentEngine:
         candidates_for_prompt = [_compact_candidate(candidate) for candidate in top_pool]
         await _emit_stage(on_stage, "ranking")
         try:
+            if not settings.search_rerank_llm:
+                # Deterministic-only path (ablation toggle): skip the rerank call
+                # and fall through to the relevant-pool fallback below.
+                raise RuntimeError("rerank disabled")
             eval_batch = await gw.structured_output(
                 [
                     ChatMessage(

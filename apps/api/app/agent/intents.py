@@ -206,8 +206,16 @@ def candidate_passes_hard_filters(
     recipient: object,
     candidate_gender: str = "",
     wanted_genders: frozenset[str] = frozenset(),
+    sender_gender: str = "",
+    sender_age: int | None = None,
+    recipient_prefs_text: str = "",
 ) -> bool:
-    """Deterministic pass/fail before scoring. Unknowns pass; known mismatches fail."""
+    """Deterministic pass/fail before scoring. Unknowns pass; known mismatches fail.
+
+    Dating also enforces mutual preference: when the recipient's stated
+    preferences name a gender or age band and the sender's are known and
+    outside it, the intro would be declined on sight — filter it here.
+    """
     if not intent_allows_recipient(kind, direction, recipient):
         return False
     if normalize_kind(kind) != "dating":
@@ -221,6 +229,15 @@ def candidate_passes_hard_filters(
     band = extract_age_range(query_text)
     if band and age is not None and not (band[0] <= age <= band[1]):
         return False
+    if recipient_prefs_text:
+        from app.agent.text import query_genders
+
+        wanted = query_genders(recipient_prefs_text)
+        if wanted and sender_gender and sender_gender not in wanted:
+            return False
+        prefs_band = extract_age_range(recipient_prefs_text)
+        if prefs_band and sender_age is not None and not (prefs_band[0] <= sender_age <= prefs_band[1]):
+            return False
     return True
 
 
