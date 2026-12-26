@@ -12,7 +12,7 @@ from sqlalchemy import delete, select
 
 from app.agent.engine import PersonalAgentEngine
 from app.agent.intents import candidate_passes_query_filters
-from app.agent.text import build_search_criteria
+from app.agent.text import build_search_criteria, extract_resume_facts
 from app.ai.opencode_go import OpenCodeGoProvider
 from app.api.deps import provision_user_records
 from app.core.database import SessionLocal, engine as db_engine
@@ -246,3 +246,51 @@ async def test_opencode_go_embed_uses_custom_base_and_key():
     assert vectors == [[0.1, 0.2]]
     assert seen["url"].endswith("/v1/embeddings"), seen
     assert seen["auth"] == "Bearer embed-key"
+
+
+def test_resume_senior_high_school_is_not_seniority():
+    facts = extract_resume_facts(
+        "Jane Doe\n\nEducation\nSenior High School, Jakarta (2015-2018)\n"
+        "Worked in retail sales for two years after graduating.\n"
+    )
+    assert facts.get("seniority") != "senior"
+
+
+def test_resume_uppercase_title_line_is_primary_role():
+    facts = extract_resume_facts(
+        "Budi Santoso\nMECHANICAL ENGINEER\nJakarta, Indonesia\n\n"
+        "Maintains production machinery and drawings.\n"
+    )
+    assert "MECHANICAL ENGINEER" in (facts.get("primary_role") or "")
+    assert facts.get("location") == "Jakarta"
+
+
+def test_resume_taxonomy_skills_and_no_header_junk():
+    facts = extract_resume_facts(
+        "Curriculum Vitae\n+6285726077208 someone@example.com\n\n"
+        "DevOps engineer with Kubernetes, Terraform and Python experience "
+        "building CI/CD pipelines on AWS.\n"
+    )
+    skills = facts.get("skills") or []
+    assert "kubernetes" in skills
+    assert "terraform" in skills
+    assert "python" in skills
+    assert "+6285726077208" not in skills
+    assert "curriculum" not in skills
+
+
+def test_resume_years_patterns():
+    assert extract_resume_facts("Engineer with over 7 years of experience in QA.")[
+        "years_experience"
+    ] == 7
+    since = extract_resume_facts("Working in sales since 2019.")
+    assert since["years_experience"] == datetime.now(timezone.utc).year - 2019
+
+
+def test_resume_location_and_availability():
+    assert extract_resume_facts("Based in Surabaya, available for immediate joining.")[
+        "location"
+    ] == "Surabaya"
+    facts = extract_resume_facts("Designer based in Bandung, available for immediate joining.")
+    assert facts["location"] == "Bandung"
+    assert facts["availability"] == "available_now"

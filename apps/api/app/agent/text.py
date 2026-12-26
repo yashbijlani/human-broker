@@ -162,6 +162,51 @@ LOCATION_ALIASES: dict[str, tuple[str, ...]] = {
     "Tokyo": ("tokyo",),
     "Singapore": ("singapore",),
     "Zurich": ("zurich", "zürich"),
+    "Jakarta": ("jakarta",),
+    "Surabaya": ("surabaya",),
+    "Bandung": ("bandung",),
+    "Medan": ("medan",),
+    "Semarang": ("semarang",),
+    "Yogyakarta": ("yogyakarta", "yogya", "jogja"),
+    "Makassar": ("makassar",),
+    "Palembang": ("palembang",),
+    "Batam": ("batam",),
+    "Bangalore": ("bangalore", "bengaluru"),
+    "Mumbai": ("mumbai", "bombay"),
+    "Delhi": ("delhi", "new delhi"),
+    "Chennai": ("chennai", "madras"),
+    "Hyderabad": ("hyderabad",),
+    "Pune": ("pune",),
+    "Kolkata": ("kolkata", "calcutta"),
+    "Ahmedabad": ("ahmedabad",),
+    "Kuala Lumpur": ("kuala lumpur", "kl"),
+    "Manila": ("manila",),
+    "Bangkok": ("bangkok",),
+    "Hanoi": ("hanoi",),
+    "Dubai": ("dubai",),
+    "Riyadh": ("riyadh",),
+    "Lagos": ("lagos",),
+    "Nairobi": ("nairobi",),
+    "Cairo": ("cairo",),
+    "Istanbul": ("istanbul",),
+    "Amsterdam": ("amsterdam",),
+    "Madrid": ("madrid",),
+    "Barcelona": ("barcelona",),
+    "Stockholm": ("stockholm",),
+    "Oslo": ("oslo",),
+    "Dublin": ("dublin",),
+    "Sydney": ("sydney",),
+    "Melbourne": ("melbourne",),
+    "Auckland": ("auckland",),
+    "Seoul": ("seoul",),
+    "Hong Kong": ("hong kong",),
+    "Shanghai": ("shanghai",),
+    "Beijing": ("beijing",),
+    "Mexico City": ("mexico city",),
+    "São Paulo": ("são paulo", "sao paulo"),
+    "Buenos Aires": ("buenos aires",),
+    "Cape Town": ("cape town",),
+    "Johannesburg": ("johannesburg", "joburg"),
 }
 
 # Each domain separates *strong* triggers (specific enough to stand alone) from *weak*
@@ -210,6 +255,50 @@ DOMAIN_TAXONOMY: dict[str, dict[str, tuple[str, ...]]] = {
         "weak": ("music", "audio", "synthesizer", "concert", "sound", "arts", "performance", "creative"),
     },
 }
+
+# Curated skill vocabulary for resume extraction. ``extract_keywords`` returns raw document
+# tokens (names, phone numbers, "curriculum vitae"); a resume's skills are only meaningful
+# when matched against known skills. Matched by frequency, taxonomy order breaks ties.
+SKILL_TAXONOMY: tuple[str, ...] = (
+    # engineering / tech
+    "python", "javascript", "typescript", "java", "c++", "c#", "golang", "rust", "php", "ruby",
+    "kotlin", "swift", "scala", "matlab", "r programming",
+    "react", "angular", "vue", "node.js", "django", "flask", "fastapi", "laravel", "spring",
+    "express", "next.js", "flutter", "react native", "android", "ios",
+    "sql", "mysql", "postgresql", "mongodb", "redis", "elasticsearch", "sqlite",
+    "aws", "azure", "gcp", "google cloud", "kubernetes", "docker", "terraform", "jenkins",
+    "ci/cd", "ansible", "linux", "git", "rest api", "graphql", "microservices", "system design",
+    "machine learning", "deep learning", "data science", "data analysis", "pytorch",
+    "tensorflow", "nlp", "computer vision", "statistics", "excel", "power bi", "tableau",
+    "html", "css", "tailwind", "sass", "wordpress", "figma", "ui/ux", "user research",
+    "agile", "scrum", "jira", "testing", "quality assurance", "automation testing", "selenium",
+    "devops", "cybersecurity", "networking", "technical support",
+    # business / operations
+    "digital marketing", "social media marketing", "seo", "content marketing", "email marketing",
+    "market research", "branding", "advertising", "public relations",
+    "sales", "business development", "account management", "customer service", "crm",
+    "leadership", "project management", "strategic planning", "operations management",
+    "supply chain", "logistics", "procurement", "inventory management",
+    "accounting", "bookkeeping", "financial analysis", "budgeting", "taxation", "auditing",
+    "human resources", "recruitment", "training", "payroll",
+    "data entry", "administration", "customer support", "quality control",
+    "microsoft office", "microsoft excel", "microsoft word", "google workspace",
+    "communication", "negotiation", "teamwork", "problem solving", "time management",
+    # trades / health / education
+    "electrical engineering", "mechanical engineering", "civil engineering", "autocad",
+    "construction", "quality assurance engineering",
+    "nursing", "patient care", "medical", "pharmacy", "laboratory", "clinical",
+    "teaching", "curriculum development", "classroom management",
+    "graphic design", "video editing", "photography", "copywriting", "translation",
+)
+
+ROLE_KEYWORDS: tuple[str, ...] = (
+    "engineer", "developer", "designer", "manager", "analyst", "executive", "consultant",
+    "administrator", "supervisor", "coordinator", "specialist", "officer", "technician",
+    "teacher", "lecturer", "nurse", "accountant", "recruiter", "founder", "architect",
+    "scientist", "marketer", "sales", "representative", "director", "assistant", "operator",
+    "mechanic", "electrician", "pharmacist", "therapist", "banker", "auditor", "broker",
+)
 
 
 def normalize_term(token: str) -> str:
@@ -397,29 +486,76 @@ def build_search_criteria(query_text: str, *, max_results: int = 5):
     )
 
 
+def _resume_years(lower: str) -> int | None:
+    """Experience stated as a duration. Bare ``N years`` first-match also catches ages and
+    school spans, so explicit experience phrasing wins; implausible values are dropped."""
+    patterns = (
+        r"(\d{1,2})\+?\s*years?\s*(?:of\s+)?(?:experience|exp)\b",
+        r"over\s+(\d{1,2})\+?\s*years?\b",
+        r"(\d{1,2})\+?\s*years?\s+in\s+(?:the\s+)?(?:field|industry|role)",
+        r"with\s+(\d{1,2})\+?\s*years?\b",
+        r"(\d{1,2})\+?\s*years?(?:'|\s+of\s+work)\b",
+    )
+    for pattern in patterns:
+        m = re.search(pattern, lower)
+        if m:
+            years = int(m.group(1))
+            if 0 <= years <= 45:
+                return years
+    m = re.search(r"\bsince\s+((?:19|20)\d{2})\b", lower)
+    if m:
+        from datetime import datetime
+
+        years = datetime.now().year - int(m.group(1))
+        if 0 <= years <= 45:
+            return years
+    return None
+
+
+def _resume_title_lines(raw: str, limit: int = 50) -> list[str]:
+    """Short header lines where titles/seniority live; long prose lines are job bullets."""
+    out: list[str] = []
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if stripped and len(stripped) < 80:
+            out.append(stripped)
+        if len(out) >= limit:
+            break
+    return out
+
+
 def extract_resume_facts(text: str) -> dict:
     """Deterministic resume/paste extraction into typed profile facts. No LLM call."""
     raw = (text or "").strip()
     lower = raw.lower()
     facts: dict = {}
-    years_m = re.search(r"(\d{1,2})\+?\s*years?", lower)
-    if years_m:
-        facts["years_experience"] = int(years_m.group(1))
-    if re.search(r"\b(staff|principal)\b", lower):
-        facts["seniority"] = "staff"
-    elif re.search(r"\b(senior|sr\.?)\b", lower):
-        facts["seniority"] = "senior"
-    elif re.search(r"\b(junior|entry[- ]level)\b", lower):
-        facts["seniority"] = "junior"
+    years = _resume_years(lower)
+    if years is not None:
+        facts["years_experience"] = years
+    title_text = " ".join(_resume_title_lines(raw)).lower()
+    # "Senior high school" is an education level, not a seniority signal — strip it before
+    # any whole-text fallback so it cannot manufacture a senior candidate.
+    anywhere = lower.replace("senior high school", "high school")
+    seniority_source = title_text.replace("senior high school", "high school")
+    for source in (seniority_source, anywhere):
+        if re.search(r"\b(staff|principal)\b", source):
+            facts["seniority"] = "staff"
+            break
+        if re.search(r"\b(senior|sr\.?)\b", source):
+            facts["seniority"] = "senior"
+            break
+        if re.search(r"\b(junior|entry[- ]level)\b", source):
+            facts["seniority"] = "junior"
+            break
     if re.search(r"\bremote\b", lower):
         facts["remote_preference"] = "remote"
     elif re.search(r"\bhybrid\b", lower):
         facts["remote_preference"] = "hybrid"
     elif re.search(r"\b(on[- ]?site|in[- ]office)\b", lower):
         facts["remote_preference"] = "onsite"
-    if re.search(r"available (now|immediately|right away)", lower):
+    if re.search(r"(available (now|immediately|right away)|immediate (joining|start)|can start (immediately|right away)|available to (join|start) (immediately|right away))", lower):
         facts["availability"] = "available_now"
-    elif re.search(r"open to (work|opportunities|roles)", lower):
+    elif re.search(r"open to (work|opportunities|roles)", lower) or re.search(r"notice period", lower):
         facts["availability"] = "open"
     comp_m = re.search(r"\$\s?\d{2,3}\s?k(?:\s*[-–]\s?\$?\s?\d{2,3}\s?k)?", raw, re.I)
     if comp_m:
@@ -433,10 +569,40 @@ def extract_resume_facts(text: str) -> dict:
     loc = extract_location(raw)
     if loc:
         facts["location"] = loc
-    facts["skills"] = extract_keywords(raw)[:16]
-    role_m = re.search(r"(?:^|\n)\s*(?:senior\s+|staff\s+|principal\s+)?([A-Z][A-Za-z ]{2,40}(?:engineer|designer|manager|developer|scientist|recruiter|founder))", raw)
-    if role_m:
-        facts["primary_role"] = role_m.group(0).strip()[:120]
+    # Skills from the curated taxonomy, ranked by mentions. Raw keyword extraction returns
+    # document tokens (names, phone numbers) that pollute the typed skills list.
+    skill_counts: list[tuple[int, int, str]] = []
+    for idx, skill in enumerate(SKILL_TAXONOMY):
+        count = len(re.findall(rf"(?<![a-z0-9+#]){re.escape(skill)}(?![a-z0-9+#])", lower))
+        if count:
+            skill_counts.append((-count, idx, skill))
+    skill_counts.sort()
+    skills = [skill for _neg, _idx, skill in skill_counts[:24]]
+    if len(skills) < 3:
+        for kw in extract_keywords(raw):
+            if kw not in skills and not any(ch.isdigit() for ch in kw):
+                skills.append(kw)
+            if len(skills) >= 12:
+                break
+    facts["skills"] = skills
+    # Primary role: best short title-like line in the header block (case-insensitive, so
+    # "MECHANICAL ENGINEER" works). Earlier lines win; seniority words break ties.
+    best_role = ""
+    best_score = -1
+    for pos, line in enumerate(_resume_title_lines(raw, limit=40)):
+        line_lower = line.lower()
+        if not any(re.search(rf"\b{kw}\b", line_lower) for kw in ROLE_KEYWORDS):
+            continue
+        score = 100 - pos
+        if re.search(r"\b(senior|staff|principal|lead|junior)\b", line_lower):
+            score += 10
+        if ":" in line or "@" in line or "http" in line_lower:
+            score -= 50
+        if score > best_score:
+            best_score = score
+            best_role = line
+    if best_role:
+        facts["primary_role"] = best_role[:120]
     return facts
 
 
