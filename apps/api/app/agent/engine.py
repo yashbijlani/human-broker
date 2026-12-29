@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import asyncio
+import contextlib
+import copy
 import hashlib
 import json
 import logging
@@ -688,7 +690,7 @@ class PersonalAgentEngine:
                         profile_completeness_predicate(),
                     )
                     .order_by(func.ts_rank(Profile.search_vector, tsquery).desc())
-                    .limit(50)
+                    .limit(100)
                 )
             ).all()
         )
@@ -752,9 +754,9 @@ class PersonalAgentEngine:
 
         lexical_ids = [user.id for user, _ in lexical_rows]
         if semantic_ids:
-            fused_ids = reciprocal_rank_fusion([lexical_ids, semantic_ids])[:50]
+            fused_ids = reciprocal_rank_fusion([lexical_ids, semantic_ids])[:100]
         else:
-            fused_ids = lexical_ids[:50]
+            fused_ids = lexical_ids[:100]
 
         # Lazy escalation: only when the cheap pass came back thin do we ask the model to
         # expand the query into related vocabulary, then rerun recall on the widened terms.
@@ -780,9 +782,9 @@ class PersonalAgentEngine:
                     widened_ids = [user.id for user, _ in extra_rows]
                     lexical_ids = list(dict.fromkeys([*lexical_ids, *widened_ids]))
                     fused_ids = (
-                        reciprocal_rank_fusion([lexical_ids, semantic_ids])[:50]
+                        reciprocal_rank_fusion([lexical_ids, semantic_ids])[:100]
                         if semantic_ids
-                        else lexical_ids[:50]
+                        else lexical_ids[:100]
                     )
 
         rows_by_id = {user.id: (user, profile) for user, profile in lexical_rows}
@@ -1277,6 +1279,7 @@ class PersonalAgentEngine:
                     ),
                 ],
                 CompatibilityEvaluation,
+                model=get_settings().ai_evaluator_model,
             )
             return self._normalize_evaluation(evaluation, baseline)
         except Exception:
@@ -2261,6 +2264,90 @@ class PersonalAgentEngine:
             profile.profile_approved_at = datetime.now(timezone.utc)
             profile.wiki_log += format_log_entry("approve", "User reviewed and approved profile.md for agent sharing")
 
+        # 1b. Speculative wiki ingest (perf): when the deterministic classifier is
+        # undecided, _classify_turn is about to spend a model call — start ingest on a
+        # SEPARATE session in parallel and discard it if the verdict excludes ingest.
+        # One AsyncSession cannot be shared across concurrent gateway calls (each
+        # _record flushes AIInvocation rows to the same session), hence SessionLocal.
+        speculative_task: asyncio.Task | None = None
+        if get_settings().speculative_ingest_enabled:
+            _vis0 = hidden_section_request(content)
+            _lower0 = content.strip().lower()
+            _goals0 = (
+                "change what i'm looking for" in _lower0
+                or "change what i am looking for" in _lower0
+                or "update my goals" in _lower0
+                or "change my goals" in _lower0
+                or "show what i'm looking for" in _lower0
+                or "update what i'm looking for" in _lower0
+                or (
+                    "what i'm looking for" in _lower0
+                    and len(_lower0.split()) < 8
+                    and not any(w in _lower0 for w in ("find", "looking for a", "looking for an"))
+                )
+            )
+            if _vis0 is None and not _goals0:
+                _has_draft = bool(
+                    await self.db.scalar(
+                        select(func.count())
+                        .select_from(PendingOutreach)
+                        .where(
+                            PendingOutreach.user_id == user.id,
+                            PendingOutreach.status == PENDING_OUTREACH_STATUS,
+                        )
+                    )
+                )
+                _det = classify_user_message(content, has_pending_outreach=_has_draft)
+                _refinement = (
+                    _det.intent == "chat_and_learn"
+                    and not _det.shared_new_personal_info
+                    and bool(recent_dicts)
+                    and is_search_refinement(content)
+                )
+                _undecided = (
+                    _det.intent
+                    not in {
+                        "ask_memory",
+                        "capabilities",
+                        "manage_incoming",
+                        "manage_outgoing",
+                        "discover_people",
+                        "greeting",
+                        "out_of_scope",
+                        "disallowed",
+                    }
+                    and not _det.deterministic
+                    and not _refinement
+                )
+                if _undecided:
+                    _snap_md = profile.profile_markdown
+                    _snap_structured = copy.deepcopy(profile.structured_data or {})
+                    _snap_recent = [dict(m) for m in recent_dicts]
+                    _snap_source = str(user_msg.id)
+                    _snap_name = user.display_name
+                    _uid = user.id
+                    _rid = self.request_id
+
+                    async def _run_speculative_ingest():
+                        async with SessionLocal() as _db:
+                            _gw = AIGateway(
+                                db=_db,
+                                context=AIOperationContext(
+                                    user_id=_uid, request_id=_rid, operation="wiki_ingest"
+                                ),
+                            )
+                            return await ingest_turn_into_wiki(
+                                gateway=_gw,
+                                display_name=_snap_name,
+                                current_markdown=_snap_md,
+                                current_structured=_snap_structured,
+                                user_message=content,
+                                recent_history=_snap_recent,
+                                source_message_id=_snap_source,
+                            )
+
+                    speculative_task = asyncio.create_task(_run_speculative_ingest())
+
         # 2. Classify intent
         await _emit_stage(on_stage, "reading")
         classification = await self._classify_turn(user, content, recent_dicts)
@@ -2305,16 +2392,23 @@ class PersonalAgentEngine:
             or classification.intent == "chat_and_learn"
         ):
             await _emit_stage(on_stage, "remembering")
-            gw = self._gateway(user.id, "wiki_ingest")
-            synthesis = await ingest_turn_into_wiki(
-                gateway=gw,
-                display_name=user.display_name,
-                current_markdown=profile.profile_markdown,
-                current_structured=profile.structured_data,
-                user_message=content,
-                recent_history=recent_dicts,
-                source_message_id=str(user_msg.id),
-            )
+            synthesis = None
+            if speculative_task is not None:
+                try:
+                    synthesis = await speculative_task
+                except Exception:
+                    synthesis = None
+            if synthesis is None:
+                gw = self._gateway(user.id, "wiki_ingest")
+                synthesis = await ingest_turn_into_wiki(
+                    gateway=gw,
+                    display_name=user.display_name,
+                    current_markdown=profile.profile_markdown,
+                    current_structured=profile.structured_data,
+                    user_message=content,
+                    recent_history=recent_dicts,
+                    source_message_id=str(user_msg.id),
+                )
             synthesized_reply = synthesis.agent_reply.strip()
             if synthesis.should_update and synthesis.updated_profile_markdown.strip():
                 wiki_updated = True
@@ -2329,6 +2423,11 @@ class PersonalAgentEngine:
                 await self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
                 await self.db.flush()
                 await self.refresh_embedding(user.id, profile)
+
+        if speculative_task is not None and not speculative_task.done():
+            speculative_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await speculative_task
 
         timings["ingest_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         last_stage = time.perf_counter()

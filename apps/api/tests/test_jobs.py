@@ -36,7 +36,7 @@ async def test_enqueue_pushes_fifo_json_when_redis_present(monkeypatch):
     monkeypatch.setattr(jobs, "get_redis", lambda: stub)
     await jobs.enqueue_job("notify", [{"to": "a@b.c"}])
     await jobs.enqueue_job("enrich", ["req-1"])
-    assert [k for k, _ in stub.pushed] == ["hb:jobs", "hb:jobs"]
+    assert [k for k, _ in stub.pushed] == ["hb:jobs", "hb:jobs:enrich"]
     first = json.loads(stub.pushed[0][1])
     assert first == {"kind": "notify", "payload": [{"to": "a@b.c"}]}
     # Worker side: BLPOP drains oldest first, run_job drops unknown kinds quietly.

@@ -25,6 +25,15 @@ logger = logging.getLogger(__name__)
 QUEUE_KEY = "hb:jobs"
 PROCESSING_KEY = "hb:jobs:processing"
 DLQ_KEY = "hb:jobs:dlq"
+QUEUE_KEY_ENRICH = "hb:jobs:enrich"
+PROCESSING_KEY_ENRICH = "hb:jobs:enrich:processing"
+
+
+def queue_for_kind(kind: str) -> tuple[str, str]:
+    """Heavy enrichment work gets its own queue so notify traffic never waits behind it."""
+    if kind == "enrich":
+        return QUEUE_KEY_ENRICH, PROCESSING_KEY_ENRICH
+    return QUEUE_KEY, PROCESSING_KEY
 
 JOB_MAX_ATTEMPTS = 3
 JOB_BASE_BACKOFF_S = 1.0
@@ -51,7 +60,7 @@ async def enqueue_job(kind: str, payload) -> None:
     client = get_redis()
     if client is not None:
         try:
-            await client.rpush(QUEUE_KEY, json.dumps({"kind": kind, "payload": payload}, default=str))
+            await client.rpush(queue_for_kind(kind)[0], json.dumps({"kind": kind, "payload": payload}, default=str))
             return
         except Exception:  # noqa: BLE001 - Redis down must not lose the job outright
             pass
@@ -113,3 +122,18 @@ async def run_job(kind: str, payload) -> None:
         from app.services.notifications import send_incoming_notifications
 
         await send_incoming_notifications(payload or [])
+    elif kind == "embedding_sweep":
+        from app.agent.embeddings import backfill_missing_embeddings
+        from app.ai.gateway import AIGateway, AIOperationContext
+        from app.core.config import get_settings as _gs
+        from app.core.database import SessionLocal
+
+        async with SessionLocal() as db:
+            gw = AIGateway(
+                db=db,
+                context=AIOperationContext(
+                    user_id=None, request_id=None, operation="embedding_backfill"
+                ),
+            )
+            await backfill_missing_embeddings(db, gw, _gs().embedding_sweep_batch)
+            await db.commit()

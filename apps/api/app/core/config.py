@@ -37,17 +37,21 @@ class Settings(BaseSettings):
     # Verified live: POST {ai_embedding_base_url}/embeddings with the Go key works, dim 1536.
     ai_embedding_base_url: str = "https://opencode.ai/inference/go/openai/v1"
     ai_embedding_api_key: str = ""
-    ai_evaluator_model: str = "glm-5.3-flash"
+    ai_evaluator_model: str = "muse-ember-1.1"
     llm_fallback_to_mock: bool = False
 
     # Semantic recall (pgvector). Embeddings are optional: when the provider has no embedding
     # model or the table is unavailable, discovery falls back to lexical retrieval alone.
     embedding_recall_enabled: bool = True
     embedding_dim: int = 1536
-    embedding_recall_limit: int = 30
+    embedding_recall_limit: int = 50
     embedding_min_similarity: float = 0.05
     embedding_backfill_on_search: int = 0
     embedding_batch_size: int = 32
+    # Periodic embedding-coverage sweep (worker job): backfills profiles that
+    # never got an embedding (e.g. written before embeddings were enabled).
+    embedding_sweep_interval_s: int = 1800
+    embedding_sweep_batch: int = 200
 
     # Search latency: criteria are built deterministically and the model is only asked to
     # expand a query when the first recall pass is thin. Recipient compatibility is evaluated
@@ -57,6 +61,11 @@ class Settings(BaseSettings):
     # LLM reranking of the top pool. Set False for the deterministic-only path
     # (ablation: measures whether the rerank call earns its cost/latency).
     search_rerank_llm: bool = True
+    # Speculative wiki ingest: when the deterministic classifier is undecided (the LLM
+    # classifier is about to run), start ingest on a separate session in parallel and
+    # discard it if the verdict excludes ingest. Saves one serial model call on learn
+    # turns; wastes ~1k tokens on discarded turns. Set False to disable.
+    speculative_ingest_enabled: bool = True
 
     # LLM Wiki mirror (Postgres remains the source of truth)
     wiki_storage_dir: str = str(ROOT_DIR / "data" / "wiki")
@@ -149,6 +158,12 @@ class Settings(BaseSettings):
     # Model calls are the expensive operation: bound them per process and per user so one
     # account cannot occupy every slot.
     llm_max_concurrency: int = 16
+    # Separate pool for background operations (compatibility enrichment,
+    # embedding backfill/sweep): these must not starve interactive chat/search
+    # slots, and interactive bursts must not starve the worker drains. Both
+    # pools are our provider-independent architecture knobs; upstream provider
+    # burst limits (e.g. OpenCode Go 5h/weekly windows) apply on top.
+    llm_background_concurrency: int = 8
     llm_max_concurrency_per_user: int = 2
     llm_queue_timeout_s: float = 10.0
     # Fail a pathological query instead of holding a connection and a worker forever. The idle

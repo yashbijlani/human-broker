@@ -53,11 +53,16 @@ async def _acquire(semaphore: asyncio.Semaphore, timeout: float) -> None:
 
 
 @asynccontextmanager
-async def model_slot(user_id: UUID | None):
+async def model_slot(user_id: UUID | None, *, background: bool = False):
     """Waits for capacity or fails fast with 503 instead of queueing without a bound."""
     settings = get_settings()
     loop = asyncio.get_running_loop()
-    global_sem = _semaphore(_global_slots, loop, 0, settings.llm_max_concurrency)
+    global_sem = _semaphore(
+        _global_slots,
+        loop,
+        1 if background else 0,
+        settings.llm_background_concurrency if background else settings.llm_max_concurrency,
+    )
     user_sem = (
         _semaphore(_user_slots, loop, user_id, settings.llm_max_concurrency_per_user)
         if user_id is not None
@@ -76,6 +81,16 @@ async def model_slot(user_id: UUID | None):
     finally:
         for semaphore in reversed(acquired):
             semaphore.release()
+
+
+# Operations that run detached from a user's live turn (recipient compatibility
+# enrichment, embedding backfill/sweeps). They draw from the separate background
+# concurrency pool so a backlog of enrichment can never starve interactive
+# chat/search slots (and vice versa). Provider-independent: the pool split is
+# about our own latency classes, not any upstream provider's limits.
+BACKGROUND_OPERATIONS = frozenset(
+    {"evaluate_compatibility", "embedding_backfill", "embedding_sweep"}
+)
 
 
 _last_invocation_prune = 0.0
@@ -182,7 +197,10 @@ class AIGateway:
         selected = model or self.settings.ai_fast_model
         started = time.perf_counter()
         try:
-            async with model_slot(self.context.user_id):
+            async with model_slot(
+                self.context.user_id,
+                background=self.context.operation in BACKGROUND_OPERATIONS,
+            ):
                 response = await self.provider.chat(messages, model=selected)
             await self._record(
                 provider_name=self.provider.name,
@@ -216,7 +234,10 @@ class AIGateway:
         success = False
         error_code = None
         try:
-            async with model_slot(self.context.user_id):
+            async with model_slot(
+                self.context.user_id,
+                background=self.context.operation in BACKGROUND_OPERATIONS,
+            ):
                 async for fragment in self.provider.chat_stream(messages, model=selected):
                     success = True
                     yield fragment
@@ -241,7 +262,10 @@ class AIGateway:
         selected = model or self.settings.ai_reasoning_model
         started = time.perf_counter()
         try:
-            async with model_slot(self.context.user_id):
+            async with model_slot(
+                self.context.user_id,
+                background=self.context.operation in BACKGROUND_OPERATIONS,
+            ):
                 response = await self.provider.structured_output(messages, schema, model=selected)
             await self._record(
                 provider_name=self.provider.name,
@@ -284,7 +308,10 @@ class AIGateway:
         selected = model or self.settings.ai_embedding_model
         started = time.perf_counter()
         try:
-            async with model_slot(self.context.user_id):
+            async with model_slot(
+                self.context.user_id,
+                background=self.context.operation in BACKGROUND_OPERATIONS,
+            ):
                 vectors = await self.provider.embed(texts)
             await self._record(
                 provider_name=self.provider.name,
