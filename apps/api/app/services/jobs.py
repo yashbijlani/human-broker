@@ -122,6 +122,10 @@ async def run_job(kind: str, payload) -> None:
         from app.services.notifications import send_incoming_notifications
 
         await send_incoming_notifications(payload or [])
+    elif kind == "retention_cleanup":
+        from app.services.retention import run_retention_cleanup
+
+        await run_retention_cleanup()
     elif kind == "embedding_sweep":
         from app.agent.embeddings import backfill_missing_embeddings
         from app.ai.gateway import AIGateway, AIOperationContext

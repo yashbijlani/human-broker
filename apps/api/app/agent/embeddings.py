@@ -15,10 +15,11 @@ import logging
 from typing import TYPE_CHECKING, Hashable, Iterable, Sequence, TypeVar
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent.discovery import query_filter_predicates
 from app.agent.protocol import ProfileStructuredData
 from app.agent.safety import redact_profile, redacted_structured
 from app.agent.wiki import profile_completeness_predicate
@@ -260,6 +261,7 @@ async def semantic_recall_ids(
     exclude_user_ids: Iterable[UUID] = (),
     limit: int | None = None,
     consent_predicate=None,
+    criteria=None,
 ) -> list[UUID]:
     """Returns user ids ordered by cosine similarity to the query, best first."""
     settings = get_settings()
@@ -279,17 +281,14 @@ async def semantic_recall_ids(
         return []
 
     distance = ProfileEmbedding.embedding.cosine_distance(query_vector)
-    # NOTE: no ORDER BY distance / LIMIT in SQL. With the ANN index, Postgres
-    # walks nearest neighbours and stops at LIMIT *before* the join/predicate
-    # filter has produced enough rows — verified locally: 318 candidates passed
-    # the filter, yet ORDER BY distance LIMIT 5 returned []. Sort here instead;
-    # the predicate keeps the fetched set to discoverable profiles only.
+    want = max(1, int(limit or settings.embedding_recall_limit))
     stmt = (
         select(ProfileEmbedding.user_id, (1 - distance).label("similarity"))
         .join(Profile, Profile.user_id == ProfileEmbedding.user_id)
         .where(
             ProfileEmbedding.model == _model_name(settings),
             profile_completeness_predicate(),
+            *query_filter_predicates(criteria, Profile),
         )
     )
     excluded = [uid for uid in exclude_user_ids if uid is not None]
@@ -297,21 +296,24 @@ async def semantic_recall_ids(
         stmt = stmt.where(ProfileEmbedding.user_id.notin_(excluded))
     if consent_predicate is not None:
         stmt = stmt.join(User, User.id == ProfileEmbedding.user_id).where(consent_predicate)
+    # Bounded top-K in SQL. pgvector's HNSW index stops early when a filter rejects
+    # candidates, so enable iterative scanning when the server supports it (0.8+);
+    # the savepoint keeps an unsupported SET from poisoning the transaction.
+    stmt = stmt.order_by(distance).limit(want)
     try:
+        try:
+            async with db.begin_nested():
+                await db.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+        except Exception:
+            pass
         rows = (await db.execute(stmt)).all()
     except Exception as exc:  # noqa: BLE001
         logger.warning("embedding_recall_unavailable", extra={"error": type(exc).__name__})
         return []
 
     floor = settings.embedding_min_similarity
-    # NULL similarity (degenerate vectors) sorts last, mirroring SQL NULL ordering.
-    rows.sort(
-        key=lambda r: r[1] if r[1] is not None and r[1] == r[1] else float("-inf"),
-        reverse=True,
-    )
-    kept = [
+    return [
         user_id
         for user_id, similarity in rows
         if similarity is None or similarity >= floor
-    ]
-    return kept[: limit or settings.embedding_recall_limit]
+    ][:want]

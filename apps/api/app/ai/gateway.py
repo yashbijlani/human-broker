@@ -15,6 +15,7 @@ from app.ai.mock_provider import MockLLMProvider
 from app.ai.openai_compatible import OpenAICompatibleProvider
 from app.ai.opencode_go import OpenCodeGoProvider
 from app.ai.provider import AIProvider, AIProviderError, AIResponse, ChatMessage, T
+from app.core.abuse import record_ai_usage
 from app.core.config import Settings, get_settings
 from app.core.errors import AIConfigurationError, AppError
 from app.models.entities import AIInvocation
@@ -27,7 +28,16 @@ from app.models.entities import AIInvocation
 _global_slots: "weakref.WeakKeyDictionary[object, dict[int, asyncio.Semaphore]]" = (
     weakref.WeakKeyDictionary()
 )
-_user_slots: "weakref.WeakKeyDictionary[object, dict[object, asyncio.Semaphore]]" = (
+_MAX_USER_SLOTS = 4096
+
+
+@dataclass
+class _UserSlot:
+    sem: asyncio.Semaphore
+    depth: int = 0
+
+
+_user_slots: "weakref.WeakKeyDictionary[object, dict[object, _UserSlot]]" = (
     weakref.WeakKeyDictionary()
 )
 
@@ -39,6 +49,20 @@ def _semaphore(store, loop, key, limit: int) -> asyncio.Semaphore:
         semaphore = asyncio.Semaphore(max(1, limit))
         entries[key] = semaphore
     return semaphore
+
+
+def _user_slot(loop, user_id, limit: int) -> _UserSlot:
+    entries = _user_slots.setdefault(loop, {})
+    slot = entries.get(user_id)
+    if slot is None:
+        if len(entries) >= _MAX_USER_SLOTS:
+            for stale_key, candidate in list(entries.items()):
+                if candidate.depth == 0:
+                    entries.pop(stale_key, None)
+                    break
+        slot = _UserSlot(asyncio.Semaphore(max(1, limit)))
+        entries[user_id] = slot
+    return slot
 
 
 async def _acquire(semaphore: asyncio.Semaphore, timeout: float) -> None:
@@ -63,8 +87,8 @@ async def model_slot(user_id: UUID | None, *, background: bool = False):
         1 if background else 0,
         settings.llm_background_concurrency if background else settings.llm_max_concurrency,
     )
-    user_sem = (
-        _semaphore(_user_slots, loop, user_id, settings.llm_max_concurrency_per_user)
+    user_slot = (
+        _user_slot(loop, user_id, settings.llm_max_concurrency_per_user)
         if user_id is not None
         else None
     )
@@ -74,13 +98,16 @@ async def model_slot(user_id: UUID | None, *, background: bool = False):
         # surface as itself, not as a capacity problem.
         await _acquire(global_sem, settings.llm_queue_timeout_s)
         acquired.append(global_sem)
-        if user_sem is not None:
-            await _acquire(user_sem, settings.llm_queue_timeout_s)
-            acquired.append(user_sem)
+        if user_slot is not None:
+            await _acquire(user_slot.sem, settings.llm_queue_timeout_s)
+            acquired.append(user_slot.sem)
+            user_slot.depth += 1
         yield
     finally:
         for semaphore in reversed(acquired):
             semaphore.release()
+        if user_slot is not None and user_slot.sem in acquired:
+            user_slot.depth = max(0, user_slot.depth - 1)
 
 
 # Operations that run detached from a user's live turn (recipient compatibility
@@ -175,6 +202,10 @@ class AIGateway:
         error_code: str | None = None,
         metadata: dict | None = None,
     ) -> None:
+        # Update quota counters in this short transaction, then persist the ledger row.
+        await record_ai_usage(
+            self.db, self.context.user_id, input_tokens, output_tokens
+        )
         self.db.add(
             AIInvocation(
                 user_id=self.context.user_id,
@@ -191,11 +222,15 @@ class AIGateway:
             )
         )
         await self.db.flush()
-        await _prune_invocations(self.db, self.settings.ai_invocation_retention_days)
+        # Close the transaction immediately so no connection/lock is held between LLM calls;
+        # retention is handled by the periodic worker job.
+        await self.db.commit()
 
     async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> AIResponse:
         selected = model or self.settings.ai_fast_model
         started = time.perf_counter()
+        # Release any open DB transaction before waiting on / running the model call.
+        await self.db.commit()
         try:
             async with model_slot(
                 self.context.user_id,
@@ -233,6 +268,7 @@ class AIGateway:
         started = time.perf_counter()
         success = False
         error_code = None
+        await self.db.commit()
         try:
             async with model_slot(
                 self.context.user_id,
@@ -261,6 +297,7 @@ class AIGateway:
     ) -> T:
         selected = model or self.settings.ai_reasoning_model
         started = time.perf_counter()
+        await self.db.commit()
         try:
             async with model_slot(
                 self.context.user_id,
@@ -307,6 +344,7 @@ class AIGateway:
         """
         selected = model or self.settings.ai_embedding_model
         started = time.perf_counter()
+        await self.db.commit()
         try:
             async with model_slot(
                 self.context.user_id,

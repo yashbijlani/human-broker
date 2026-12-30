@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # never got an embedding (e.g. written before embeddings were enabled).
     embedding_sweep_interval_s: int = 1800
     embedding_sweep_batch: int = 200
+    # Periodic retention sweep (audit/impression/ledger/token tables), off the request path.
+    retention_sweep_interval_s: int = 21600
+    search_event_retention_days: int = 90
 
     # Search latency: criteria are built deterministically and the model is only asked to
     # expand a query when the first recall pass is thin. Recipient compatibility is evaluated

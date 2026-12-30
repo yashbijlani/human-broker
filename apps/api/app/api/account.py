@@ -23,8 +23,8 @@ from app.models.entities import (
     PendingOutreach,
     ProfileImpression,
     User,
-    UserAvatar,
 )
+from app.services.avatar_store import get_avatar_store
 
 AVATAR_MAX_BYTES = 200_000
 _AVATAR_MAGIC = (
@@ -92,20 +92,7 @@ async def who_found_me(
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("read")),
 ):
-    """Who has been shown this profile in search results (P0.3), most recent first.
-
-    Also the retention sweep: this account's impressions older than the retention
-    window are pruned here, on read, instead of by a cron nobody runs.
-    """
-    cutoff = datetime.now(timezone.utc) - timedelta(
-        days=get_settings().search_audit_retention_days
-    )
-    await db.execute(
-        delete(ProfileImpression).where(
-            ProfileImpression.profile_user_id == current_user.id,
-            ProfileImpression.created_at < cutoff,
-        )
-    )
+    """Who has been shown this profile in search results (P0.3), most recent first."""
     rows = (
         await db.execute(
             select(
@@ -297,13 +284,7 @@ async def upload_avatar(
     if content_type is None:
         raise AppError(415, "unsupported_avatar", "Use a JPEG or PNG image.")
 
-    row = await db.get(UserAvatar, current_user.id)
-    if row is None:
-        row = UserAvatar(user_id=current_user.id, content_type=content_type, data=body)
-        db.add(row)
-    else:
-        row.content_type = content_type
-        row.data = body
+    await get_avatar_store().put(db, current_user.id, body, content_type)
     current_user.avatar_version = (current_user.avatar_version or 0) + 1
     await db.commit()
     return {"avatar_version": current_user.avatar_version}
@@ -315,7 +296,7 @@ async def delete_avatar(
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("respond")),
 ):
-    await db.execute(delete(UserAvatar).where(UserAvatar.user_id == current_user.id))
+    await get_avatar_store().delete(db, current_user.id)
     current_user.avatar_version = (current_user.avatar_version or 0) + 1
     await db.commit()
     return {"avatar_version": current_user.avatar_version}
@@ -359,6 +340,7 @@ async def delete_account(
                 email_hash=email_fingerprint(current_user.email),
             )
         )
+    await get_avatar_store().delete(db, current_user.id)
     await db.delete(current_user)
     await db.commit()
 

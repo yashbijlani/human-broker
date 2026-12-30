@@ -472,3 +472,33 @@ class EmailToken(UUIDMixin, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+class UsageCounter(Base):
+    """Atomic per-user quota state (daily searches/intros/calls, rolling-30d tokens).
+
+    One row per user so quota checks are a single-row lock instead of aggregate scans
+    over the audit tables. Windows reset lazily when read/written.
+    """
+
+    __tablename__ = "usage_counters"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    day_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    month_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    searches_used: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    intros_used: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    calls_used: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    daily_tokens_used: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )
+    monthly_tokens_used: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

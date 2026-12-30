@@ -68,6 +68,7 @@ from app.agent.safety import (
     sanitize_untrusted,
     wrap_untrusted,
 )
+from app.agent.discovery import lexical_recall, recent_complete_profiles
 from app.agent.text import (
     build_search_criteria,
     classify_user_message,
@@ -660,57 +661,20 @@ class PersonalAgentEngine:
         ).strip()
 
     async def _lexical_recall(
-        self, query_text: str, sender_id: UUID, *, consent_predicate=None
+        self,
+        query_text: str,
+        sender_id: UUID,
+        *,
+        consent_predicate=None,
+        criteria=None,
     ) -> list[tuple[User, Profile]]:
-        """Bounded Postgres full-text prefilter (canonical stems + synonyms, OR semantics).
-
-        Queries the generated `profiles.search_vector` column. The old expression index could
-        never be matched: the ORM passes `'simple'` and the separator as bound parameters, so
-        Postgres never saw an expression identical to the indexed one and fell back to a
-        sequential scan that recomputed `to_tsvector` for every row.
-        """
-        fts_terms: list[str] = []
-        for term in extract_normalized_terms(query_text):
-            if term not in fts_terms and re.fullmatch(r"[a-z0-9+#-]{3,}", term):
-                fts_terms.append(term)
-        fts_terms = fts_terms[:14]
-        if not fts_terms:
-            return []
-
-        tsquery = func.websearch_to_tsquery("simple", " or ".join(fts_terms))
-        return list(
-            (
-                await self.db.execute(
-                    select(User, Profile)
-                    .join(Profile, Profile.user_id == User.id)
-                    # `wiki_log` and other unused columns stay in the database: discovery only
-                    # needs the text it scores, and the log grows without bound.
-                    .options(
-                        load_only(
-                            Profile.user_id,
-                            Profile.headline,
-                            Profile.profile_markdown,
-                            Profile.structured_data,
-                            Profile.hidden_sections,
-                            Profile.seniority,
-                            Profile.remote_preference,
-                            Profile.availability,
-                            Profile.comp_expectation,
-                            Profile.work_authorization,
-                            Profile.years_experience,
-                            Profile.primary_role,
-                        )
-                    )
-                    .where(
-                        User.id != sender_id,
-                        Profile.search_vector.op("@@")(tsquery),
-                        profile_completeness_predicate(),
-                        *([consent_predicate] if consent_predicate is not None else []),
-                    )
-                    .order_by(func.ts_rank(Profile.search_vector, tsquery).desc())
-                    .limit(100)
-                )
-            ).all()
+        """Delegates to the discovery boundary (SQL FTS + pushed QueryPlan filters)."""
+        return await lexical_recall(
+            self.db,
+            query_text,
+            sender_id,
+            consent_predicate=consent_predicate,
+            criteria=criteria,
         )
 
     async def _recent_pending_sender_ids(self, recipient_id: UUID) -> list[UUID]:
@@ -751,7 +715,7 @@ class PersonalAgentEngine:
 
         await _emit_stage(on_stage, "searching")
         lexical_rows = await self._lexical_recall(
-            query_text, sender.id, consent_predicate=consent_pred
+            query_text, sender.id, consent_predicate=consent_pred, criteria=criteria
         )
 
         # --- Semantic recall (pgvector), fused with lexical via Reciprocal Rank Fusion ---
@@ -764,6 +728,7 @@ class PersonalAgentEngine:
                 query_text,
                 exclude_user_ids=[sender.id, *blocked_ids],
                 consent_predicate=consent_pred,
+                criteria=criteria,
             )
 
         if semantic_ids:
@@ -800,7 +765,7 @@ class PersonalAgentEngine:
             expanded_text = self._query_text(expanded) if expanded else ""
             if expanded_text and expanded_text != query_text:
                 extra_rows = await self._lexical_recall(
-                    expanded_text, sender.id, consent_predicate=consent_pred
+                    expanded_text, sender.id, consent_predicate=consent_pred, criteria=criteria
                 )
                 if extra_rows:
                     by_id = {user.id: (user, profile) for user, profile in lexical_rows}
@@ -836,18 +801,14 @@ class PersonalAgentEngine:
             # Top up with recent profiles so sparse corpora and narrow queries stay usable.
             seen_ids = [user.id for user, _ in rows]
             remaining = max(1, 10 - len(rows))
-            extra_query = (
-                select(User, Profile)
-                .join(Profile, Profile.user_id == User.id)
-                .where(User.id != sender.id, profile_completeness_predicate())
-                .order_by(Profile.updated_at.desc())
-                .limit(remaining + len(seen_ids))
-            )
-            if consent_pred is not None:
-                extra_query = extra_query.where(consent_pred)
-            if seen_ids:
-                extra_query = extra_query.where(User.id.notin_(seen_ids))
-            for user, profile in (await self.db.execute(extra_query)).all():
+            for user, profile in await recent_complete_profiles(
+                self.db,
+                sender.id,
+                criteria=criteria,
+                consent_predicate=consent_pred,
+                exclude_ids=seen_ids,
+                limit=remaining + len(seen_ids),
+            ):
                 if not profile_is_complete(profile):
                     continue
                 if user.id not in {u.id for u, _ in rows}:
@@ -1423,23 +1384,13 @@ class PersonalAgentEngine:
         search never blocks on other users' model calls.
         """
         self._require_sendable(sender)
-        from app.core.abuse import enforce_outreach_daily_cap
+        from app.core.abuse import (
+            consume_outreach_slot,
+            enforce_outreach_daily_cap,
+            release_outreach_slot,
+        )
 
         await enforce_outreach_daily_cap(self.db, sender)
-        if not sender.unlimited_outreach:
-            cap = caps_for_user(sender).intros_per_day
-            if cap > 0:
-                used = int(
-                    await self.db.scalar(
-                        text(
-                            "SELECT count(*) FROM introduction_requests "
-                            "WHERE sender_id = :sender AND created_at >= now() - interval '24 hours'"
-                        ),
-                        {"sender": sender.id},
-                    )
-                    or 0
-                )
-                candidates = candidates[: max(0, cap - used)]
         started = time.perf_counter()
         dispatched: list[IntroductionRequest] = []
         # Both fields travel to another human's agent and are stored on their request row.
@@ -1546,6 +1497,8 @@ class PersonalAgentEngine:
                 matches_active_filter=True,
                 status="pending",
             )
+            if not await consume_outreach_slot(self.db, sender):
+                break
             try:
                 # The insert must happen *inside* the savepoint: `begin_nested()` flushes any
                 # pending objects before it emits SAVEPOINT, which would put the INSERT outside
@@ -1556,6 +1509,7 @@ class PersonalAgentEngine:
                     await self.recalculate_recipient_ranks(recipient.id)
             except IntegrityError:
                 # A concurrent dispatch already created the pending pair (unique index).
+                await release_outreach_slot(self.db, sender)
                 continue
             dispatched.append(intro_req)
             self.pending_compatibility_ids.append(str(intro_req.id))
@@ -2382,13 +2336,6 @@ class PersonalAgentEngine:
                     )
                 )
             await self.db.flush()
-            # Retention: search_events grow unbounded otherwise (JSONB result ids).
-            await self.db.execute(
-                delete(SearchEvent).where(
-                    SearchEvent.user_id == user.id,
-                    SearchEvent.created_at < datetime.now(timezone.utc) - timedelta(days=90),
-                )
-            )
         except Exception:
             logger.warning("search_audit_record_failed", extra={"user_id": str(user.id)})
 
