@@ -784,7 +784,16 @@ def is_browse_query(query: str) -> bool:
     if negated:
         return False
     terms = extract_normalized_terms(query)
-    concrete = terms - FILLER_TERMS - negated - set(_GENDER_TERMS)
+    browse_terms = FILLER_TERMS | GENERIC_VERB_TERMS | {
+        "show",
+        "random",
+        "surprise",
+        "anyone",
+        "anybody",
+        "everyone",
+        "everybody",
+    }
+    concrete = terms - browse_terms - negated - set(_GENDER_TERMS)
     return not concrete
 
 
@@ -1096,7 +1105,7 @@ _GENERAL_QUESTION_RE = re.compile(
 _PERSONAL_CONTEXT_RE = re.compile(
     r"\b(i|i'm|i've|i'd|my|we|our|us|myself)\b"
     r"|\b(people|person|friend|friends|network|networking|connect|connecting|intro|"
-    r"introduce|introductions?|meet|meeting|career|jobs?|hiring|cofounder|collaborator|"
+    r"introduce|introductions?|meet|meeting|career|jobs?|hire|hiring|cofounder|collaborator|"
     r"nameone|account|profile|settings?|recruiters?|dating|inbox|password|verify|"
     r"export|cost|price|free|block|report|matching|auto-?send)\b",
     re.IGNORECASE,
@@ -1146,6 +1155,8 @@ _DISCOVER_FRAGMENT_RE = re.compile(
     r"|\bfind for me\b"
     r"|\bmake friends\b"
     r"|\bhiring\b"
+    r"|\bhelp me hire\b"
+    r"|\bhire (?:someone|somebody|a |an |people|person)\b"
     r"|\bany [\w -]{2,30}?\b(?:people|folks)\b"
     r"|\b(?:buddy|buddies|partners?)\b[^.]{0,25}\b(?:in|near|around)\b"
     r"|\b(?:buddy|buddies|partners?)\s*\?*$"
@@ -1600,6 +1611,13 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
             "i need to hire",
             "need to hire",
             "someone to hire",
+        "help me hire",
+        "hire someone",
+        "hire somebody",
+            "random people",
+            "random person",
+            "random profiles",
+            "random members",
             "collaborate with",
             "build something together",
             "work together on",

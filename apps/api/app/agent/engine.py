@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import logging
+import random
 import re
 import time
 import uuid
@@ -203,7 +204,21 @@ def _evidence_lines(markdown: str, matched_terms) -> list[str]:
     """Verbatim lines from the redacted profile that contain a matched term."""
     out: list[str] = []
     seen: set[str] = set()
-    lines = [ln.strip() for ln in (markdown or "").splitlines() if ln.strip()]
+    lines: list[str] = []
+    for raw in (markdown or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", ">")):
+            continue
+        content = line.lstrip("-*• ").strip()
+        lowered = content.lower()
+        # Template scaffolding is never evidence about the person.
+        if lowered.startswith(("_share your", "_tell your", "_describe")):
+            continue
+        if content.startswith("_") and content.endswith("_") and len(content) > 1:
+            continue
+        if "is building their personal knowledge profile" in lowered:
+            continue
+        lines.append(content)
     for term in (matched_terms or [])[:3]:
         needle = str(term).lower()[:6]
         if len(needle) < 3:
@@ -1011,6 +1026,7 @@ class PersonalAgentEngine:
         # relevance-filtered selection then comes up short of the requested count.
         relevant_pool = [c for c in pool if c["query_relevant"]]
         top_pool = relevant_pool[:limit] or pool[:limit]
+        browse_query = is_browse_query(query_text)
 
         if not top_pool:
             self._last_funnel = {
@@ -1033,6 +1049,10 @@ class PersonalAgentEngine:
                 # Deterministic-only path (ablation toggle): skip the rerank call
                 # and fall through to the relevant-pool fallback below.
                 raise RuntimeError("rerank disabled")
+            if browse_query:
+                # Browse asks ("show me random people") want a sample, not a
+                # relevance contest: skip the rerank and sample in the fallback.
+                raise RuntimeError("browse sampling")
             eval_batch = await gw.structured_output(
                 [
                     ChatMessage(
@@ -1096,9 +1116,13 @@ class PersonalAgentEngine:
         # No padding. If only one person matches, sending four more is a lie the recipient
         # pays for. With an unusable model answer, fall back to the query-relevant pool only.
         if not selected:
-            for cand in top_pool:
-                if not cand["query_relevant"]:
-                    continue
+            if browse_query:
+                _src = list(pool)
+                random.shuffle(_src)
+                _src = _src[:limit]
+            else:
+                _src = [c for c in top_pool if c["query_relevant"]]
+            for cand in _src:
                 selected.append(
                     {
                         "recipient_user_id": cand["user_id"],
@@ -1124,6 +1148,7 @@ class PersonalAgentEngine:
         # on how the model ordered its shortlist. Humans can still deselect it at approval.
         if (
             top_pool
+            and not browse_query
             and top_pool[0]["query_relevant"]
             and all(s["recipient_user_id"] != top_pool[0]["user_id"] for s in selected)
         ):
@@ -1155,16 +1180,26 @@ class PersonalAgentEngine:
                 break
             selected.remove(min(droppable, key=lambda s: s["match_score"]))
 
-        browse = is_browse_query(query_text)
+        browse = browse_query
         if selected and browse:
             n = len(selected)
-            summary = (
-                f"I picked {n} random "
-                + ("person" if n == 1 else "people")
-                + " — no filters applied: "
-                + ", ".join(s["recipient_name"] for s in selected)
-                + "."
-            )
+            noun = "person" if n == 1 else "people"
+            if n < limit:
+                summary = (
+                    f"I picked {n} random {noun} — no filters applied. "
+                    f"You asked for {limit}, but only {len(pool)} complete "
+                    f"profiles are available right now: "
+                    + ", ".join(s["recipient_name"] for s in selected)
+                    + "."
+                )
+            else:
+                summary = (
+                    f"I picked {n} random "
+                    + noun
+                    + " — no filters applied: "
+                    + ", ".join(s["recipient_name"] for s in selected)
+                    + "."
+                )
         elif selected:
             # Server-composed from the final selected set so the prose can never
             # disagree with what was actually dispatched.
