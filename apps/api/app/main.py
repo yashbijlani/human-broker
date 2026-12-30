@@ -200,7 +200,6 @@ async def request_context(request: Request, call_next):
     response = await call_next(request)
     duration_ms = round((time.perf_counter() - started) * 1000, 1)
     response.headers["x-request-id"] = request.state.request_id
-    response.headers["server-timing"] = f"app;dur={duration_ms}"
     _security_headers(response, debug=settings.debug)
     if request.url.path != "/health":
         logger.info(
@@ -265,8 +264,6 @@ async def health():
     payload = {
         "status": "ok" if db_status == "ok" else "degraded",
         "database": db_status,
-        "notifications": settings.notifications_enabled,
-        "semantic_recall": "enabled" if embeddings_available(settings) else "disabled",
     }
     return JSONResponse(status_code=200 if db_status == "ok" else 503, content=payload)
 

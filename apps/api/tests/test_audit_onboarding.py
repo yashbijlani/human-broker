@@ -157,8 +157,17 @@ async def test_signup_with_numeric_age_derives_dob_and_rejects_underage():
                     },
                 )
                 assert r.status_code == 200, r.text
-                created_id = uuid.UUID(r.json()["user"]["id"])
-                assert r.json()["user"]["onboarding_completed_at"] is None
+                assert r.json() == {"status": "verification_sent"}
+                login = await client.post(
+                    "/api/auth/login",
+                    json={
+                        "email": f"age-signup-{suffix}@example.com",
+                        "password": "a-long-enough-password",
+                    },
+                )
+                assert login.status_code == 200, login.text
+                created_id = uuid.UUID(login.json()["user"]["id"])
+                assert login.json()["user"]["onboarding_completed_at"] is None
 
                 r2 = await client.post(
                     "/api/auth/signup",

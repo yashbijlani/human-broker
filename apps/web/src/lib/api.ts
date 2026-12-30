@@ -452,7 +452,7 @@ export const api = {
     age: number,
     acceptTerms: boolean,
   ) => {
-    const res = await apiFetch<{ token: string; user: UserSummary }>("/auth/signup", {
+    return apiFetch<{ status: string }>("/auth/signup", {
       method: "POST",
       body: JSON.stringify({
         email,
@@ -462,8 +462,6 @@ export const api = {
         accept_terms: acceptTerms,
       }),
     });
-    setStoredToken(res.token);
-    return res;
   },
 
   resendVerification: () =>

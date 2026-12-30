@@ -178,8 +178,12 @@ async def test_deleted_account_is_not_reprovisioned_by_supabase():
             },
         )
         assert signup.status_code == 200, signup.text
-        token = signup.json()["token"]
-        user_id = uuid.UUID(signup.json()["user"]["id"])
+        login = await client.post(
+            "/api/auth/login", json={"email": email, "password": "correct-horse"}
+        )
+        assert login.status_code == 200, login.text
+        token = login.json()["token"]
+        user_id = uuid.UUID(login.json()["user"]["id"])
 
         deleted = await client.request(
             "DELETE",
@@ -311,11 +315,15 @@ async def test_tombstone_does_not_lock_out_a_re_registered_account():
             },
         )
         assert first.status_code == 200, first.text
+        first_login = await client.post(
+            "/api/auth/login", json={"email": email, "password": "correct-horse"}
+        )
+        assert first_login.status_code == 200, first_login.text
         deleted = await client.request(
             "DELETE",
             "/api/account",
             params={"confirm": "DELETE"},
-            headers={"Authorization": f"Bearer {first.json()['token']}"},
+            headers={"Authorization": f"Bearer {first_login.json()['token']}"},
             json={"password": "correct-horse"},
         )
         assert deleted.status_code == 200
@@ -331,7 +339,11 @@ async def test_tombstone_does_not_lock_out_a_re_registered_account():
             },
         )
         assert second.status_code == 200, second.text
-        new_id = uuid.UUID(second.json()["user"]["id"])
+        second_login = await client.post(
+            "/api/auth/login", json={"email": email, "password": "battery-staple"}
+        )
+        assert second_login.status_code == 200, second_login.text
+        new_id = uuid.UUID(second_login.json()["user"]["id"])
 
         # The tombstone belongs to the deleted identity, not to the address forever.
         response = await client.get(

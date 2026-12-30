@@ -37,7 +37,13 @@ async def _signup(client: AsyncClient, prefix: str) -> tuple[str, uuid.UUID, str
         },
     )
     assert res.status_code == 200, res.text
-    body = res.json()
+    assert res.json() == {"status": "verification_sent"}
+    login = await client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "correct-horse-9"},
+    )
+    assert login.status_code == 200, login.text
+    body = login.json()
     return email, uuid.UUID(body["user"]["id"]), body["token"]
 
 

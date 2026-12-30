@@ -93,7 +93,15 @@ async def test_account_export_and_deletion():
             },
         )
         assert signup.status_code == 200
-        headers = {"Authorization": f"Bearer {signup.json()['token']}"}
+        login = await client.post(
+            "/api/auth/login",
+            json={
+                "email": f"export.{suffix}@example.com",
+                "password": "a-long-enough-password",
+            },
+        )
+        assert login.status_code == 200, login.text
+        headers = {"Authorization": f"Bearer {login.json()['token']}"}
 
         export = await client.get("/api/account/export", headers=headers)
         assert export.status_code == 200

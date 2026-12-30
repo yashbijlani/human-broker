@@ -61,6 +61,7 @@ class RedisLimiter:
 
         self._redis = redis.from_url(url, decode_responses=True)
         self._fallback = MemoryLimiter()
+        self.degraded = False
 
     async def check(self, key: str, *, max_requests: int, window_seconds: int) -> None:
         try:
@@ -69,11 +70,20 @@ class RedisLimiter:
             pipe.expire(key, window_seconds, nx=True)
             count, _ = await pipe.execute()
         except Exception as exc:  # Redis down must not take the API down
-            logger.warning("redis_limiter_fallback", extra={"error": type(exc).__name__})
+            if not self.degraded:
+                # Alert once per outage (error level so log-based alerting sees it);
+                # limits fall back per-process until Redis returns.
+                logger.error(
+                    "redis_limiter_degraded", extra={"error": type(exc).__name__}
+                )
+                self.degraded = True
             await self._fallback.check(
                 key, max_requests=max_requests, window_seconds=window_seconds
             )
             return
+        if self.degraded:
+            logger.info("redis_limiter_recovered")
+            self.degraded = False
 
         if int(count) > max_requests:
             raise AppError(

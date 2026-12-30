@@ -32,10 +32,18 @@ export function AuthGate({ demoUsers, onAuthenticated, initialError }: AuthGateP
     setError(null);
     setLoading(true);
     try {
-      const res =
-        mode === "signup"
-          ? await api.signup(email, password, displayName.trim(), Number(age), acceptTerms)
-          : await api.login(email, password);
+      if (mode === "signup") {
+        await api.signup(email, password, displayName.trim(), Number(age), acceptTerms);
+        // Same answer whether or not the email already had an account. Move to
+        // sign-in and tell the user to check their inbox; no auto-login.
+        setMode("signin");
+        setPassword("");
+        setResetNotice(
+          "Check your inbox: verify your email if you're new, then sign in below.",
+        );
+        return;
+      }
+      const res = await api.login(email, password);
       onAuthenticated(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");

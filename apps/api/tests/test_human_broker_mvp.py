@@ -190,7 +190,12 @@ async def test_two_new_users_signup_and_connect():
             },
         )
         assert r1.status_code == 200
-        h1 = {"Authorization": f"Bearer {r1.json()['token']}"}
+        l1 = await client.post(
+            "/api/auth/login",
+            json={"email": f"claire.{suffix}@example.com", "password": "secure-password-1"},
+        )
+        assert l1.status_code == 200, l1.text
+        h1 = {"Authorization": f"Bearer {l1.json()['token']}"}
 
         # User 2 signs up
         r2 = await client.post(
@@ -204,7 +209,12 @@ async def test_two_new_users_signup_and_connect():
             },
         )
         assert r2.status_code == 200
-        h2 = {"Authorization": f"Bearer {r2.json()['token']}"}
+        l2 = await client.post(
+            "/api/auth/login",
+            json={"email": f"devon.{suffix}@example.com", "password": "secure-password-2"},
+        )
+        assert l2.status_code == 200, l2.text
+        h2 = {"Authorization": f"Bearer {l2.json()['token']}"}
 
         # Both talk to their agents to build their profile.md
         c1 = await client.post(

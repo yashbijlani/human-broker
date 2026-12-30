@@ -273,16 +273,18 @@ async def signup(
     if not _is_adult(dob):
         raise AppError(403, "underage", "You must be 18 or older to use NameOne.")
     normalized_email = payload.email.lower().strip()
+    # Hash unconditionally so existing and new addresses take the same path; the
+    # response below is identical either way (no account-existence oracle).
+    password_hash = await asyncio.to_thread(hash_password, payload.password)
     existing = await db.scalar(select(User).where(User.email == normalized_email))
-    if existing:
-        raise AppError(409, "email_in_use", "An account with this email already exists.")
-
+    if existing is not None:
+        return {"status": "verification_sent"}
     try:
         user = await provision_user_records(
             db=db,
             email=normalized_email,
             display_name=payload.display_name.strip(),
-            password_hash=await asyncio.to_thread(hash_password, payload.password),
+            password_hash=password_hash,
             is_demo=False,
         )
         user.date_of_birth = dob
@@ -290,16 +292,11 @@ async def signup(
         raw_token = await issue_token(db, user.id, "verify_email", 24 * 60)
         await db.commit()
     except IntegrityError:
-        # Two concurrent signups for the same address (or handle) race past the
-        # pre-check above; return the normal conflict instead of a 500.
+        # Concurrent signup for the same address (or handle collision) lost the race.
         await db.rollback()
-        raise AppError(409, "email_in_use", "An account with this email already exists.") from None
+        return {"status": "verification_sent"}
     background.add_task(send_verification_email, user, raw_token)
-    user_data = await _serialize_user(db, user)
-    return {
-        "token": create_token(user.id, email=user.email, token_version=user.token_version),
-        "user": user_data,
-    }
+    return {"status": "verification_sent"}
 
 
 @router.post("/login")

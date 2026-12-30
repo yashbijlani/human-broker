@@ -240,5 +240,58 @@ async def test_health_does_not_expose_model_details():
     async with _client() as client:
         res = await client.get("/health")
     assert res.status_code == 200
-    body = res.json()
-    assert "llm_model" not in body and "llm_provider" not in body
+    assert res.json() == {"status": "ok", "database": "ok"}
+
+
+@pytest.mark.asyncio
+async def test_signup_response_is_uniform_for_new_and_existing_emails():
+    suffix = uuid.uuid4().hex[:10]
+    email = f"uniform-{suffix}@example.com"
+    async with _client() as client:
+        first = await client.post(
+            "/api/auth/signup",
+            json={
+                "email": email,
+                "password": "first-long-password",
+                "display_name": "Uniform One",
+                "age": 30,
+                "accept_terms": True,
+            },
+        )
+        assert first.status_code == 200
+        assert first.json() == {"status": "verification_sent"}
+
+        second = await client.post(
+            "/api/auth/signup",
+            json={
+                "email": email,
+                "password": "second-long-password",
+                "display_name": "Uniform Two",
+                "age": 30,
+                "accept_terms": True,
+            },
+        )
+        assert second.status_code == 200
+        assert second.json() == first.json()
+        assert "token" not in second.json()
+
+        # The original password still works; the second signup did not overwrite it.
+        ok = await client.post(
+            "/api/auth/login", json={"email": email, "password": "first-long-password"}
+        )
+        assert ok.status_code == 200
+        wrong = await client.post(
+            "/api/auth/login", json={"email": email, "password": "second-long-password"}
+        )
+        assert wrong.status_code == 401
+
+    async with SessionLocal() as db:
+        user = await db.scalar(select(User).where(User.email == email))
+        if user:
+            from app.models.entities import AgentMessage, EmailToken
+
+            await db.execute(delete(AgentMessage).where(AgentMessage.user_id == user.id))
+            await db.execute(delete(EmailToken).where(EmailToken.user_id == user.id))
+            await db.execute(delete(Profile).where(Profile.user_id == user.id))
+            await db.delete(user)
+            await db.commit()

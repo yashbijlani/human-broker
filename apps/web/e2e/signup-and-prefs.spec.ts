@@ -12,6 +12,12 @@ test("new user can sign up from the auth gate and land in the app", async ({ pag
 
   await page.getByRole("button", { name: /^Create account$/i }).click();
 
+  // Signup is uniform (no account-existence oracle) and does not auto-login:
+  // it asks the user to verify by email, then sign in.
+  await expect(page.getByText(/Check your inbox/i)).toBeVisible();
+  await page.getByLabel("Password").fill("a-long-enough-password");
+  await page.getByRole("button", { name: /^Sign In$/i }).click();
+
   const nav = page.locator('nav[aria-label="Primary sections"]');
   await expect(nav.getByRole("button", { name: /Agent Chat/i })).toBeVisible();
   await expect(page.getByTestId("chat-composer")).toBeVisible();
