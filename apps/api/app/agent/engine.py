@@ -30,6 +30,7 @@ from app.agent.intents import (
     candidate_passes_hard_filters,
     candidate_passes_query_filters,
     classify_search_intent,
+    consent_recall_predicate,
     elicitation_question,
     intent_allows_recipient,
     normalize_direction,
@@ -644,7 +645,7 @@ class PersonalAgentEngine:
         ).strip()
 
     async def _lexical_recall(
-        self, query_text: str, sender_id: UUID
+        self, query_text: str, sender_id: UUID, *, consent_predicate=None
     ) -> list[tuple[User, Profile]]:
         """Bounded Postgres full-text prefilter (canonical stems + synonyms, OR semantics).
 
@@ -689,6 +690,7 @@ class PersonalAgentEngine:
                         User.id != sender_id,
                         Profile.search_vector.op("@@")(tsquery),
                         profile_completeness_predicate(),
+                        *([consent_predicate] if consent_predicate is not None else []),
                     )
                     .order_by(func.ts_rank(Profile.search_vector, tsquery).desc())
                     .limit(100)
@@ -723,12 +725,19 @@ class PersonalAgentEngine:
         started = time.perf_counter()
         query_text = self._query_text(criteria)
         settings = get_settings()
+        # Consent shaping for recall: same server-derived classification the
+        # scoring loop uses later, pushed into SQL so gated intents (dating,
+        # recruiter->candidate) don't burn pool slots on opted-out profiles.
+        _recall_kind, _recall_direction = classify_search_intent(query_text)
+        consent_pred = consent_recall_predicate(_recall_kind, _recall_direction, User)
 
         blocked_ids = await blocked_recipient_ids(self.db, sender)
         blocked_ids |= await blocked_user_ids(self.db, sender.id)
 
         await _emit_stage(on_stage, "searching")
-        lexical_rows = await self._lexical_recall(query_text, sender.id)
+        lexical_rows = await self._lexical_recall(
+            query_text, sender.id, consent_predicate=consent_pred
+        )
 
         # --- Semantic recall (pgvector), fused with lexical via Reciprocal Rank Fusion ---
         semantic_ids: list[UUID] = []
@@ -739,6 +748,7 @@ class PersonalAgentEngine:
                 gateway,
                 query_text,
                 exclude_user_ids=[sender.id, *blocked_ids],
+                consent_predicate=consent_pred,
             )
 
         if semantic_ids:
@@ -774,7 +784,9 @@ class PersonalAgentEngine:
                 expanded = None
             expanded_text = self._query_text(expanded) if expanded else ""
             if expanded_text and expanded_text != query_text:
-                extra_rows = await self._lexical_recall(expanded_text, sender.id)
+                extra_rows = await self._lexical_recall(
+                    expanded_text, sender.id, consent_predicate=consent_pred
+                )
                 if extra_rows:
                     by_id = {user.id: (user, profile) for user, profile in lexical_rows}
                     for user, profile in extra_rows:
@@ -816,6 +828,8 @@ class PersonalAgentEngine:
                 .order_by(Profile.updated_at.desc())
                 .limit(remaining + len(seen_ids))
             )
+            if consent_pred is not None:
+                extra_query = extra_query.where(consent_pred)
             if seen_ids:
                 extra_query = extra_query.where(User.id.notin_(seen_ids))
             for user, profile in (await self.db.execute(extra_query)).all():
@@ -1007,6 +1021,7 @@ class PersonalAgentEngine:
                 "relevant": len(relevant_pool),
                 "top_pool": 0,
                 "selected": 0,
+                "consent_skipped": consent_skipped,
             }
             return [], "I searched the network, but there are no other profiles available to match with yet."
 
@@ -1192,6 +1207,7 @@ class PersonalAgentEngine:
             "pool": len(pool),
             "top_pool": len(top_pool),
             "selected": len(selected),
+            "consent_skipped": consent_skipped,
         }
         logger.info(
             "discovery.rank",

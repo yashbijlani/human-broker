@@ -259,6 +259,7 @@ async def semantic_recall_ids(
     *,
     exclude_user_ids: Iterable[UUID] = (),
     limit: int | None = None,
+    consent_predicate=None,
 ) -> list[UUID]:
     """Returns user ids ordered by cosine similarity to the query, best first."""
     settings = get_settings()
@@ -294,6 +295,8 @@ async def semantic_recall_ids(
     excluded = [uid for uid in exclude_user_ids if uid is not None]
     if excluded:
         stmt = stmt.where(ProfileEmbedding.user_id.notin_(excluded))
+    if consent_predicate is not None:
+        stmt = stmt.join(User, User.id == ProfileEmbedding.user_id).where(consent_predicate)
     try:
         rows = (await db.execute(stmt)).all()
     except Exception as exc:  # noqa: BLE001

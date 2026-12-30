@@ -168,6 +168,27 @@ def intent_allows_recipient(kind: str, direction: str, recipient: object) -> boo
     return True
 
 
+def consent_recall_predicate(kind: str, direction: str, user_model):
+    """SQL mirror of intent_allows_recipient for recall shaping.
+
+    Returns a WHERE clause keeping only recipients who could pass the
+    consent gate (opted-in flag, or synthetic population), or None for
+    ungated intents. Recall-only: candidate_passes_hard_filters and the
+    dispatch recheck in prepare_outreach remain authoritative.
+    """
+    from sqlalchemy import or_
+
+    kind = normalize_kind(kind)
+    if kind == "dating":
+        return or_(user_model.dating_open.is_(True), user_model.is_synthetic.is_(True))
+    if kind == "hiring" and normalize_direction(direction) == "find_candidate":
+        return or_(
+            user_model.open_to_recruiter_contact.is_(True),
+            user_model.is_synthetic.is_(True),
+        )
+    return None
+
+
 _DECADE_AGE_RE = re.compile(
     r"\bin (?:her|his|their|your) (20|30|40|50)s\b|\baged? (?:in )?(?:the )?(20|30|40|50)s\b"
 )

@@ -80,7 +80,7 @@ async def test_ranking_prompt_carries_facts_not_full_profiles(captured, monkeypa
             for index in range(3)
         ]
 
-        async def fake_recall(self, _query, _sender_id):
+        async def fake_recall(self, _query, _sender_id, **_kwargs):
             return [(user, profile) for user, profile in candidates]
 
         monkeypatch.setattr(PersonalAgentEngine, "_lexical_recall", fake_recall)
