@@ -93,3 +93,51 @@ export function PrivacyPage() {
     </Shell>
   );
 }
+
+export function RefundPage() {
+  return (
+    <Shell title="Refund & Cancellation Policy">
+      <p>Last updated 27 December 2026.</p>
+      <p>
+        NameOne offers a free plan and paid subscriptions (Starter, Pro, Advanced, and Team),
+        billed monthly or yearly through our payment provider, Paddle. Paid plans auto-renew
+        until cancelled.
+      </p>
+      <h2 className="pt-2 text-[15px] font-semibold">Cancelling</h2>
+      <p>
+        You can cancel a paid subscription at any time from the Account page (Plan section).
+        Cancellation stops future renewals; your paid access continues until the end of the
+        current billing period, then the account returns to the free plan. Deleting your
+        account does not by itself cancel a paid subscription — cancel first, or email us and
+        we will cancel it for you.
+      </p>
+      <h2 className="pt-2 text-[15px] font-semibold">Refunds</h2>
+      <ul className="list-disc space-y-1.5 pl-5">
+        <li>
+          Within 14 days of a subscription charge, email{" "}
+          <a href="mailto:support@nameone.ai" className="underline">
+            support@nameone.ai
+          </a>{" "}
+          and we will refund that charge.
+        </li>
+        <li>Duplicate or erroneous charges are refunded in full whenever we find them.</li>
+        <li>
+          After 14 days, charges are not refundable except for duplicate or erroneous charges,
+          or where the law requires a refund.
+        </li>
+      </ul>
+      <h2 className="pt-2 text-[15px] font-semibold">Contact</h2>
+      <p>
+        Questions about billing or cancellations:{" "}
+        <a href="mailto:support@nameone.ai" className="underline">
+          support@nameone.ai
+        </a>
+        . We reply from that address and aim to respond within a few business days.
+      </p>
+      <p className="text-stone-500">
+        Payments are processed by Paddle; refund timing after we approve a refund depends on
+        your payment provider and bank.
+      </p>
+    </Shell>
+  );
+}

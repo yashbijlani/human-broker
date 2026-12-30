@@ -81,6 +81,21 @@ const ROUTES = [
         <p><a href="/">Back to NameOne</a> · <a href="/terms">Terms of Service</a></p>`),
   },
   {
+    path: "refund",
+    title: "Refund & Cancellation Policy — NameOne",
+    description:
+      "NameOne refund and cancellation policy: cancel a paid subscription any time from Account settings; contact support@nameone.ai within 14 days of a charge for a refund.",
+    body: main(`
+        <h1 style="font-size: 2.25rem; line-height: 1.15; margin: 0 0 1rem">Refund &amp; Cancellation Policy</h1>
+        <p style="font-size: 1.125rem; margin: 0 0 1.5rem">
+          Paid NameOne subscriptions auto-renew until cancelled. Cancel any time from Account
+          settings — paid access continues until the end of the current billing period.
+          Within 14 days of a charge, email support@nameone.ai for a refund; duplicate or
+          erroneous charges are refunded in full.
+        </p>
+        <p><a href="/">Back to NameOne</a> · <a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Policy</a></p>`),
+  },
+  {
     path: "welcome",
     title: "Welcome to NameOne",
     description: "Welcome to NameOne — your plan is active.",

@@ -35,7 +35,7 @@ import { AccountPage } from "@/components/AccountPage";
 import { AuthGate } from "@/components/AuthGate";
 import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
 import { MessagesSection } from "@/components/MessagesSection";
-import { PrivacyPage, TermsPage } from "@/components/LegalPages";
+import { PrivacyPage, RefundPage, TermsPage } from "@/components/LegalPages";
 import { PricingPage, WelcomePage } from "@/components/PricingPage";
 import { AboutPage } from "@/components/AboutPage";
 import { AgeAttestationDialog, ResetPasswordDialog } from "@/components/SecurityDialogs";
@@ -170,6 +170,10 @@ export function App() {
   if (path === "/privacy" || page === "privacy") {
     document.title = "Privacy Policy — NameOne";
     return <PrivacyPage />;
+  }
+  if (path === "/refund" || page === "refund") {
+    document.title = "Refund & Cancellation Policy — NameOne";
+    return <RefundPage />;
   }
   if (path === "/about") {
     document.title = "About — NameOne";

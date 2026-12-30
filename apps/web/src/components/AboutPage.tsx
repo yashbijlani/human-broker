@@ -113,6 +113,12 @@ export function AboutPage() {
           <a href="/privacy" className="underline-offset-4 hover:underline">
             Privacy
           </a>
+          <a href="/refund" className="underline-offset-4 hover:underline">
+            Refunds
+          </a>
+          <a href="mailto:support@nameone.ai" className="underline-offset-4 hover:underline">
+            Contact
+          </a>
           <a href="/" className="font-medium text-stone-900 underline underline-offset-4">
             Back to NameOne
           </a>
