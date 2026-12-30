@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -31,17 +31,56 @@ import {
 import { Avatar } from "@/components/Avatar";
 import { AccountMenu } from "@/components/AccountMenu";
 import { AgentChatSection } from "@/components/AgentChatSection";
-import { AccountPage } from "@/components/AccountPage";
 import { AuthGate } from "@/components/AuthGate";
-import { IncomingRequestsSection } from "@/components/IncomingRequestsSection";
-import { MessagesSection } from "@/components/MessagesSection";
-import { PrivacyPage, RefundPage, TermsPage } from "@/components/LegalPages";
-import { PricingPage, WelcomePage } from "@/components/PricingPage";
-import { AboutPage } from "@/components/AboutPage";
-import { AgeAttestationDialog, ResetPasswordDialog } from "@/components/SecurityDialogs";
-import { OutgoingRequestsSection } from "@/components/OutgoingRequestsSection";
-import { AboutYouModal } from "@/components/AboutYouModal";
-import { ReportDialog } from "@/components/ReportDialog";
+
+// Non-chat surfaces load on demand: the initial bundle carries only the shell,
+// auth gate, and agent chat (the LCP path). Everything below splits out.
+const AccountPage = lazy(() =>
+  import("@/components/AccountPage").then((m) => ({ default: m.AccountPage })),
+);
+const IncomingRequestsSection = lazy(() =>
+  import("@/components/IncomingRequestsSection").then((m) => ({
+    default: m.IncomingRequestsSection,
+  })),
+);
+const MessagesSection = lazy(() =>
+  import("@/components/MessagesSection").then((m) => ({ default: m.MessagesSection })),
+);
+const PrivacyPage = lazy(() =>
+  import("@/components/LegalPages").then((m) => ({ default: m.PrivacyPage })),
+);
+const RefundPage = lazy(() =>
+  import("@/components/LegalPages").then((m) => ({ default: m.RefundPage })),
+);
+const TermsPage = lazy(() =>
+  import("@/components/LegalPages").then((m) => ({ default: m.TermsPage })),
+);
+const PricingPage = lazy(() =>
+  import("@/components/PricingPage").then((m) => ({ default: m.PricingPage })),
+);
+const WelcomePage = lazy(() =>
+  import("@/components/PricingPage").then((m) => ({ default: m.WelcomePage })),
+);
+const AboutPage = lazy(() =>
+  import("@/components/AboutPage").then((m) => ({ default: m.AboutPage })),
+);
+const AgeAttestationDialog = lazy(() =>
+  import("@/components/SecurityDialogs").then((m) => ({ default: m.AgeAttestationDialog })),
+);
+const ResetPasswordDialog = lazy(() =>
+  import("@/components/SecurityDialogs").then((m) => ({ default: m.ResetPasswordDialog })),
+);
+const OutgoingRequestsSection = lazy(() =>
+  import("@/components/OutgoingRequestsSection").then((m) => ({
+    default: m.OutgoingRequestsSection,
+  })),
+);
+const AboutYouModal = lazy(() =>
+  import("@/components/AboutYouModal").then((m) => ({ default: m.AboutYouModal })),
+);
+const ReportDialog = lazy(() =>
+  import("@/components/ReportDialog").then((m) => ({ default: m.ReportDialog })),
+);
 import { Button } from "@/components/ui/button";
 
 type SectionTab = "chat" | "messages" | "outgoing" | "incoming" | "account";
@@ -165,27 +204,51 @@ export function App() {
       : null;
   if (path === "/terms" || page === "terms") {
     document.title = "Terms of Service — NameOne";
-    return <TermsPage />;
+    return (
+      <Suspense fallback={null}>
+        <TermsPage />
+      </Suspense>
+    );
   }
   if (path === "/privacy" || page === "privacy") {
     document.title = "Privacy Policy — NameOne";
-    return <PrivacyPage />;
+    return (
+      <Suspense fallback={null}>
+        <PrivacyPage />
+      </Suspense>
+    );
   }
   if (path === "/refund" || page === "refund") {
     document.title = "Refund & Cancellation Policy — NameOne";
-    return <RefundPage />;
+    return (
+      <Suspense fallback={null}>
+        <RefundPage />
+      </Suspense>
+    );
   }
   if (path === "/about") {
     document.title = "About — NameOne";
-    return <AboutPage />;
+    return (
+      <Suspense fallback={null}>
+        <AboutPage />
+      </Suspense>
+    );
   }
   if (path === "/pricing" || path === "/checkout") {
     document.title = "Pricing — NameOne";
-    return <PricingPage />;
+    return (
+      <Suspense fallback={null}>
+        <PricingPage />
+      </Suspense>
+    );
   }
   if (path === "/welcome") {
     document.title = "Welcome — NameOne";
-    return <WelcomePage />;
+    return (
+      <Suspense fallback={null}>
+        <WelcomePage />
+      </Suspense>
+    );
   }
 
   // Seed from the cached summary so returning users get the shell instantly;
@@ -405,12 +468,15 @@ export function App() {
     setLoadingRequests(true);
     setErrorBanner(null);
     try {
-      const [chatRes, outRes, incRes, convRes] = await Promise.all([
-        api.getChatState(),
+      // Start everything at once, but paint chat as soon as chat state lands —
+      // the slower request lists must not hold the hero/message surface hostage.
+      const chatP = api.getChatState();
+      const restP = Promise.all([
         api.getOutgoingRequests(),
         api.getIncomingRequests(),
         api.getConversations(),
       ]);
+      const chatRes = await chatP;
       if (gen !== loadGen.current) return;
       setProfileSummary(chatRes.profile_summary);
       setProfileApproved(chatRes.profile_approved);
@@ -436,6 +502,8 @@ export function App() {
           : chatRes.messages;
       });
       setChatLoaded(true);
+      const [outRes, incRes, convRes] = await restP;
+      if (gen !== loadGen.current) return;
       setPendingOutreaches(outRes.pending_outreaches);
       setOutgoingRequests(outRes.outgoing_requests);
       setOutgoingNextOffset(outRes.next_offset);
@@ -813,7 +881,9 @@ export function App() {
           }}
         />
         {resetToken && (
-          <ResetPasswordDialog token={resetToken} onClose={() => setResetToken(null)} />
+          <Suspense fallback={null}>
+            <ResetPasswordDialog token={resetToken} onClose={() => setResetToken(null)} />
+          </Suspense>
         )}
         {verifyNotice && (
           <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-stone-900 px-4 py-2 text-[12px] text-stone-50">
@@ -1124,6 +1194,7 @@ export function App() {
         {activeTab === "messages" && (
           <div className="min-h-0 flex-1 bg-white dark:bg-stone-100">
             <div className="h-full w-full">
+              <Suspense fallback={null}>
               <MessagesSection
                 conversations={conversations}
                 loading={loadingRequests}
@@ -1143,16 +1214,19 @@ export function App() {
                   }
                 }}
               />
+              </Suspense>
             </div>
           </div>
         )}
 
         {activeTab === "account" && (
-          <AccountPage
-            user={user}
-            onSignOut={() => void handleSignOut()}
-            onDeleted={() => void handleSignOut()}
-          />
+          <Suspense fallback={null}>
+            <AccountPage
+              user={user}
+              onSignOut={() => void handleSignOut()}
+              onDeleted={() => void handleSignOut()}
+            />
+          </Suspense>
         )}
 
         {activeTab !== "chat" &&
@@ -1162,6 +1236,7 @@ export function App() {
             <div className="mx-auto w-full max-w-3xl px-4 py-6">
 
               {activeTab === "outgoing" && (
+                <Suspense fallback={null}>
                 <OutgoingRequestsSection
                   requests={outgoingRequests}
                   totalCount={outgoingTotal}
@@ -1171,9 +1246,11 @@ export function App() {
                   onLoadMore={loadMoreOutgoing}
                   onGoToChat={() => setActiveTab("chat")}
                 />
+                </Suspense>
               )}
 
               {activeTab === "incoming" && (
+                <Suspense fallback={null}>
                 <IncomingRequestsSection
                   requests={incomingRequests}
                   totalCount={incomingTotal}
@@ -1186,6 +1263,7 @@ export function App() {
                     setReportTarget({ userId, displayName })
                   }
                 />
+                </Suspense>
               )}
             </div>
           </div>
@@ -1233,9 +1311,12 @@ export function App() {
       </div>
 
       {resetToken && (
-        <ResetPasswordDialog token={resetToken} onClose={() => setResetToken(null)} />
+        <Suspense fallback={null}>
+          <ResetPasswordDialog token={resetToken} onClose={() => setResetToken(null)} />
+        </Suspense>
       )}
       {user?.needs_age_attestation && (
+        <Suspense fallback={null}>
         <AgeAttestationDialog
           onConfirmed={() => {
             void api
@@ -1245,6 +1326,7 @@ export function App() {
             void loadWorkspaceData();
           }}
         />
+        </Suspense>
       )}
       {verifyNotice && (
         <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-stone-900 px-4 py-2 text-[12px] text-stone-50">
@@ -1259,17 +1341,20 @@ export function App() {
         </div>
       )}
 
-      <AboutYouModal
-        open={aboutOpen}
-        summary={profileSummary}
-        onClose={() => setAboutOpen(false)}
-      />
+      <Suspense fallback={null}>
+        <AboutYouModal
+          open={aboutOpen}
+          summary={profileSummary}
+          onClose={() => setAboutOpen(false)}
+        />
+      </Suspense>
 
-
-      <ReportDialog
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
-      />
+      <Suspense fallback={null}>
+        <ReportDialog
+          target={reportTarget}
+          onClose={() => setReportTarget(null)}
+        />
+      </Suspense>
     </div>
   );
 }
