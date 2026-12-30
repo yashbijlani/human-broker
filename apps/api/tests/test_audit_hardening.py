@@ -95,12 +95,16 @@ async def test_cookie_session_exchange_and_refresh_without_cookie():
     settings.supabase_url = "https://example.supabase.co"
     try:
         async with _client() as client:
-            _, _, access = await _signup(client, "audit-cookie")
+            _, user_id, access = await _signup(client, "audit-cookie")
+            from app.core.security import create_token
+
             exchanged = await client.post(
                 "/api/auth/session",
                 json={
                     "access_token": access,
-                    "refresh_token": "test-refresh-token-value",
+                    # JWT-shaped refresh bound to the same subject (opaque Supabase
+                    # refresh tokens take the upstream-validation path instead).
+                    "refresh_token": create_token(user_id),
                 },
             )
             assert exchanged.status_code == 200, exchanged.text

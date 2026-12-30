@@ -20,7 +20,9 @@ from app.core.billing import PLAN_CAPS, plan_for_price, price_ids
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.models.entities import User
+from sqlalchemy.exc import IntegrityError
+
+from app.models.entities import IdempotencyKey, User
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
@@ -176,6 +178,37 @@ async def paddle_webhook(request: Request, db: AsyncSession = Depends(get_db)):
         )
     if user is None:
         return {"received": True}
+
+    # Event dedup: Paddle delivers at-least-once, and a replayed grant event must
+    # not resurrect a plan after a later cancel already downgraded the user. Claim
+    # the event_id in the idempotency table inside this same transaction; a second
+    # delivery finds the row (or loses the unique-insert race) and is acked without
+    # re-applying anything. Events without an id fall through unclaimed.
+    event_id = str(event.get("event_id") or "")[:200]
+    if event_id:
+        existing = await db.scalar(
+            select(IdempotencyKey.id).where(
+                IdempotencyKey.user_id == user.id,
+                IdempotencyKey.endpoint == "paddle.webhook",
+                IdempotencyKey.key == event_id,
+            )
+        )
+        if existing is not None:
+            return {"received": True, "duplicate": True}
+        db.add(
+            IdempotencyKey(
+                user_id=user.id,
+                endpoint="paddle.webhook",
+                key=event_id,
+                status_code=200,
+                response={"received": True},
+            )
+        )
+        try:
+            await db.flush()
+        except IntegrityError:
+            await db.rollback()
+            return {"received": True, "duplicate": True}
 
     if customer_id:
         user.paddle_customer_id = customer_id

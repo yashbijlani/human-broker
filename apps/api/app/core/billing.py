@@ -95,6 +95,17 @@ def plan_for_price(price_id: str | None) -> str | None:
     return None
 
 
+# Subscription states that no longer earn paid caps. The webhook grants a plan only
+# on active/trialing and downgrades on canceled; past_due/paused used to keep paid
+# caps indefinitely until Paddle eventually canceled, so caps demote here as soon as
+# the recorded status leaves the healthy set. A NULL status (operator/test users
+# whose plan was set without a subscription) keeps its plan — only an explicit
+# unhealthy status demotes.
+_INACTIVE_SUBSCRIPTION_STATUSES = frozenset({"past_due", "paused", "canceled", "expired"})
+
+
 def caps_for_user(user) -> PlanCaps:
+    if getattr(user, "subscription_status", None) in _INACTIVE_SUBSCRIPTION_STATUSES:
+        return PLAN_CAPS["free"]
     plan = str(getattr(user, "plan", None) or "free").lower()
     return PLAN_CAPS.get(plan, PLAN_CAPS["free"])

@@ -91,27 +91,73 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
 
 @router.post("/session")
 async def exchange_session(
-    payload: SessionExchangeRequest, response: Response
+    payload: SessionExchangeRequest,
+    response: Response,
+    _: None = Depends(ip_rate_limit("auth")),
 ):
     """Hand the browser's Supabase tokens to an httpOnly cookie.
 
     The refresh token never needs to live in localStorage again: the browser keeps only
     the short-lived access token in memory, and this cookie (invisible to JS) carries
     the refresh grant that /auth/refresh exchanges server-side.
+
+    The refresh grant is bound to the access token's subject before it is stored:
+    a JWT refresh token must carry the same `sub`; an opaque Supabase refresh token
+    is validated against the token endpoint and the rotated grant it returns (whose
+    access token must also match) becomes the cookie. A mismatched pair is refused —
+    otherwise anyone could pair their own access token with someone else's refresh
+    grant (or vice versa) and the cookie jar would mix identities.
     """
     settings = get_settings()
     if not settings.supabase_url:
         raise AppError(400, "supabase_not_configured", "Supabase sign-in is not configured.")
     try:
-        verify_token(payload.access_token)
+        access_subject = str(verify_token(payload.access_token)["sub"])
     except Exception as exc:
         raise AppError(401, "invalid_token", "Invalid or expired authentication token.") from exc
-    _set_refresh_cookie(response, payload.refresh_token)
+
+    cookie_refresh = payload.refresh_token
+    if payload.refresh_token.count(".") == 2:
+        try:
+            refresh_subject = str(verify_token(payload.refresh_token)["sub"])
+        except Exception as exc:
+            raise AppError(401, "invalid_refresh_token", "Invalid refresh token.") from exc
+    else:
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                upstream = await client.post(
+                    f"{settings.supabase_url.rstrip('/')}/auth/v1/token",
+                    params={"grant_type": "refresh_token"},
+                    headers={
+                        "apikey": settings.supabase_anon_key,
+                        "content-type": "application/json",
+                    },
+                    json={"refresh_token": payload.refresh_token},
+                )
+        except httpx.HTTPError as exc:
+            raise AppError(502, "auth_upstream_unavailable", "Could not reach the identity provider.") from exc
+        if upstream.status_code != 200:
+            raise AppError(401, "invalid_refresh_token", "Invalid refresh token.")
+        data = upstream.json()
+        try:
+            refresh_subject = str(verify_token(str(data.get("access_token")))["sub"])
+        except Exception as exc:
+            raise AppError(401, "invalid_refresh_token", "Invalid refresh token.") from exc
+        if data.get("refresh_token"):
+            cookie_refresh = str(data["refresh_token"])
+
+    if refresh_subject != access_subject:
+        raise AppError(401, "token_mismatch", "Access and refresh tokens belong to different users.")
+    _set_refresh_cookie(response, cookie_refresh)
     return {"status": "ok"}
 
 
 @router.post("/refresh")
-async def refresh_session(response: Response, nb_refresh: str | None = Cookie(default=None)):
+async def refresh_session(
+    response: Response,
+    nb_refresh: str | None = Cookie(default=None),
+    _: None = Depends(ip_rate_limit("auth")),
+):
     settings = get_settings()
     if not settings.supabase_url or not nb_refresh:
         raise AppError(401, "no_session", "No session to refresh.")
