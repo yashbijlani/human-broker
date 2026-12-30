@@ -33,8 +33,10 @@ from app.models.entities import (
     User,
 )
 
-PLUS_MONTHLY = "pri_01m9zxpefsgz0pr8g29jh9hxk9"
-STARTER_MONTHLY = "pri_01ma9pqkdavys587fm63fqhfaj"
+PLUS_MONTHLY = "pri_01mb3shv1gkr1tnbt67v0fweaf"
+STARTER_MONTHLY = "pri_01mb3shtcvvst4h4t38600sw7y"
+# Legacy sandbox IDs: still recognized by plan_for_price during transition.
+SANDBOX_PLUS_MONTHLY = "pri_01m9zxpefsgz0pr8g29jh9hxk9"
 
 
 async def _provision(db, name: str, plan: str = "free") -> User:
@@ -230,6 +232,12 @@ async def test_billing_config_and_me_include_plan():
                 cfg = r.json()
                 assert cfg["prices"]["starter"]["monthly"] == STARTER_MONTHLY
                 assert cfg["current_plan"] == "free"
+
+                # Sandbox legacy IDs still resolve during the transition.
+                from app.core.billing import plan_for_price
+
+                assert plan_for_price(SANDBOX_PLUS_MONTHLY) == "plus"
+                assert plan_for_price(PLUS_MONTHLY) == "plus"
 
                 r = await client.get("/api/auth/me", headers=_headers(user))
                 assert r.json()["user"]["plan"] == "free"

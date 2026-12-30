@@ -7,6 +7,7 @@ The webhook is the source of truth for users.plan. Paddle sends
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import time
 
@@ -26,6 +27,63 @@ router = APIRouter(prefix="/billing", tags=["billing"])
 _SYNC_EVENTS = {"subscription.created", "subscription.activated", "subscription.updated"}
 
 
+def _client_token(settings) -> str:
+    if settings.paddle_environment == "live" and settings.paddle_client_token_live:
+        return settings.paddle_client_token_live
+    return settings.paddle_client_token
+
+
+def _webhook_secret(settings) -> str:
+    if settings.paddle_environment == "live" and settings.paddle_webhook_secret_live:
+        return settings.paddle_webhook_secret_live
+    return settings.paddle_webhook_secret
+
+
+_ip_allowlist_cache: tuple[float, tuple[ipaddress.IPv4Network, ...]] = (0.0, ())
+
+
+async def _paddle_ip_networks() -> tuple[ipaddress.IPv4Network, ...]:
+    global _ip_allowlist_cache
+    cached_at, networks = _ip_allowlist_cache
+    if networks and time.time() - cached_at < 3600:
+        return networks
+    import httpx
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get("https://api.paddle.com/ips")
+        resp.raise_for_status()
+        cidrs = (resp.json().get("data") or {}).get("ipv4_cidrs") or []
+    networks = tuple(
+        ipaddress.ip_network(cidr, strict=False)
+        for cidr in cidrs
+        if isinstance(cidr, str) and cidr
+    )
+    if networks:
+        _ip_allowlist_cache = (time.time(), networks)
+    return networks
+
+
+async def _check_ip_allowlist(request: Request) -> None:
+    """Optional source-IP gate (default off). HMAC remains authoritative."""
+    from app.core.net import client_ip
+
+    networks = await _paddle_ip_networks()
+    # Fail closed only on a successfully fetched non-empty list; a fetch error
+    # propagates as its own failure rather than silently allowing everything.
+    try:
+        ip = ipaddress.ip_address(client_ip(request))
+    except ValueError:
+        raise AppError(403, "ip_not_allowed", "Webhook source not allowed.") from None
+    def _allowed() -> bool:
+        try:
+            return any(ip in net for net in networks)
+        except TypeError:
+            return False
+
+    if not _allowed():
+        raise AppError(403, "ip_not_allowed", "Webhook source not allowed.")
+
+
 @router.get("/config")
 async def billing_config(
     current_user: User = Depends(get_current_user),
@@ -33,7 +91,7 @@ async def billing_config(
 ):
     settings = get_settings()
     return {
-        "client_token": settings.paddle_client_token,
+        "client_token": _client_token(settings),
         "environment": settings.paddle_environment,
         "prices": price_ids(),
         "plan_caps": {
@@ -83,9 +141,11 @@ def _first_price_id(data: dict) -> str | None:
 @router.post("/webhooks/paddle")
 async def paddle_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     settings = get_settings()
-    secret = settings.paddle_webhook_secret
+    secret = _webhook_secret(settings)
     if not secret:
         raise AppError(503, "webhook_not_configured", "Billing webhooks are not configured.")
+    if getattr(settings, "paddle_webhook_ip_allowlist", False):
+        await _check_ip_allowlist(request)
     raw_body = await request.body()
     if not _verify_signature(secret, request.headers.get("paddle-signature", ""), raw_body):
         raise AppError(401, "invalid_signature", "Invalid webhook signature.")

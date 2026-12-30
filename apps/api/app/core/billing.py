@@ -1,7 +1,10 @@
-"""Plan catalog + per-plan caps (billing slice, Paddle sandbox IDs as defaults).
+"""Plan catalog + per-plan caps.
 
-Price IDs are env-overridable via the PADDLE_PRICE_* settings so live IDs can be
-swapped in without code changes. Allowances come from the pricing plan
+Default price IDs are LIVE. Sandbox IDs are kept as a legacy fallback map so
+webhook payloads from the still-active sandbox destination keep mapping to a
+plan during transition. Price IDs are env-overridable via PADDLE_PRICE_*
+settings (prod currently pins sandbox overrides until the go-live flip).
+Allowances come from the pricing plan
 (/home/penguin/.opencode/plan/nameone-pricing-tiers.md, not shipped in-repo).
 """
 
@@ -23,7 +26,27 @@ PLAN_CAPS: dict[str, PlanCaps] = {
     "team": PlanCaps(tokens_per_month=20_000_000, searches_per_day=100, intros_per_day=100),
 }
 
-# Paddle sandbox price IDs (created 2026-12-17). Monthly always; annual except team.
+# Live Paddle price IDs (created 2026-12-30, additive migration from sandbox).
+# Monthly always; annual except team.
+_DEFAULT_PRICES: dict[str, dict[str, str]] = {
+    "starter": {
+        "monthly": "pri_01mb3shtcvvst4h4t38600sw7y",
+        "annual": "pri_01mb3shtq5cwxh8qzkk33expb4",
+    },
+    "plus": {
+        "monthly": "pri_01mb3shv1gkr1tnbt67v0fweaf",
+        "annual": "pri_01mb3shvbppny9zb00rakypexr",
+    },
+    "premium": {
+        "monthly": "pri_01mb3shvp3mgcwdahecw07qb75",
+        "annual": "pri_01mb3shw0kmc8akrr1g94s4x13",
+    },
+    "team": {"monthly": "pri_01mb3shwb0mk7wgwddz6p184c9"},
+}
+
+# Legacy sandbox price IDs (created 2026-12-17). Kept only so plan_for_price
+# still recognizes sandbox webhook payloads during the transition; price_ids()
+# serving (checkout config) uses live defaults unless env overrides pin sandbox.
 _SANDBOX_PRICES: dict[str, dict[str, str]] = {
     "starter": {
         "monthly": "pri_01ma9pqkdavys587fm63fqhfaj",
@@ -46,21 +69,8 @@ def price_ids() -> dict[str, dict[str, str]]:
     from app.core.config import get_settings
 
     settings = get_settings()
-    if getattr(settings, "paddle_environment", "sandbox") == "live":
-        # Never serve sandbox price IDs in live mode: a missing override must fail
-        # loudly here (and again at boot via enforce_production_posture).
-        missing = [
-            f"paddle_price_{plan}_{cycle}"
-            for plan, prices in _SANDBOX_PRICES.items()
-            for cycle in prices
-            if not getattr(settings, f"paddle_price_{plan}_{cycle}", "")
-        ]
-        if missing:
-            raise RuntimeError(
-                "Paddle live price overrides missing: " + ", ".join(sorted(missing))
-            )
     out: dict[str, dict[str, str]] = {}
-    for plan, prices in _SANDBOX_PRICES.items():
+    for plan, prices in _DEFAULT_PRICES.items():
         entry = dict(prices)
         for cycle in ("monthly", "annual"):
             override = getattr(
@@ -76,6 +86,10 @@ def plan_for_price(price_id: str | None) -> str | None:
     if not price_id:
         return None
     for plan, prices in price_ids().items():
+        if price_id in prices.values():
+            return plan
+    # Transition fallback: sandbox webhook payloads still map to a plan.
+    for plan, prices in _SANDBOX_PRICES.items():
         if price_id in prices.values():
             return plan
     return None

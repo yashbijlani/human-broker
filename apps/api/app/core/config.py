@@ -93,6 +93,15 @@ class Settings(BaseSettings):
     paddle_api_key: str = ""
     paddle_webhook_secret: str = ""
     paddle_client_token: str = ""
+    # Live credentials, stored alongside sandbox ones until the go-live env flip.
+    # Used only when paddle_environment == "live" (see api/billing.py).
+    paddle_client_token_live: str = ""
+    paddle_webhook_secret_live: str = ""
+    # Optional source-IP allowlist for the webhook (Paddle /ips list). Off by
+    # default: via the Vercel rewrite the source IP is Vercel's, not Paddle's,
+    # so enabling it before the direct-to-Render destination is in use would
+    # false-reject. HMAC signature remains the authoritative check.
+    paddle_webhook_ip_allowlist: bool = False
     paddle_environment: str = "sandbox"
     paddle_price_starter_monthly: str = ""
     paddle_price_starter_annual: str = ""
@@ -248,22 +257,13 @@ class Settings(BaseSettings):
         if "localhost" in self.database_url or "127.0.0.1" in self.database_url:
             problems.append("DATABASE_URL must be set (not the localhost default)")
         if self.paddle_environment == "live":
-            if not self.paddle_client_token:
+            # Live defaults now live in core/billing.py, so PADDLE_PRICE_*
+            # overrides are optional. Credentials may be the *_LIVE fields or
+            # the plain fields set to live values at flip time.
+            if not self.paddle_client_token_live and not self.paddle_client_token:
                 problems.append("PADDLE_CLIENT_TOKEN must be set when PADDLE_ENVIRONMENT=live")
-            if not self.paddle_webhook_secret:
+            if not self.paddle_webhook_secret_live and not self.paddle_webhook_secret:
                 problems.append("PADDLE_WEBHOOK_SECRET must be set when PADDLE_ENVIRONMENT=live")
-            for _plan, _cycles in {
-                "starter": ("monthly", "annual"),
-                "plus": ("monthly", "annual"),
-                "premium": ("monthly", "annual"),
-                "team": ("monthly",),
-            }.items():
-                for _cycle in _cycles:
-                    if not getattr(self, f"paddle_price_{_plan}_{_cycle}", ""):
-                        problems.append(
-                            f"PADDLE_PRICE_{_plan.upper()}_{_cycle.upper()} must be set "
-                            "when PADDLE_ENVIRONMENT=live"
-                        )
         if problems:
             raise ValueError("Invalid production configuration: " + "; ".join(problems))
         return self
