@@ -325,6 +325,45 @@ export function setStoredUser(user: UserSummary | null): void {
   }
 }
 
+const CHAT_STORAGE_KEY = "human_broker_chat_cache";
+
+export interface StoredChatCache {
+  user_id: string;
+  messages: ChatMessageItem[];
+  profile_summary: ProfileSummary | null;
+  profile_approved: boolean;
+  pending_outreaches: PendingOutreach[];
+}
+
+export function getStoredChatCache(): StoredChatCache | null {
+  // Last good chat payload, so a returning user paints real content on first
+  // render while boot revalidates in the background. Keyed by user id: App
+  // only seeds when it matches the cached user, so accounts never cross.
+  try {
+    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredChatCache;
+    return parsed && parsed.user_id && Array.isArray(parsed.messages) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredChatCache(userId: string, cache: Omit<StoredChatCache, "user_id">): void {
+  try {
+    const payload: StoredChatCache = {
+      user_id: userId,
+      messages: cache.messages.slice(-25),
+      profile_summary: cache.profile_summary,
+      profile_approved: cache.profile_approved,
+      pending_outreaches: cache.pending_outreaches,
+    };
+    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    /* storage unavailable or quota exceeded: cache is best-effort */
+  }
+}
+
 export function setStoredToken(token: string | null): void {
   try {
     if (token) {
@@ -332,6 +371,7 @@ export function setStoredToken(token: string | null): void {
     } else {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       localStorage.removeItem(USER_STORAGE_KEY);
+      localStorage.removeItem(CHAT_STORAGE_KEY);
     }
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {

@@ -12,8 +12,10 @@ import {
 } from "lucide-react";
 import {
   api,
+  getStoredChatCache,
   getStoredToken,
   getStoredUser,
+  setStoredChatCache,
   setStoredUser,
   type ChatMessageItem,
   type ConversationItem,
@@ -31,10 +33,22 @@ import {
 import { Avatar } from "@/components/Avatar";
 import { AccountMenu } from "@/components/AccountMenu";
 import { AgentChatSection } from "@/components/AgentChatSection";
-import { AuthGate } from "@/components/AuthGate";
 
-// Non-chat surfaces load on demand: the initial bundle carries only the shell,
-// auth gate, and agent chat (the LCP path). Everything below splits out.
+// Non-chat surfaces load on demand: the initial bundle carries only the shell
+// and agent chat (the LCP path). Everything below splits out.
+const AuthGate = lazy(() =>
+  import("@/components/AuthGate").then((m) => ({ default: m.AuthGate })),
+);
+
+// Returning users paint instantly from the last cached chat payload; the
+// workspace load that follows replaces it with fresh server state.
+const CHAT_SEED = (() => {
+  const cachedUser = getStoredUser();
+  if (!cachedUser) return null;
+  const cache = getStoredChatCache();
+  return cache && cache.user_id === cachedUser.id ? cache : null;
+})();
+const CHAT_SEED_IDS = new Set(CHAT_SEED?.messages.map((m) => m.id) ?? []);
 const AccountPage = lazy(() =>
   import("@/components/AccountPage").then((m) => ({ default: m.AccountPage })),
 );
@@ -393,18 +407,22 @@ export function App() {
     }
   }, [activeTab, userId]);
 
-  // Agent Chat & profile-summary state
+  // Agent Chat & profile-summary state (seeded from the chat cache when present)
   const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(
-    null,
+    CHAT_SEED?.profile_summary ?? null,
   );
-  const [profileApproved, setProfileApproved] = useState(false);
-  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
-  const [chatLoaded, setChatLoaded] = useState(false);
+  const [profileApproved, setProfileApproved] = useState(
+    CHAT_SEED?.profile_approved ?? false,
+  );
+  const [messages, setMessages] = useState<ChatMessageItem[]>(
+    CHAT_SEED?.messages ?? [],
+  );
+  const [chatLoaded, setChatLoaded] = useState(CHAT_SEED != null);
   // Every server message id seen this session. A persisted copy of an optimistic message is
   // by definition one we have never seen; older identical messages are not.
-  const seenMessageIds = useRef<Set<string>>(new Set());
+  const seenMessageIds = useRef<Set<string>>(new Set(CHAT_SEED_IDS));
   const [pendingOutreaches, setPendingOutreaches] = useState<PendingOutreach[]>(
-    [],
+    CHAT_SEED?.pending_outreaches ?? [],
   );
   const [sendingChat, setSendingChat] = useState(false);
   const [chatStage, setChatStage] = useState<string | null>(null);
@@ -514,6 +532,15 @@ export function App() {
       setIncomingTotal(incRes.total_count);
       setNewIncoming(incRes.new_count);
       setConversations(convRes.conversations);
+      const cacheUserId = getStoredUser()?.id;
+      if (cacheUserId) {
+        setStoredChatCache(cacheUserId, {
+          messages: chatRes.messages,
+          profile_summary: chatRes.profile_summary,
+          profile_approved: chatRes.profile_approved,
+          pending_outreaches: outRes.pending_outreaches,
+        });
+      }
     } catch (err) {
       if (gen !== loadGen.current) return;
       setChatLoaded(true);
@@ -871,15 +898,17 @@ export function App() {
   if (!user) {
     return (
       <>
-        <AuthGate
-          demoUsers={demoUsers}
-          initialError={authError}
-          onAuthenticated={(u) => {
-            setAuthError(null);
-            setUser(u);
-            setActiveTab("chat");
-          }}
-        />
+        <Suspense fallback={null}>
+          <AuthGate
+            demoUsers={demoUsers}
+            initialError={authError}
+            onAuthenticated={(u) => {
+              setAuthError(null);
+              setUser(u);
+              setActiveTab("chat");
+            }}
+          />
+        </Suspense>
         {resetToken && (
           <Suspense fallback={null}>
             <ResetPasswordDialog token={resetToken} onClose={() => setResetToken(null)} />
