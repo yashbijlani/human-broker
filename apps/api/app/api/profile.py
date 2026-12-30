@@ -1,13 +1,21 @@
+import asyncio
 from datetime import datetime, timezone
+from pathlib import PurePath
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
 from app.agent.profile_view import build_profile_summary, profile_section_titles
+from app.agent.resume_file import (
+    RESUME_FILE_MAX_BYTES,
+    ResumeFileError,
+    extract_resume_text,
+)
 from app.agent.text import extract_resume_facts
+from app.core.errors import AppError
 from app.agent.wiki import (
     WIKI_SCHEMA_DOCUMENT,
     apply_profile_budget,
@@ -43,6 +51,26 @@ class VisibilityRequest(BaseModel):
 
 class ResumeImportRequest(BaseModel):
     text: str = Field(min_length=20, max_length=20000)
+
+
+class ResumeConfirmRequest(BaseModel):
+    """User-confirmed resume facts from the upload preview (Option A)."""
+
+    seniority: str | None = Field(default=None, max_length=32)
+    remote_preference: str | None = Field(default=None, max_length=32)
+    availability: str | None = Field(default=None, max_length=32)
+    comp_expectation: str | None = Field(default=None, max_length=120)
+    work_authorization: str | None = Field(default=None, max_length=120)
+    years_experience: int | None = Field(default=None, ge=0, le=60)
+    primary_role: str | None = Field(default=None, max_length=120)
+    skills: list[str] = Field(default_factory=list, max_length=40)
+    location: str | None = Field(default=None, max_length=120)
+
+
+_SENIORITIES = {"junior", "mid", "senior", "staff"}
+_REMOTES = {"remote", "hybrid", "onsite"}
+_AVAILABILITIES = {"available_now", "open"}
+_RESUME_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 
 class ApproveProfileRequest(BaseModel):
@@ -129,6 +157,27 @@ async def update_visibility(
     return _profile_payload(profile, debug=get_settings().debug)
 
 
+async def _apply_resume_facts(engine, profile, user, facts: dict, log_detail: str) -> None:
+    """Persist confirmed resume facts onto the profile (typed cols + structured merge)."""
+    for field in ("seniority", "remote_preference", "availability", "comp_expectation", "work_authorization", "years_experience", "primary_role"):
+        if facts.get(field) is not None:
+            setattr(profile, field, facts[field])
+    structured = dict(profile.structured_data or {})
+    skills = list(structured.get("skills") or [])
+    for s in facts.get("skills") or []:
+        s = str(s).strip()[:60]
+        if s and s not in skills:
+            skills.append(s)
+    structured["skills"] = skills[:30]
+    if facts.get("location"):
+        structured["location"] = str(facts["location"]).strip()[:120]
+    profile.structured_data = structured
+    profile.version += 1
+    profile.wiki_log += format_log_entry("import", log_detail)
+    await engine.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+    await engine.refresh_embedding(user.id, profile)
+
+
 @router.post("/import-resume")
 async def import_resume(
     payload: ResumeImportRequest,
@@ -141,22 +190,78 @@ async def import_resume(
     engine = PersonalAgentEngine(db=db)
     profile = await engine.ensure_profile(current_user)
     facts = extract_resume_facts(payload.text)
-    for field in ("seniority", "remote_preference", "availability", "comp_expectation", "work_authorization", "years_experience", "primary_role"):
-        if facts.get(field) is not None:
-            setattr(profile, field, facts[field])
-    structured = dict(profile.structured_data or {})
-    skills = list(structured.get("skills") or [])
-    for s in facts.get("skills") or []:
-        if s not in skills:
-            skills.append(s)
-    structured["skills"] = skills[:30]
-    if facts.get("location"):
-        structured["location"] = facts["location"]
-    profile.structured_data = structured
-    profile.version += 1
-    profile.wiki_log += format_log_entry("import", "Resume imported (typed facts extracted)")
-    await engine.wiki_store.sync_to_disk(current_user.id, profile.profile_markdown, profile.wiki_log)
-    await engine.refresh_embedding(current_user.id, profile)
+    await _apply_resume_facts(
+        engine, profile, current_user, facts, "Resume imported (typed facts extracted)"
+    )
+    await db.commit()
+    return _profile_payload(profile, debug=get_settings().debug)
+
+
+@router.post("/import-resume-file")
+async def import_resume_file(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    """Upload preview only: extract facts WITHOUT saving (Option A).
+
+    The client shows the extracted fields for confirm/correct, then saves via
+    /import-resume/confirm. The raw file text is never stored.
+    """
+    ext = PurePath(file.filename or "").suffix.lower()
+    if ext not in _RESUME_EXTENSIONS:
+        raise AppError(415, "resume_unsupported_type", "Please upload a PDF, DOCX, or TXT resume.")
+    data = await file.read(RESUME_FILE_MAX_BYTES + 1)
+    if len(data) > RESUME_FILE_MAX_BYTES:
+        raise AppError(413, "resume_too_large", "That file is over 3 MB. Please upload a smaller resume.")
+    try:
+        text = await asyncio.to_thread(extract_resume_text, file.filename or "", data)
+    except ResumeFileError as exc:
+        raise AppError(422, "resume_unreadable", str(exc)) from exc
+    if len(text.strip()) < 20:
+        raise AppError(
+            422,
+            "resume_unreadable",
+            "Could not read enough text from that file (scanned/image PDFs are not supported yet). Paste the text instead.",
+        )
+    return {"facts": extract_resume_facts(text)}
+
+
+@router.post("/import-resume/confirm")
+async def import_resume_confirm(
+    payload: ResumeConfirmRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+    __: None = Depends(within_llm_budget),
+):
+    """Save user-confirmed resume facts (enum-normalized; unknown values dropped)."""
+    engine = PersonalAgentEngine(db=db)
+    profile = await engine.ensure_profile(current_user)
+
+    def _enum(value: str | None, allowed: set[str]) -> str | None:
+        v = (value or "").strip().lower()
+        return v if v in allowed else None
+
+    def _clean(value: str | None) -> str | None:
+        v = (value or "").strip()
+        return v[:120] if v else None
+
+    facts = {
+        "seniority": _enum(payload.seniority, _SENIORITIES),
+        "remote_preference": _enum(payload.remote_preference, _REMOTES),
+        "availability": _enum(payload.availability, _AVAILABILITIES),
+        "comp_expectation": _clean(payload.comp_expectation),
+        "work_authorization": _clean(payload.work_authorization),
+        "years_experience": payload.years_experience,
+        "primary_role": _clean(payload.primary_role),
+        "skills": [s.strip() for s in payload.skills if s and s.strip()][:40],
+        "location": _clean(payload.location),
+    }
+    await _apply_resume_facts(
+        engine, profile, current_user, facts, "Resume imported from file (user-confirmed facts)"
+    )
     await db.commit()
     return _profile_payload(profile, debug=get_settings().debug)
 

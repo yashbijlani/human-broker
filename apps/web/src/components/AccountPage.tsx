@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Briefcase, Camera, Eye, Heart, LogOut, UserX } from "lucide-react";
-import { api, type UserSummary } from "@/lib/api";
+import { api, type ResumeFacts, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/Avatar";
@@ -60,6 +60,8 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [resumeText, setResumeText] = useState("");
   const [resumeBusy, setResumeBusy] = useState(false);
   const [resumeSummary, setResumeSummary] = useState<string | null>(null);
+  const [resumePreview, setResumePreview] = useState<ResumeFacts | null>(null);
+  const [resumeSkillsText, setResumeSkillsText] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -83,6 +85,8 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     setShowDeleteConfirm(false);
     setResumeText("");
     setResumeSummary(null);
+    setResumePreview(null);
+    setResumeSkillsText("");
     setAvatarVersion(user.avatar_version ?? 0);
   }, [user.avatar_version]);
 
@@ -108,6 +112,53 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
       setNotice("Resume imported into your profile.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to import resume");
+    } finally {
+      setResumeBusy(false);
+    }
+  };
+
+  const previewResumeFile = async (file: File) => {
+    setResumeBusy(true);
+    setError(null);
+    try {
+      const res = await api.previewResumeFile(file);
+      setResumePreview(res.facts);
+      setResumeSkillsText((res.facts.skills ?? []).join(", "));
+      setResumeSummary(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to read that resume file");
+    } finally {
+      setResumeBusy(false);
+    }
+  };
+
+  const confirmResumeImport = async () => {
+    if (!resumePreview) return;
+    setResumeBusy(true);
+    setError(null);
+    try {
+      const payload = await api.confirmResumeImport({
+        ...resumePreview,
+        skills: resumeSkillsText.split(",").map((s) => s.trim()).filter(Boolean),
+      });
+      const t = payload.typed;
+      const bits = [
+        t?.primary_role,
+        t?.seniority,
+        t?.years_experience != null ? `${t.years_experience} years' experience` : null,
+        t?.remote_preference,
+        payload.location || null,
+      ].filter(Boolean);
+      setResumeSummary(
+        bits.length
+          ? `Saved — ${bits.join(" · ")}. Correct anything by telling your agent.`
+          : "Saved. Tell your agent anything it should know about your experience.",
+      );
+      setResumePreview(null);
+      setResumeSkillsText("");
+      setNotice("Resume details saved to your profile.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save resume details");
     } finally {
       setResumeBusy(false);
     }
@@ -307,6 +358,128 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               </Button>
               {resumeSummary && (
                 <p className="text-[11px] text-stone-500">{resumeSummary}</p>
+              )}
+            </div>
+            <div className="space-y-2 border-t border-stone-100 pt-2.5">
+              <p className="text-[11px] text-stone-500">
+                Or upload a resume file (PDF, DOCX, or TXT, up to 3 MB). We&apos;ll
+                show you what we picked out — nothing is saved until you confirm.
+                Only the extracted details are stored, never the file itself.
+              </p>
+              <input
+                type="file"
+                accept=".pdf,.docx,.txt,.md"
+                disabled={resumeBusy}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void previewResumeFile(f);
+                  e.target.value = "";
+                }}
+                className="block w-full text-xs text-stone-600 file:mr-2 file:rounded-md file:border file:border-stone-300 file:bg-stone-50 file:px-2.5 file:py-1.5 file:text-xs file:text-stone-900 disabled:opacity-50"
+              />
+              {resumePreview && (
+                <div className="space-y-2 rounded-md border border-stone-200 bg-stone-50 p-3">
+                  <p className="text-xs font-medium text-stone-900">Check these details</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="space-y-1 text-[11px] text-stone-500">
+                      Role
+                      <Input
+                        value={resumePreview.primary_role ?? ""}
+                        onChange={(e) => setResumePreview({ ...resumePreview, primary_role: e.target.value })}
+                        placeholder="e.g. Senior Rust engineer"
+                      />
+                    </label>
+                    <label className="space-y-1 text-[11px] text-stone-500">
+                      Seniority
+                      <select
+                        value={resumePreview.seniority ?? ""}
+                        onChange={(e) => setResumePreview({ ...resumePreview, seniority: e.target.value || null })}
+                        className="w-full rounded-md border border-stone-200 bg-stone-50 px-2 py-1.5 text-xs text-stone-900"
+                      >
+                        <option value="">Not sure</option>
+                        <option value="junior">Junior</option>
+                        <option value="mid">Mid-level</option>
+                        <option value="senior">Senior</option>
+                        <option value="staff">Staff+</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1 text-[11px] text-stone-500">
+                      Years of experience
+                      <Input
+                        type="number"
+                        min={0}
+                        max={60}
+                        value={resumePreview.years_experience ?? ""}
+                        onChange={(e) =>
+                          setResumePreview({
+                            ...resumePreview,
+                            years_experience: e.target.value === "" ? null : Number(e.target.value),
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="space-y-1 text-[11px] text-stone-500">
+                      Work style
+                      <select
+                        value={resumePreview.remote_preference ?? ""}
+                        onChange={(e) =>
+                          setResumePreview({ ...resumePreview, remote_preference: e.target.value || null })
+                        }
+                        className="w-full rounded-md border border-stone-200 bg-stone-50 px-2 py-1.5 text-xs text-stone-900"
+                      >
+                        <option value="">Not sure</option>
+                        <option value="remote">Remote</option>
+                        <option value="hybrid">Hybrid</option>
+                        <option value="onsite">On-site</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1 text-[11px] text-stone-500">
+                      Location
+                      <Input
+                        value={resumePreview.location ?? ""}
+                        onChange={(e) => setResumePreview({ ...resumePreview, location: e.target.value })}
+                        placeholder="e.g. Berlin"
+                      />
+                    </label>
+                    <label className="space-y-1 text-[11px] text-stone-500">
+                      Availability
+                      <select
+                        value={resumePreview.availability ?? ""}
+                        onChange={(e) =>
+                          setResumePreview({ ...resumePreview, availability: e.target.value || null })
+                        }
+                        className="w-full rounded-md border border-stone-200 bg-stone-50 px-2 py-1.5 text-xs text-stone-900"
+                      >
+                        <option value="">Not sure</option>
+                        <option value="available_now">Available now</option>
+                        <option value="open">Open to opportunities</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="block space-y-1 text-[11px] text-stone-500">
+                    Skills (comma-separated)
+                    <Input
+                      value={resumeSkillsText}
+                      onChange={(e) => setResumeSkillsText(e.target.value)}
+                      placeholder="Python, Kubernetes, Terraform"
+                    />
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" disabled={resumeBusy} onClick={() => void confirmResumeImport()}>
+                      {resumeBusy ? "Saving…" : "Save resume details"}
+                    </Button>
+                    <button
+                      type="button"
+                      className="text-[11px] text-stone-500 underline hover:text-stone-800"
+                      onClick={() => {
+                        setResumePreview(null);
+                        setResumeSkillsText("");
+                      }}
+                    >
+                      Discard
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           </div>

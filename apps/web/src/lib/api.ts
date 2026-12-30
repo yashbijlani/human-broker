@@ -168,6 +168,18 @@ export interface ProfileSummary extends SharedProfileSummary {
   } | null;
 }
 
+export interface ResumeFacts {
+  seniority?: string | null;
+  remote_preference?: string | null;
+  availability?: string | null;
+  comp_expectation?: string | null;
+  work_authorization?: string | null;
+  years_experience?: number | null;
+  primary_role?: string | null;
+  skills?: string[];
+  location?: string | null;
+}
+
 export interface PendingOutreach {
   id: string;
   search_intent: string;
@@ -333,7 +345,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false
     localToken ?? (isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null);
 
   const headers = new Headers(init.headers || {});
-  if (!headers.has("Content-Type") && init.body) {
+  if (!headers.has("Content-Type") && init.body && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
   if (token) {
@@ -599,6 +611,21 @@ export const api = {
     apiFetch<ProfileSummary>("/profile/import-resume", {
       method: "POST",
       body: JSON.stringify({ text }),
+    }),
+
+  previewResumeFile: async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiFetch<{ facts: ResumeFacts }>("/profile/import-resume-file", {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  confirmResumeImport: (facts: ResumeFacts) =>
+    apiFetch<ProfileSummary>("/profile/import-resume/confirm", {
+      method: "POST",
+      body: JSON.stringify(facts),
     }),
 
   getBillingConfig: () =>
