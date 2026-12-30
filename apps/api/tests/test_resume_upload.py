@@ -203,3 +203,63 @@ async def test_upload_rejects_oversize_bad_ext_and_unauth():
                 assert r.status_code == 401, r.text
         finally:
             await _cleanup(db, ids)
+
+
+@pytest.mark.asyncio
+async def test_upload_rejects_mismatched_and_malicious_files():
+    await db_engine.dispose()
+    async with SessionLocal() as db:
+        user = await _provision(db, "Malicious")
+        ids = [user.id]
+        try:
+            await db.commit()
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                # Renamed executable disguised as .txt (MZ magic) -> 422.
+                r = await client.post(
+                    "/api/profile/import-resume-file",
+                    files={"file": ("resume.txt", b"MZ" + b"\x90" * 200, "text/plain")},
+                    headers=_headers(user),
+                )
+                assert r.status_code == 422, r.text
+
+                # Non-PDF bytes under a .pdf name -> 422.
+                r = await client.post(
+                    "/api/profile/import-resume-file",
+                    files={"file": ("resume.pdf", b"not a pdf at all, just text", "application/pdf")},
+                    headers=_headers(user),
+                )
+                assert r.status_code == 422, r.text
+
+                # Zip-bomb DOCX: document.xml compresses >100x -> 422.
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                    zf.writestr("word/document.xml", "<w:document><w:body>" + "A" * 200_000 + "</w:body></w:document>")
+                r = await client.post(
+                    "/api/profile/import-resume-file",
+                    files={"file": ("resume.docx", buf.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+                    headers=_headers(user),
+                )
+                assert r.status_code == 422, r.text
+
+                # DOCTYPE/ENTITY payload: regex extraction ignores it, never 500.
+                xml = (
+                    '<?xml version="1.0"?><!DOCTYPE w:document [<!ENTITY xxe "boom">]>'
+                    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                    "<w:body><w:p><w:r><w:t>Senior Rust engineer</w:t></w:r></w:p>"
+                    "<w:p><w:r><w:t>6+ years of experience with Rust in Berlin</w:t></w:r></w:p>"
+                    "</w:body></w:document>"
+                )
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w") as zf:
+                    zf.writestr("word/document.xml", xml)
+                r = await client.post(
+                    "/api/profile/import-resume-file",
+                    files={"file": ("resume.docx", buf.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+                    headers=_headers(user),
+                )
+                assert r.status_code == 200, r.text
+                assert "boom" not in r.text
+                assert r.json()["facts"]["seniority"] == "senior"
+        finally:
+            await _cleanup(db, ids)

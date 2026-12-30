@@ -525,7 +525,7 @@ def _resume_title_lines(raw: str, limit: int = 50) -> list[str]:
 
 
 def extract_resume_facts(text: str) -> dict:
-    """Deterministic resume/paste extraction into typed profile facts. No LLM call."""
+    """Deterministic resume extraction into typed profile facts. No LLM call."""
     raw = (text or "").strip()
     lower = raw.lower()
     facts: dict = {}
@@ -1791,18 +1791,4 @@ def search_is_underspecified(query_text: str) -> bool:
     return len(concepts) < 2
 
 
-_RESUME_IMPORT_PHRASES = (
-    "import my resume", "import resume", "here's my resume", "here is my resume",
-    "my resume:", "paste my resume", "resume below", "cv below", "here's my cv",
-    "here is my cv", "update my resume with", "upload my resume",
-)
 
-
-def resume_import_request(user_text: str) -> bool:
-    """True when the user explicitly pastes/imports a resume in chat.
-
-    Explicit phrases only: ordinary chat mentioning a resume ("my resume is
-    being updated") must still flow through wiki ingest, not the import path.
-    """
-    lower = (user_text or "").lower()
-    return any(phrase in lower for phrase in _RESUME_IMPORT_PHRASES)

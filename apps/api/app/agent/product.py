@@ -26,7 +26,7 @@ What you can do with your agent:
   * Jobs: ask the agent to find roles for you ("find jobs for me", "I'm looking
     for a job") — it searches for people who are hiring and whose needs fit your
     profile. If your ask is broad, it will ask what role and skills you want first;
-    pasting your resume (Account page, or "import my resume:" in chat) gives it
+    uploading your resume file on the Account page (Resume section) gives it
     much more to match on.
   * Hiring: ask it to find candidates for a role. Candidates only appear if they
     turned on "Open to recruiter contact" in their Account settings.

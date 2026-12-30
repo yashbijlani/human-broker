@@ -607,12 +607,6 @@ export const api = {
       body: JSON.stringify({ hidden_sections: hiddenSections }),
     }),
 
-  importResume: (text: string) =>
-    apiFetch<ProfileSummary>("/profile/import-resume", {
-      method: "POST",
-      body: JSON.stringify({ text }),
-    }),
-
   previewResumeFile: async (file: File) => {
     const form = new FormData();
     form.append("file", file);

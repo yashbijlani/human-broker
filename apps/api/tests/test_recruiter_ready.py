@@ -84,8 +84,15 @@ async def test_resume_import_sets_typed_fields_and_structured_skills():
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
                 r = await client.post(
-                    "/api/profile/import-resume",
-                    json={"text": "Senior Rust engineer, 6+ years experience, remote, based in Berlin, available immediately, no sponsorship needed, $120k"},
+                    "/api/profile/import-resume-file",
+                    files={"file": ("resume.txt", b"Senior Rust engineer, 6+ years experience, remote, based in Berlin, available immediately, no sponsorship needed, $120k", "text/plain")},
+                    headers=_headers(user),
+                )
+                assert r.status_code == 200, r.text
+                facts = r.json()["facts"]
+                r = await client.post(
+                    "/api/profile/import-resume/confirm",
+                    json=facts,
                     headers=_headers(user),
                 )
                 assert r.status_code == 200, r.text

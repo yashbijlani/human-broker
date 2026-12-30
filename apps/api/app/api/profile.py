@@ -49,10 +49,6 @@ class VisibilityRequest(BaseModel):
     hidden_sections: list[str] = Field(default_factory=list, max_length=20)
 
 
-class ResumeImportRequest(BaseModel):
-    text: str = Field(min_length=20, max_length=20000)
-
-
 class ResumeConfirmRequest(BaseModel):
     """User-confirmed resume facts from the upload preview (Option A)."""
 
@@ -178,25 +174,6 @@ async def _apply_resume_facts(engine, profile, user, facts: dict, log_detail: st
     await engine.refresh_embedding(user.id, profile)
 
 
-@router.post("/import-resume")
-async def import_resume(
-    payload: ResumeImportRequest,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(user_rate_limit("respond")),
-    __: None = Depends(within_llm_budget),
-):
-    """Deterministic resume import: typed facts + skills/location into structured_data."""
-    engine = PersonalAgentEngine(db=db)
-    profile = await engine.ensure_profile(current_user)
-    facts = extract_resume_facts(payload.text)
-    await _apply_resume_facts(
-        engine, profile, current_user, facts, "Resume imported (typed facts extracted)"
-    )
-    await db.commit()
-    return _profile_payload(profile, debug=get_settings().debug)
-
-
 @router.post("/import-resume-file")
 async def import_resume_file(
     file: UploadFile = File(...),
@@ -223,7 +200,7 @@ async def import_resume_file(
         raise AppError(
             422,
             "resume_unreadable",
-            "Could not read enough text from that file (scanned/image PDFs are not supported yet). Paste the text instead.",
+            "Could not read enough text from that file (scanned/image PDFs are not supported yet). Please upload a file with a text layer, or tell your agent your details in chat.",
         )
     return {"facts": extract_resume_facts(text)}
 

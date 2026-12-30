@@ -57,7 +57,6 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [viewers, setViewers] = useState<
     { user_id: string; display_name: string; agent_handle: string; times_found: number; last_seen_at: string | null }[]
   >([]);
-  const [resumeText, setResumeText] = useState("");
   const [resumeBusy, setResumeBusy] = useState(false);
   const [resumeSummary, setResumeSummary] = useState<string | null>(null);
   const [resumePreview, setResumePreview] = useState<ResumeFacts | null>(null);
@@ -83,39 +82,11 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     setNotice(null);
     setConfirmText("");
     setShowDeleteConfirm(false);
-    setResumeText("");
     setResumeSummary(null);
     setResumePreview(null);
     setResumeSkillsText("");
     setAvatarVersion(user.avatar_version ?? 0);
   }, [user.avatar_version]);
-
-  const importResume = async () => {
-    setResumeBusy(true);
-    setError(null);
-    try {
-      const payload = await api.importResume(resumeText);
-      const t = payload.typed;
-      const bits = [
-        t?.primary_role,
-        t?.seniority,
-        t?.years_experience != null ? `${t.years_experience} years' experience` : null,
-        t?.remote_preference,
-        payload.location || null,
-      ].filter(Boolean);
-      setResumeSummary(
-        bits.length
-          ? `Imported — ${bits.join(" · ")}. Correct anything by telling your agent.`
-          : "Imported. Tell your agent anything it should know about your experience.",
-      );
-      setResumeText("");
-      setNotice("Resume imported into your profile.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to import resume");
-    } finally {
-      setResumeBusy(false);
-    }
-  };
 
   const previewResumeFile = async (file: File) => {
     setResumeBusy(true);
@@ -334,35 +305,17 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               <div>
                 <div className="text-xs font-medium text-stone-900">Resume</div>
                 <p className="text-[11px] text-stone-500">
-                  Looking for a job? Paste your resume text and I&apos;ll pick out
-                  your role, skills, and experience for recruiters. You can also
-                  paste it in chat with &ldquo;import my resume:&rdquo;.
+                  Looking for a job? Upload your resume file and I&apos;ll pick out
+                  your role, skills, and experience for recruiters.
                 </p>
               </div>
             </div>
-            <textarea
-              value={resumeText}
-              onChange={(e) => setResumeText(e.target.value)}
-              rows={6}
-              placeholder="Paste your resume text here…"
-              className="w-full rounded-md border border-stone-200 bg-stone-50 px-2.5 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-400"
-            />
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={resumeBusy || resumeText.trim().length < 20}
-                onClick={() => void importResume()}
-              >
-                {resumeBusy ? "Importing…" : "Import resume"}
-              </Button>
-              {resumeSummary && (
-                <p className="text-[11px] text-stone-500">{resumeSummary}</p>
-              )}
-            </div>
+            {resumeSummary && (
+              <p className="text-[11px] text-stone-500">{resumeSummary}</p>
+            )}
             <div className="space-y-2 border-t border-stone-100 pt-2.5">
               <p className="text-[11px] text-stone-500">
-                Or upload a resume file (PDF, DOCX, or TXT, up to 3 MB). We&apos;ll
+                Upload a resume file (PDF, DOCX, or TXT, up to 3 MB). We&apos;ll
                 show you what we picked out — nothing is saved until you confirm.
                 Only the extracted details are stored, never the file itself.
               </p>

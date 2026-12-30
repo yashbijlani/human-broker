@@ -71,7 +71,6 @@ from app.agent.text import (
     classify_user_message,
     extract_keywords,
     extract_normalized_terms,
-    extract_resume_facts,
     hidden_section_request,
     is_browse_query,
     is_incoming_decision,
@@ -79,7 +78,6 @@ from app.agent.text import (
     prepare_scoring_context,
     query_genders,
     requested_result_count,
-    resume_import_request,
     score_candidate_profile,
     search_is_underspecified,
 )
@@ -2165,8 +2163,8 @@ class PersonalAgentEngine:
         if kind == "hiring":  # find_job
             return (
                 "I can search for that — tell me the role you're after and your top "
-                "skills (and remote or a city, if that matters). You can also paste "
-                "your resume here or import it from the Account page and I'll match "
+                "skills (and remote or a city, if that matters). You can also upload "
+                "your resume file on the Account page (Resume section) and I'll match "
                 "on that instead."
             )
         if kind == "dating":
@@ -2227,9 +2225,11 @@ class PersonalAgentEngine:
             "people, counts, scores or reasons. If underspecified is true, do not claim "
             "you searched: ask the 2-3 sharp questions that would make the search work "
             "(role, key skills, remote/city for jobs; interests for dating/social), and "
-            f"for job searches you may offer pasting a resume. If found is 0, explain "
+            f"for job searches you may suggest uploading a resume file from the Account "
+            "page (Resume section) — file upload only; resumes pasted in chat are not "
+            "supported. If found is 0, explain "
             "plainly that nobody genuinely matched yet and give one concrete next step "
-            "(sharpen the description, paste a resume for job searches, loosen a filter). "
+            "(sharpen the description, upload a resume file for job searches, loosen a filter). "
             "If found > 0, briefly introduce the candidates by name and say nothing has "
             "been sent yet — they can review the shortlist below or tell you who to drop.\n"
             "Product facts (only source for what NameOne does):\n"
@@ -2256,40 +2256,6 @@ class PersonalAgentEngine:
         except Exception:
             logger.warning("discover_reply_model_failed", exc_info=True)
         return fallback
-
-    async def _apply_resume_import(self, user: User, profile: Profile, text: str) -> dict:
-        """Apply deterministic resume extraction to the profile (chat import path).
-
-        Mirrors POST /api/profile/import-resume: typed columns overwrite only
-        when extracted, skills/location merge into structured_data. Returns the
-        facts dict for the reply/meta.
-        """
-        facts = extract_resume_facts(text)
-        for field in (
-            "seniority", "remote_preference", "availability", "comp_expectation",
-            "work_authorization", "years_experience", "primary_role",
-        ):
-            value = facts.get(field)
-            if value:
-                setattr(profile, field, value)
-        structured = dict(profile.structured_data or {})
-        skills = list(structured.get("skills") or [])
-        for skill in facts.get("skills") or []:
-            if skill not in skills:
-                skills.append(skill)
-        structured["skills"] = skills[:30]
-        if facts.get("location") and not structured.get("location"):
-            structured["location"] = facts["location"]
-        profile.structured_data = structured
-        profile.version += 1
-        profile.wiki_log += format_log_entry(
-            "import", "Resume imported from chat (typed facts extracted)"
-        )
-        profile.wiki_log = trim_wiki_log(profile.wiki_log)
-        await self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
-        await self.db.flush()
-        await self.refresh_embedding(user.id, profile)
-        return facts
 
     async def _discovery_quota_exceeded(self, user: User) -> bool:
         """True when today's recorded searches already hit the daily cap (P0.3)."""
@@ -2427,7 +2393,7 @@ class PersonalAgentEngine:
                     and not any(w in _lower0 for w in ("find", "looking for a", "looking for an"))
                 )
             )
-            if _vis0 is None and not _goals0 and not resume_import_request(content):
+            if _vis0 is None and not _goals0:
                 _has_draft = bool(
                     await self.db.scalar(
                         select(func.count())
@@ -2520,8 +2486,7 @@ class PersonalAgentEngine:
         # Declined, greeting, question and management turns never reach the ingest path,
         # whatever the classifier said about `shared_new_personal_info` — asking
         # "what do you know about me?" must not be stored as a fact about the user.
-        resume_cmd = resume_import_request(content)
-        if visibility_cmd is None and not goals_reopen and not resume_cmd and classification.intent not in {
+        if visibility_cmd is None and not goals_reopen and classification.intent not in {
             "out_of_scope",
             "greeting",
             "ask_memory",
@@ -2630,27 +2595,6 @@ class PersonalAgentEngine:
                 "Pick below and I'll update how I search for you."
             )
             assistant_meta["show_goals_checklist"] = True
-
-        elif resume_cmd:
-            facts = await self._apply_resume_import(user, profile, content)
-            bits: list[str] = []
-            if facts.get("primary_role"):
-                bits.append(str(facts["primary_role"]))
-            if facts.get("skills"):
-                bits.append(", ".join(str(s) for s in facts["skills"][:8]))
-            if facts.get("years_experience"):
-                bits.append(f"{facts['years_experience']} years' experience")
-            if facts.get("location"):
-                bits.append(str(facts["location"]))
-            reply_text = (
-                "Imported your resume — "
-                + ("; ".join(bits) + ". " if bits else "")
-                + "It's saved to your profile; correct anything by telling me."
-            )
-            if profile_is_complete(profile):
-                reply_text += " Your profile is complete, so you're now discoverable."
-            assistant_meta["resume_imported"] = True
-            assistant_meta["resume_facts"] = {k: v for k, v in facts.items() if v}
 
         elif classification.intent == "greeting":
             reply_text = GREETING_REPLY

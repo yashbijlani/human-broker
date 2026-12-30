@@ -142,7 +142,7 @@ async def test_concrete_search_reply_comes_from_model(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_chat_resume_import_sets_typed_fields():
+async def test_chat_resume_paste_no_longer_imports():
     await db_engine.dispose()
     async with SessionLocal() as db:
         user = await _provision(db, "Resume Importer", DRUMMER.format(name="Resume Importer"))
@@ -153,14 +153,14 @@ async def test_chat_resume_import_sets_typed_fields():
                 "import my resume: Senior Rust engineer, 6+ years experience, remote, "
                 "based in Berlin, available immediately, no sponsorship needed, $120k"
             )
+            # File-upload only: a resume pasted in chat must NOT be imported.
             result = await engine.process_chat_message(user, text)
             meta = result["assistant_message"]["metadata"]
-            assert meta.get("resume_imported") is True
+            assert meta.get("resume_imported") is not True
             await db.commit()
             profile = await engine.ensure_profile(user)
-            assert profile.seniority == "senior"
-            assert (profile.years_experience or 0) >= 6
+            assert profile.seniority is None
             skills = [str(s).lower() for s in (profile.structured_data or {}).get("skills") or []]
-            assert "rust" in skills
+            assert "rust" not in skills
         finally:
             await _cleanup(db, [user.id])
