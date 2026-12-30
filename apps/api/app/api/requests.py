@@ -159,6 +159,29 @@ async def _avatar_versions(
     return {user_id: version or 0 for user_id, version in result.all()}
 
 
+async def _counterparties(
+    db: AsyncSession, rows: list[IntroductionRequest], viewer_id: UUID
+) -> tuple[dict[UUID, str | None], dict[UUID, int], dict[UUID, bool]]:
+    """Contacts, avatars and synthetic flags in one query instead of three round-trips."""
+    ids = {r.sender_id for r in rows} | {r.recipient_id for r in rows}
+    if not ids:
+        return {}, {}, {}
+    result = await db.execute(
+        select(User.id, User.avatar_version, User.is_synthetic, User.contact_note).where(
+            User.id.in_(ids)
+        )
+    )
+    contacts: dict[UUID, str | None] = {}
+    avatars: dict[UUID, int] = {}
+    synthetic: dict[UUID, bool] = {}
+    for user_id, avatar_version, is_synthetic, contact_note in result.all():
+        avatars[user_id] = avatar_version or 0
+        synthetic[user_id] = bool(is_synthetic)
+        if contact_note is not None:
+            contacts[user_id] = contact_note
+    return contacts, avatars, synthetic
+
+
 async def _unread_incoming(db: AsyncSession, user: User, blocked: set[UUID]) -> int:
     since = user.incoming_seen_at or datetime(1970, 1, 1, tzinfo=timezone.utc)
     query = (
@@ -226,9 +249,7 @@ async def list_outgoing_requests(
             )
         ).all()
     )
-    contacts = await _contacts_for(db, rows, current_user.id)
-    avatars = await _avatar_versions(db, rows, current_user.id)
-    synthetic = await _synthetic_flags(db, rows, current_user.id)
+    contacts, avatars, synthetic = await _counterparties(db, rows, current_user.id)
 
     pending_outreaches = (
         await db.scalars(
@@ -311,9 +332,7 @@ async def list_incoming_requests(
             )
         ).all()
     )
-    contacts = await _contacts_for(db, rows, current_user.id)
-    avatars = await _avatar_versions(db, rows, current_user.id)
-    synthetic = await _synthetic_flags(db, rows, current_user.id)
+    contacts, avatars, synthetic = await _counterparties(db, rows, current_user.id)
 
     return {
         "active_filter_instruction": current_user.incoming_filter_instruction,

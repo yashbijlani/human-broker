@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -14,8 +14,16 @@ import {
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { linkifyText, MarkdownView } from "@/components/ui/markdown-view";
-import { ApprovalCard } from "@/components/ApprovalCard";
+import { linkifyText } from "@/lib/linkify";
+
+// Markdown rendering and the approval card are only needed once a conversation
+// exists; keeping them out of the initial bundle shrinks the first-paint script.
+const MarkdownView = lazy(() =>
+  import("@/components/ui/markdown-view").then((m) => ({ default: m.MarkdownView })),
+);
+const ApprovalCard = lazy(() =>
+  import("@/components/ApprovalCard").then((m) => ({ default: m.ApprovalCard })),
+);
 
 interface AgentChatSectionProps {
   agentName: string;
@@ -351,7 +359,11 @@ export function AgentChatSection({
                   )}
 
                   <div className="text-[13.5px] leading-relaxed text-stone-800">
-                    <MarkdownView content={msg.content} />
+                    <Suspense
+                      fallback={<span className="whitespace-pre-wrap">{msg.content}</span>}
+                    >
+                      <MarkdownView content={msg.content} />
+                    </Suspense>
                   </div>
 
                   {meta.discovery_quota_exceeded && (
@@ -371,16 +383,18 @@ export function AgentChatSection({
                       (pending) => pending.id === meta.pending_outreach_id,
                     ) &&
                     (meta.matched_candidates?.length ?? 0) > 0 && (
-                    <ApprovalCard
-                      candidates={meta.matched_candidates ?? []}
-                      pendingId={meta.pending_outreach_id ?? ""}
-                      summary={profileSummary}
-                      summaryApproved={profileApproved}
-                      busy={approvingId === meta.pending_outreach_id}
-                      onApprove={(ids) =>
-                        handleApproveClick(meta.pending_outreach_id, ids)
-                      }
-                    />
+                    <Suspense fallback={null}>
+                      <ApprovalCard
+                        candidates={meta.matched_candidates ?? []}
+                        pendingId={meta.pending_outreach_id ?? ""}
+                        summary={profileSummary}
+                        summaryApproved={profileApproved}
+                        busy={approvingId === meta.pending_outreach_id}
+                        onApprove={(ids) =>
+                          handleApproveClick(meta.pending_outreach_id, ids)
+                        }
+                      />
+                    </Suspense>
                   )}
 
                   {/* Dispatched Requests Action Pill */}
@@ -429,7 +443,11 @@ export function AgentChatSection({
                 <Terminal className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-stone-800">
-                <MarkdownView content={streamingText} />
+                <Suspense
+                  fallback={<span className="whitespace-pre-wrap">{streamingText}</span>}
+                >
+                  <MarkdownView content={streamingText} />
+                </Suspense>
               </div>
             </div>
           )}

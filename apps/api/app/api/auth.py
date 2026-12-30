@@ -218,18 +218,29 @@ def _resolve_dob(age: int | None, dob: date | None) -> date:
 
 async def _serialize_user(db: AsyncSession, user: User) -> dict:
     profile = await db.scalar(select(Profile).where(Profile.user_id == user.id))
-    outgoing_count = await db.scalar(
-        select(func.count(IntroductionRequest.id)).where(IntroductionRequest.sender_id == user.id)
-    ) or 0
-    incoming_count = await db.scalar(
-        select(func.count(IntroductionRequest.id)).where(IntroductionRequest.recipient_id == user.id)
-    ) or 0
-    incoming_pending_count = await db.scalar(
-        select(func.count(IntroductionRequest.id)).where(
-            IntroductionRequest.recipient_id == user.id,
-            IntroductionRequest.status == "pending",
+    counts = (
+        await db.execute(
+            select(
+                func.count(IntroductionRequest.id)
+                .filter(IntroductionRequest.sender_id == user.id)
+                .label("outgoing"),
+                func.count(IntroductionRequest.id)
+                .filter(IntroductionRequest.recipient_id == user.id)
+                .label("incoming"),
+                func.count(IntroductionRequest.id)
+                .filter(
+                    IntroductionRequest.recipient_id == user.id,
+                    IntroductionRequest.status == "pending",
+                )
+                .label("incoming_pending"),
+            )
         )
-    ) or 0
+    ).one()
+    outgoing_count, incoming_count, incoming_pending_count = (
+        int(counts.outgoing or 0),
+        int(counts.incoming or 0),
+        int(counts.incoming_pending or 0),
+    )
     return {
         "id": str(user.id),
         "email": user.email,

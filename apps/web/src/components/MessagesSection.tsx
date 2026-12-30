@@ -1,6 +1,6 @@
 import { DemoProfileChip } from "@/components/PersonProfileModal";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { linkifyText } from "@/components/ui/markdown-view";
+import { linkifyText } from "@/lib/linkify";
 import { ArrowLeft, ArrowUp, Flag, MessagesSquare, ShieldOff } from "lucide-react";
 
 import { Avatar } from "@/components/Avatar";

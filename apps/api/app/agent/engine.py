@@ -1053,6 +1053,10 @@ class PersonalAgentEngine:
                 # Browse asks ("show me random people") want a sample, not a
                 # relevance contest: skip the rerank and sample in the fallback.
                 raise RuntimeError("browse sampling")
+            if len(top_pool) <= 1:
+                # One candidate: ranking it against itself cannot change the pick,
+                # and the fallback already selects the query-relevant candidate.
+                raise RuntimeError("single candidate")
             eval_batch = await gw.structured_output(
                 [
                     ChatMessage(
@@ -1080,6 +1084,9 @@ class PersonalAgentEngine:
                     ),
                 ],
                 SenderEvaluationBatch,
+                # Ranking is selection over typed candidate facts: the fast model
+                # handles it at a fraction of the reasoning model's latency.
+                model=get_settings().ai_fast_model,
             )
         except Exception:
             eval_batch = SenderEvaluationBatch(
@@ -2830,10 +2837,11 @@ class PersonalAgentEngine:
                 assistant_meta["pending_outreach_id"] = str(pending.id)
                 assistant_meta["matched_candidates"] = candidates
 
-            if _searched or _underspecified:
-                # Let the model phrase the outcome conversationally (grounded in
-                # the names above); factual branches (incomplete/unverified/quota)
-                # keep their exact deterministic copy.
+            if not candidates and (_searched or _underspecified):
+                # Only a dead end (nothing matched, or the ask was too vague) needs
+                # the model's conversational recovery; a shortlist already has a
+                # complete deterministic reply naming the picks, so don't pay a
+                # second LLM round-trip on the hot search path.
                 reply_text = await self._discover_reply(
                     user,
                     content,
@@ -3094,65 +3102,74 @@ async def enrich_compatibility(request_ids: list[str]) -> None:
     started = time.perf_counter()
     updated = 0
     failed = 0
-    for raw_id in request_ids:
-        async with SessionLocal() as db:
-            engine = PersonalAgentEngine(db=db)
-            try:
-                request = await db.get(IntroductionRequest, UUID(str(raw_id)))
-                if not request or request.compatibility_status == "evaluated":
-                    continue
-                recipient = await db.get(User, request.recipient_id)
-                if not recipient:
-                    continue
+    # Enrichment is independent per request (each gets its own session): run a
+    # small bounded batch in parallel so a burst of introductions doesn't take
+    # N x ~5s serially in the worker. The background model pool caps real capacity.
+    slots = asyncio.Semaphore(3)
+
+    async def _enrich_one(raw_id: str) -> None:
+        nonlocal updated, failed
+        async with slots:
+            async with SessionLocal() as db:
+                engine = PersonalAgentEngine(db=db)
                 try:
-                    await enforce_llm_budget(db, recipient, exempt_recipient=True)
-                except AppError:
-                    continue
-                recipient_profile = await engine.ensure_profile(recipient)
-                packet = AgentIntroductionPacket(
-                    packet_id=str(request.id),
-                    sender_user_id=str(request.sender_id),
-                    sender_name=request.sender_name,
-                    sender_agent_handle=request.sender_agent_handle,
-                    recipient_user_id=str(request.recipient_id),
-                    recipient_name=request.recipient_name,
-                    recipient_agent_handle=request.recipient_agent_handle,
-                    search_intent=request.search_intent,
-                    search_criteria=SearchCriteria.model_validate(
-                        request.search_criteria or {"intent_summary": request.search_intent}
-                    ),
-                    sender_profile_md=request.sender_profile_md,
-                    sender_reason=request.sender_reason,
-                    sender_match_score=request.sender_match_score,
-                )
-                evaluation = await engine.evaluate_incoming_compatibility(
-                    packet=packet,
-                    recipient=recipient,
-                    recipient_profile=recipient_profile,
-                )
-                request.compatibility_score = evaluation.compatibility_score
-                request.compatibility_explanation = evaluation.compatibility_explanation
-                request.compatibility_breakdown = {
-                    "shared_interests": evaluation.shared_interests,
-                    "complementary_skills": evaluation.complementary_skills,
-                    "common_goals": evaluation.common_goals,
-                    "preference_alignment": evaluation.preference_alignment,
-                    "intent_relevance": evaluation.intent_relevance,
-                    "intent_kind": normalize_kind(
-                        (request.search_criteria or {}).get("intent_kind", "peer")
-                    ),
-                }
-                request.compatibility_status = "evaluated"
-                await engine.recalculate_recipient_ranks(recipient.id)
-                await db.commit()
-                updated += 1
-            except Exception as exc:  # noqa: BLE001 - enrichment is best-effort per row
-                await db.rollback()
-                failed += 1
-                logger.warning(
-                    "dispatch.enrich_failed",
-                    extra={"request_id": str(raw_id), "error": type(exc).__name__},
-                )
+                    request = await db.get(IntroductionRequest, UUID(str(raw_id)))
+                    if not request or request.compatibility_status == "evaluated":
+                        return
+                    recipient = await db.get(User, request.recipient_id)
+                    if not recipient:
+                        return
+                    try:
+                        await enforce_llm_budget(db, recipient, exempt_recipient=True)
+                    except AppError:
+                        return
+                    recipient_profile = await engine.ensure_profile(recipient)
+                    packet = AgentIntroductionPacket(
+                        packet_id=str(request.id),
+                        sender_user_id=str(request.sender_id),
+                        sender_name=request.sender_name,
+                        sender_agent_handle=request.sender_agent_handle,
+                        recipient_user_id=str(request.recipient_id),
+                        recipient_name=request.recipient_name,
+                        recipient_agent_handle=request.recipient_agent_handle,
+                        search_intent=request.search_intent,
+                        search_criteria=SearchCriteria.model_validate(
+                            request.search_criteria or {"intent_summary": request.search_intent}
+                        ),
+                        sender_profile_md=request.sender_profile_md,
+                        sender_reason=request.sender_reason,
+                        sender_match_score=request.sender_match_score,
+                    )
+                    evaluation = await engine.evaluate_incoming_compatibility(
+                        packet=packet,
+                        recipient=recipient,
+                        recipient_profile=recipient_profile,
+                    )
+                    request.compatibility_score = evaluation.compatibility_score
+                    request.compatibility_explanation = evaluation.compatibility_explanation
+                    request.compatibility_breakdown = {
+                        "shared_interests": evaluation.shared_interests,
+                        "complementary_skills": evaluation.complementary_skills,
+                        "common_goals": evaluation.common_goals,
+                        "preference_alignment": evaluation.preference_alignment,
+                        "intent_relevance": evaluation.intent_relevance,
+                        "intent_kind": normalize_kind(
+                            (request.search_criteria or {}).get("intent_kind", "peer")
+                        ),
+                    }
+                    request.compatibility_status = "evaluated"
+                    await engine.recalculate_recipient_ranks(recipient.id)
+                    await db.commit()
+                    updated += 1
+                except Exception as exc:  # noqa: BLE001 - enrichment is best-effort per row
+                    await db.rollback()
+                    failed += 1
+                    logger.warning(
+                        "dispatch.enrich_failed",
+                        extra={"request_id": str(raw_id), "error": type(exc).__name__},
+                    )
+
+    await asyncio.gather(*(_enrich_one(str(raw_id)) for raw_id in request_ids))
     logger.info(
         "dispatch.enriched",
         extra={

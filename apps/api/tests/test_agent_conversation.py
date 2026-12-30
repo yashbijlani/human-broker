@@ -115,16 +115,15 @@ async def test_vague_dating_search_asks_instead_of_searching(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_concrete_search_reply_comes_from_model(monkeypatch):
-    # With a concrete query the search runs, and the reply text is the
-    # model's conversational layer over the deterministic result.
+async def test_concrete_search_with_candidates_skips_model_reply(monkeypatch):
+    # A concrete search with picks uses the deterministic shortlist reply; the
+    # conversational model layer only runs on dead ends (no candidates / vague ask).
     from app.ai.gateway import AIGateway
-    from app.ai.provider import AIResponse
 
-    async def _fake_chat(self, messages, **kw):
-        return AIResponse(content="MODEL_REPLY here are your matches.", model="test")
+    async def _boom(self, messages, **kw):
+        raise AssertionError("chat model should not be called when candidates were found")
 
-    monkeypatch.setattr(AIGateway, "chat", _fake_chat)
+    monkeypatch.setattr(AIGateway, "chat", _boom)
     await db_engine.dispose()
     async with SessionLocal() as db:
         searcher = await _provision(db, "Model Searcher", DRUMMER.format(name="Model Searcher"))
@@ -134,7 +133,8 @@ async def test_concrete_search_reply_comes_from_model(monkeypatch):
         try:
             engine = PersonalAgentEngine(db=db)
             result = await engine.process_chat_message(searcher, "find me jazz drummers in Berlin")
-            assert result["assistant_message"]["content"] == "MODEL_REPLY here are your matches."
+            content = result["assistant_message"]["content"]
+            assert "Nothing has been sent" in content
             matched = result["assistant_message"]["metadata"].get("matched_candidates") or []
             assert matched
         finally:

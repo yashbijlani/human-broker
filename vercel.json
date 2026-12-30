@@ -6,7 +6,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://cdn.paddle.com https://cdn.paddlejs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://human-broker-api.onrender.com https://xcytgbkvdtkkrtzhklry.supabase.co https://*.paddle.com; connect-src 'self' https://human-broker-api.onrender.com https://xcytgbkvdtkkrtzhklry.supabase.co wss://xcytgbkvdtkkrtzhklry.supabase.co https://*.paddle.com https://api.paddle.com https://sandbox-api.paddle.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'"
+          "value": "default-src 'self'; script-src 'self' https://cdn.paddle.com https://cdn.paddlejs.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://human-broker-api.onrender.com https://xcytgbkvdtkkrtzhklry.supabase.co https://*.paddle.com; connect-src 'self' https://human-broker-api.onrender.com https://xcytgbkvdtkkrtzhklry.supabase.co wss://xcytgbkvdtkkrtzhklry.supabase.co https://*.paddle.com https://api.paddle.com https://sandbox-api.paddle.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'"
         },
         {
           "key": "Strict-Transport-Security",

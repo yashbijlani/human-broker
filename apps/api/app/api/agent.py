@@ -39,7 +39,7 @@ async def get_chat_state(
 ):
     engine = PersonalAgentEngine(db=db)
     profile = await engine.ensure_profile(current_user)
-    messages = await engine.get_conversation_history(current_user.id, limit=100)
+    messages = await engine.get_conversation_history(current_user.id, limit=60)
     pending_outreaches = (
         await db.scalars(
             select(PendingOutreach)
@@ -80,10 +80,22 @@ async def get_chat_state(
                 "id": str(m.id),
                 "role": m.role,
                 "content": m.content,
-                "metadata": m.metadata_ or {},
+                # The first boot ships the newest history; heavy shortlist payloads
+                # are only needed on the most recent messages. Older metadata keeps
+                # its small flags (intent, wiki_updated) and drops the candidate arrays.
+                "metadata": (
+                    m.metadata_
+                    if idx >= len(messages) - 15
+                    else {
+                        k: v
+                        for k, v in (m.metadata_ or {}).items()
+                        if k not in ("matched_candidates", "ranked_preview")
+                    }
+                )
+                or {},
                 "created_at": m.created_at.isoformat(),
             }
-            for m in messages
+            for idx, m in enumerate(messages)
         ],
     }
 
