@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
+import time
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
@@ -17,6 +18,9 @@ from app.core.errors import AppError
 from app.models.entities import SavedSearch, User
 
 router = APIRouter(prefix="/saved-searches", tags=["saved-searches"])
+
+
+SAVED_SEARCHES_MAX_PER_USER = 50
 
 
 class CreateSavedSearch(BaseModel):
@@ -44,6 +48,17 @@ async def create_saved_search(
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("respond")),
 ):
+    count = await db.scalar(
+        select(func.count())
+        .select_from(SavedSearch)
+        .where(SavedSearch.user_id == current_user.id)
+    ) or 0
+    if count >= SAVED_SEARCHES_MAX_PER_USER:
+        raise AppError(
+            400,
+            "saved_search_limit",
+            f"You can save up to {SAVED_SEARCHES_MAX_PER_USER} searches. Delete one to add another.",
+        )
     criteria = build_search_criteria(payload.query_text)
     saved = SavedSearch(
         user_id=current_user.id,
@@ -106,7 +121,20 @@ async def run_saved_search(
     except AppError:
         return {"candidates": [], "new_matches": [], "quota_exceeded": True}
     criteria = SearchCriteria.model_validate(saved.criteria or {"intent_summary": saved.query_text})
+    started = time.perf_counter()
+    turn_started_at = datetime.now(timezone.utc)
     candidates, _summary = await engine.discover_and_rank_candidates(current_user, profile, criteria)
+    # Record the run exactly like a chat search: SearchEvent backs the daily
+    # discovery quota and ProfileImpression backs "who found me". Without this a
+    # saved-search loop bypasses the quota and leaves no audit trail.
+    await engine._record_search_audit(
+        current_user,
+        saved.query_text,
+        criteria,
+        candidates,
+        latency_ms=int((time.perf_counter() - started) * 1000),
+        turn_started_at=turn_started_at,
+    )
     new_ids = [str(c["recipient_user_id"]) for c in candidates]
     previous = set(saved.last_result_ids or [])
     new_matches = [i for i in new_ids if i not in previous]

@@ -57,15 +57,18 @@ async def test_unsubscribe_endpoint_disables_email_notifications():
             f"/api/notifications/unsubscribe?token={build_unsubscribe_token(user_id)}"
         )
         assert link.status_code == 200
-        assert "unsubscribed" in link.text.lower()
-
+        assert "<form" in link.text.lower()
+        # A GET (link prefetch / mail scanner) must not change account state.
         me = (await client.get("/api/auth/me", headers=headers)).json()["user"]
-        assert me["notifications_enabled"] is False
+        assert me["notifications_enabled"] is True
 
         one_click = await client.post(
             f"/api/notifications/unsubscribe?token={build_unsubscribe_token(user_id)}"
         )
         assert one_click.status_code == 200
+        assert "unsubscribed" in one_click.text.lower()
+        me = (await client.get("/api/auth/me", headers=headers)).json()["user"]
+        assert me["notifications_enabled"] is False
 
         bad = await client.get("/api/notifications/unsubscribe?token=broken")
         assert bad.status_code == 400

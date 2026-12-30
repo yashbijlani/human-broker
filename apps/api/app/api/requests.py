@@ -337,6 +337,7 @@ async def list_incoming_requests(
 async def mark_incoming_seen(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     current_user.incoming_seen_at = datetime.now(timezone.utc)
     await db.commit()
@@ -347,6 +348,7 @@ async def mark_incoming_seen(
 async def mark_outgoing_seen(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     current_user.outgoing_seen_at = datetime.now(timezone.utc)
     await db.commit()

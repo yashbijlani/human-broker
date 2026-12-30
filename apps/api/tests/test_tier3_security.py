@@ -181,10 +181,12 @@ async def test_deleted_account_is_not_reprovisioned_by_supabase():
         token = signup.json()["token"]
         user_id = uuid.UUID(signup.json()["user"]["id"])
 
-        deleted = await client.delete(
+        deleted = await client.request(
+            "DELETE",
             "/api/account",
             params={"confirm": "DELETE"},
             headers={"Authorization": f"Bearer {token}"},
+            json={"password": "correct-horse"},
         )
         assert deleted.status_code == 200
 
@@ -309,10 +311,12 @@ async def test_tombstone_does_not_lock_out_a_re_registered_account():
             },
         )
         assert first.status_code == 200, first.text
-        deleted = await client.delete(
+        deleted = await client.request(
+            "DELETE",
             "/api/account",
             params={"confirm": "DELETE"},
             headers={"Authorization": f"Bearer {first.json()['token']}"},
+            json={"password": "correct-horse"},
         )
         assert deleted.status_code == 200
 

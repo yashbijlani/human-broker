@@ -49,6 +49,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [avatarVersion, setAvatarVersion] = useState(user.avatar_version ?? 0);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +82,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     setError(null);
     setNotice(null);
     setConfirmText("");
+    setDeletePassword("");
     setShowDeleteConfirm(false);
     setResumeSummary(null);
     setResumePreview(null);
@@ -226,7 +228,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     setBusy(true);
     setError(null);
     try {
-      await api.deleteAccount();
+      await api.deleteAccount(deletePassword || undefined);
       onDeleted();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Deletion failed");
@@ -569,8 +571,17 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
             ) : (
               <div className="space-y-2">
                 <p className="text-[11px] text-stone-500">
-                  Type DELETE to confirm.
+                  Type DELETE and enter your password (email sign-in) to confirm.
                 </p>
+                <Input
+                  type="password"
+                  aria-label="Password to confirm account deletion"
+                  autoComplete="current-password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Password (if you signed up with email)"
+                  className="h-9 text-[16px] sm:h-8 sm:text-xs"
+                />
                 <div className="flex items-center gap-2">
                   <Input
                     aria-label="Type DELETE to confirm account deletion"
@@ -595,6 +606,7 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
                     onClick={() => {
                       setShowDeleteConfirm(false);
                       setConfirmText("");
+                      setDeletePassword("");
                     }}
                   >
                     Cancel

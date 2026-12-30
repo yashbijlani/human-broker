@@ -26,6 +26,7 @@ from app.api import (
     saved_searches,
 )
 from app.agent.embeddings import embeddings_available
+from app.agent.resume_file import RESUME_FILE_MAX_BYTES
 from app.ai.http import close_shared_clients
 from app.core.config import get_settings
 from app.core.database import SessionLocal
@@ -113,10 +114,17 @@ class BodySizeLimitMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
+        # The resume upload path accepts multipart files up to RESUME_FILE_MAX_BYTES,
+        # so its ceiling must cover the file plus multipart overhead. Every other route
+        # (JSON-only) stays at the small default to bound buffering.
+        limit = self.max_bytes
+        if scope.get("path") == "/api/profile/import-resume-file":
+            limit = max(limit, RESUME_FILE_MAX_BYTES + 128 * 1024)
+
         headers = {key.lower(): value for key, value in scope.get("headers", [])}
         declared = headers.get(b"content-length")
-        if declared and declared.isdigit() and int(declared) > self.max_bytes:
-            return await _too_large(send, self.max_bytes)
+        if declared and declared.isdigit() and int(declared) > limit:
+            return await _too_large(send, limit)
 
         received = 0
         rejected = False
@@ -130,9 +138,9 @@ class BodySizeLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes and not rejected:
+                if received > limit and not rejected:
                     rejected = True
-                    await _too_large(send, self.max_bytes)
+                    await _too_large(send, limit)
                     return {"type": "http.disconnect"}
             return message
 
@@ -257,8 +265,6 @@ async def health():
     payload = {
         "status": "ok" if db_status == "ok" else "degraded",
         "database": db_status,
-        "llm_provider": settings.ai_provider,
-        "llm_model": settings.ai_reasoning_model,
         "notifications": settings.notifications_enabled,
         "semantic_recall": "enabled" if embeddings_available(settings) else "disabled",
     }

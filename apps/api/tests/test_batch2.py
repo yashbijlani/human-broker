@@ -106,7 +106,16 @@ async def test_account_export_and_deletion():
         wrong = await client.delete("/api/account?confirm=nope", headers=headers)
         assert wrong.status_code == 400
 
-        deleted = await client.delete("/api/account?confirm=DELETE", headers=headers)
+        no_password = await client.request(
+            "DELETE", "/api/account?confirm=DELETE", headers=headers
+        )
+        assert no_password.status_code == 403
+        deleted = await client.request(
+            "DELETE",
+            "/api/account?confirm=DELETE",
+            headers=headers,
+            json={"password": "a-long-enough-password"},
+        )
         assert deleted.status_code == 200
         assert deleted.json()["deleted"] is True
 

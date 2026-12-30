@@ -1,3 +1,4 @@
+import asyncio
 import shutil
 from datetime import datetime, timedelta, timezone
 
@@ -13,6 +14,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.moderation import list_blocks
+from app.core.security import verify_password
 from app.models.entities import (
     AgentMessage,
     AIInvocation,
@@ -249,11 +251,16 @@ async def export_account(
     }
 
 
+class DeleteAccountRequest(BaseModel):
+    password: str | None = Field(default=None, max_length=128)
+
+
 @router.patch("")
 async def update_account_preferences(
     payload: PreferencesPayload,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     if payload.notifications_enabled is not None:
         current_user.notifications_enabled = payload.notifications_enabled
@@ -317,12 +324,21 @@ async def delete_avatar(
 @router.delete("")
 async def delete_account(
     confirm: str = Query(..., description='Must be exactly "DELETE"'),
+    payload: DeleteAccountRequest | None = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     """Irreversible account deletion: database rows and the wiki mirror directory."""
     if confirm != "DELETE":
         raise AppError(400, "confirmation_required", 'Send ?confirm=DELETE to delete the account.')
+    # Re-authenticate password accounts: a stolen bearer token alone must not be
+    # enough to destroy the account. Identity-provider accounts (no local password)
+    # already went through Supabase to obtain the token.
+    if current_user.password_hash:
+        supplied = (payload.password if payload else None) or ""
+        if not await asyncio.to_thread(verify_password, supplied, current_user.password_hash):
+            raise AppError(403, "password_required", "Enter your password to delete your account.")
 
     user_id = current_user.id
     # Supabase keeps minting valid tokens for a deleted identity. Record the tombstone in the

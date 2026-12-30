@@ -719,9 +719,10 @@ export const api = {
   removeAvatar: () =>
     apiFetch<{ avatar_version: number }>("/account/avatar", { method: "DELETE" }),
 
-  deleteAccount: () =>
+  deleteAccount: (password?: string) =>
     apiFetch<{ deleted: boolean }>("/account?confirm=DELETE", {
       method: "DELETE",
+      ...(password ? { body: JSON.stringify({ password }) } : {}),
     }),
 
   getConversations: () =>

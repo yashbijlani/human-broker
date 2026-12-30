@@ -34,7 +34,7 @@ async def database_error_handler(request: Request, exc: Exception):
         content={
             "error": {
                 "code": "database_unavailable",
-                "message": "The people database is offline. Start it with: docker compose up -d postgres",
+                "message": "The service is temporarily unavailable. Please try again shortly.",
             }
         },
     )

@@ -7,6 +7,7 @@ from datetime import date, datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, Response
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -276,17 +277,23 @@ async def signup(
     if existing:
         raise AppError(409, "email_in_use", "An account with this email already exists.")
 
-    user = await provision_user_records(
-        db=db,
-        email=normalized_email,
-        display_name=payload.display_name.strip(),
-        password_hash=await asyncio.to_thread(hash_password, payload.password),
-        is_demo=False,
-    )
-    user.date_of_birth = dob
-    user.adult_attested_at = datetime.now(timezone.utc)
-    raw_token = await issue_token(db, user.id, "verify_email", 24 * 60)
-    await db.commit()
+    try:
+        user = await provision_user_records(
+            db=db,
+            email=normalized_email,
+            display_name=payload.display_name.strip(),
+            password_hash=await asyncio.to_thread(hash_password, payload.password),
+            is_demo=False,
+        )
+        user.date_of_birth = dob
+        user.adult_attested_at = datetime.now(timezone.utc)
+        raw_token = await issue_token(db, user.id, "verify_email", 24 * 60)
+        await db.commit()
+    except IntegrityError:
+        # Two concurrent signups for the same address (or handle) race past the
+        # pre-check above; return the normal conflict instead of a 500.
+        await db.rollback()
+        raise AppError(409, "email_in_use", "An account with this email already exists.") from None
     background.add_task(send_verification_email, user, raw_token)
     user_data = await _serialize_user(db, user)
     return {
@@ -398,6 +405,7 @@ async def attest_age(
     payload: AgeAttestationRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
 ):
     dob = _resolve_dob(payload.age, payload.date_of_birth)
     if not _is_adult(dob):

@@ -53,18 +53,22 @@ def ip_rate_limit(bucket: str):
     async def dependency(request: Request) -> None:
         settings = get_settings()
         max_requests, window = _bucket_limits(bucket)
-        if bucket == "auth":
-            await limiter.check(
-                "auth:global",
-                max_requests=settings.auth_global_rate_limit_max,
-                window_seconds=settings.auth_global_rate_limit_window,
-            )
         client = client_ip(request)
         await limiter.check(
             f"{bucket}:ip:{client}",
             max_requests=max_requests,
             window_seconds=window,
         )
+        # Global ceiling checked AFTER the per-IP bucket: a single address that is
+        # already rate-limited must not keep incrementing (and exhausting) the shared
+        # global counter, which would turn a 429 at one IP into an auth outage for
+        # everyone.
+        if bucket == "auth":
+            await limiter.check(
+                "auth:global",
+                max_requests=settings.auth_global_rate_limit_max,
+                window_seconds=settings.auth_global_rate_limit_window,
+            )
 
     return dependency
 
