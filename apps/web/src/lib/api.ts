@@ -157,6 +157,15 @@ export interface ProfileSummary extends SharedProfileSummary {
   approved: boolean;
   hidden_sections?: string[];
   section_titles?: string[];
+  typed?: {
+    seniority?: string | null;
+    remote_preference?: string | null;
+    availability?: string | null;
+    comp_expectation?: string | null;
+    work_authorization?: string | null;
+    years_experience?: number | null;
+    primary_role?: string | null;
+  } | null;
 }
 
 export interface PendingOutreach {
@@ -584,6 +593,12 @@ export const api = {
     apiFetch<ProfileSummary>("/profile/visibility", {
       method: "PATCH",
       body: JSON.stringify({ hidden_sections: hiddenSections }),
+    }),
+
+  importResume: (text: string) =>
+    apiFetch<ProfileSummary>("/profile/import-resume", {
+      method: "POST",
+      body: JSON.stringify({ text }),
     }),
 
   getBillingConfig: () =>

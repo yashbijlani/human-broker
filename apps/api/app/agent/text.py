@@ -1751,3 +1751,58 @@ def hidden_section_request(user_text: str) -> tuple[str, list[str]] | None:
     if not titles:
         return None
     return ("hide" if is_hide else "show", titles)
+
+
+def search_is_underspecified(query_text: str) -> bool:
+    """True when a discovery ask carries almost no trait terms ("find me a job").
+
+    Searching on it would either return nothing or random people; asking one or
+    two sharp questions first serves the user better. Browse asks ("any 3 people")
+    are explicit and pass through. Intent words, frame words, age/gender metadata
+    and filler don't count as traits — they describe the search, not the person.
+    """
+    if is_browse_query(query_text):
+        return False
+    terms = extract_normalized_terms(query_text)
+    if terms & {"random", "anyone", "anybody", "surprise"}:
+        return False  # explicit browse ask: any people will do
+    excluded = (
+        FILLER_TERMS | FRAME_TERMS | DATING_INTENT_TERMS | _AGE_WORD_TERMS
+        | GENERIC_VERB_TERMS | TEMPORAL_TERMS
+        | {"looking", "look", "seek", "seeking", "help", "please", "someone", "somebody"}
+    )
+    concepts = {
+        t[:6]
+        for t in terms
+        if t not in excluded
+        and t not in set(_GENDER_TERMS)
+        and not _AGE_TOKEN_RE.fullmatch(t)
+        and len(t) >= 3
+    }
+    # QueryPlan filters are specificity too: "senior rust engineers, remote, 5+
+    # years" has one trait term but three real constraints.
+    lower = query_text.lower()
+    if re.search(r"\b(senior|junior|staff|principal|sr\.?|lead|entry[- ]level)\b", lower):
+        concepts.add("seniority")
+    if re.search(r"\b(remote|hybrid|on[- ]?site|in[- ]office)\b", lower):
+        concepts.add("remotepref")
+    if re.search(r"\d{1,2}\+?\s*years?\b", lower):
+        concepts.add("yearsreq")
+    return len(concepts) < 2
+
+
+_RESUME_IMPORT_PHRASES = (
+    "import my resume", "import resume", "here's my resume", "here is my resume",
+    "my resume:", "paste my resume", "resume below", "cv below", "here's my cv",
+    "here is my cv", "update my resume with", "upload my resume",
+)
+
+
+def resume_import_request(user_text: str) -> bool:
+    """True when the user explicitly pastes/imports a resume in chat.
+
+    Explicit phrases only: ordinary chat mentioning a resume ("my resume is
+    being updated") must still flow through wiki ingest, not the import path.
+    """
+    lower = (user_text or "").lower()
+    return any(phrase in lower for phrase in _RESUME_IMPORT_PHRASES)

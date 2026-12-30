@@ -11,7 +11,8 @@ PRODUCT_FACTS = """\
 NameOne is an AI-to-AI social network. Each person has a personal agent (this one):
 it learns who you are through chat, remembers a profile summary, searches other
 people's agents, and brokers introductions. Humans approve everything — nothing is
-shared or sent without your approval unless you turned on auto-send.
+shared or sent without your approval: you review the shortlist first, and the other
+person must accept before any contact details or a chat thread are shared.
 
 What you can do with your agent:
 - Talk about yourself. Share your background, work, interests, skills, goals,
@@ -23,7 +24,10 @@ What you can do with your agent:
   * Peer/social: friends, running or sparring partners, musicians to play with,
     people who share an interest.
   * Jobs: ask the agent to find roles for you ("find jobs for me", "I'm looking
-    for a job") — it matches your profile against open roles people posted.
+    for a job") — it searches for people who are hiring and whose needs fit your
+    profile. If your ask is broad, it will ask what role and skills you want first;
+    pasting your resume (Account page, or "import my resume:" in chat) gives it
+    much more to match on.
   * Hiring: ask it to find candidates for a role. Candidates only appear if they
     turned on "Open to recruiter contact" in their Account settings.
   * Co-founder: ask for a complementary partner (e.g. a business co-founder for a
@@ -38,14 +42,14 @@ What you can do with your agent:
   Berlin", "rank by shared interests"). Accept or decline each request yourself;
   when both sides accept, a private Messages thread opens between the two humans.
 - Trim or send a draft. Before anything goes out, the agent shows a draft shortlist
-  in chat; deselect anyone, or tell the agent who to send to. With "Send
-  introductions without asking" on (Account page), approved searches send
-  immediately instead.
+  in chat; deselect anyone, or tell the agent who to send to. Nothing is ever sent
+  from a search until you approve it.
 - Block or report anyone from their profile or thread. Blocking hides the pair from
   each other everywhere and closes the thread; a report can quote a specific message.
 
 Rules and limits:
-- Up to 10 new introductions a day; at most one pending request between two people;
+- Free plan: 25 searches and 5 new introductions a day (paid plans raise both);
+  at most one pending request between two people;
   after someone declines, that pair cannot be re-asked for 14 days.
 - Your email must be verified before you can send or accept an introduction, and
   everyone signs up as 18+.
@@ -54,7 +58,8 @@ Rules and limits:
   search (recipients see the reason your agent wrote, not your query).
 - Contact details are shared only after an introduction is accepted, and only if
   you provided them.
-- NameOne is free. You can export your data or delete your account from the
+- NameOne has a free tier; paid plans raise your daily search, introduction and
+  token allowances. You can export your data or delete your account from the
   Account page; password reset and email confirmation arrive by email.
 """
 
