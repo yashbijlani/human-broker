@@ -221,3 +221,108 @@ def compact_candidate(candidate: dict) -> dict:
             for v in compact_items(data.get("looking_for"), 2)
         ],
     }
+
+# ---------------------------------------------------------- self-update utterances
+# A chat turn that restates who the human wants to meet ("change my preferences,
+# I want to meet a life partner instead of new friends") is a profile write, not
+# a search. The engine rewrites the Preferences section deterministically from
+# the extracted phrase instead of trusting the ingest model to preserve wording.
+
+_SELF_UPDATE_TRIGGERS = (
+    r"\b(change|update|edit|fix|revise)\s+(my\s+)?(preferences?|profile)\b",
+    r"\b(change|update)\s+what\s+i'?m\s+looking\s+for\b",
+    r"\bfrom\s+now\s+on\b",
+    r"\bi\s+(prefer|want|wanna|would\s+like)\s+to\s+(meet|date|find|connect\s+with)\b",
+    r"\bi\s+prefer\b",
+    r"\bstop\s+(showing|matching|sending)\s+me\b",
+    r"\bupdate\s+that\b",
+)
+
+_DATING_WORDS = (
+    "life partner", "partner", "dating", "relationship", "romantic",
+    "girlfriend", "boyfriend", "spouse", "wife", "husband", "marry",
+    "marriage", "soulmate", "to date",
+)
+_NON_DATING_WORDS = (
+    "business", "coworker", "co-founder", "cofounder", "collaborator",
+    "hiring", "job", "work partner", "writing partner", "music partner",
+)
+
+
+def _clean_desired(raw: str) -> str:
+    obj = " ".join((raw or "").split()).strip(" .!?,;:")
+    obj = re.sub(r"^(to\s+)?(meet|date|find|connect\s+with)\s+", "", obj, flags=re.I)
+    return obj[:160]
+
+
+def detect_self_update(text: str) -> dict | None:
+    """Return {desired, bullet, is_dating, mixed_search} for explicit preference
+    rewrites, else None. `mixed_search` means the same turn also asks to find
+    people, so the engine learns first and may then search with the new prefs."""
+    if not text or not text.strip():
+        return None
+    lower = " ".join(text.lower().split())
+    if not any(re.search(pat, lower) for pat in _SELF_UPDATE_TRIGGERS):
+        return None
+    desired = ""
+    verb = "meet"
+    for pat, v in (
+        (r"\bmeet\s+([^,.;]+?)(?:\s+instead\s+of\b|\s+rather\s+than\b|$)", "meet"),
+        (r"\blooking\s+for\s+([^,.;]+?)(?:\s+instead\s+of\b|\s+rather\s+than\b|$)", "looking"),
+        (r"\bdate\s+([^,.;]+?)(?:\s+instead\s+of\b|\s+rather\s+than\b|$)", "meet"),
+        (r"\bconnect\s+with\s+([^,.;]+?)(?:\s+instead\s+of\b|\s+rather\s+than\b|$)", "meet"),
+        (r"\bi\s+prefer\s+([^,.;]+?)(?:\s+instead\s+of\b|\s+rather\s+than\b|$)", "meet"),
+        (r"\bfind(?: me)?\s+([^,.;]+?)(?:\s+instead of\b|\s+rather than\b|$)", "meet"),
+        (r"\bstop\s+(?:showing|matching|sending)\s+me\s+([^,.;]+)$", "stop"),
+    ):
+        m = re.search(pat, lower)
+        if m:
+            verb = v
+            desired = _clean_desired(m.group(1))
+            break
+    is_dating = bool(desired) and any(w in desired for w in _DATING_WORDS) and not any(
+        w in desired for w in _NON_DATING_WORDS
+    )
+    if verb == "stop" and desired:
+        bullet = f"Does not want to be shown {desired}."
+    elif verb == "looking" and desired:
+        bullet = f"Looking for {desired}."
+    elif desired:
+        bullet = f"Wants to meet {desired}."
+    else:
+        bullet = ""
+    mixed_search = bool(
+        re.search(r"\b(find\s+me|search\s+for|show\s+me)\b", lower)
+    )
+    return {
+        "desired": desired,
+        "bullet": bullet,
+        "is_dating": is_dating,
+        "mixed_search": mixed_search,
+    }
+
+
+def rewrite_preferences_section(markdown: str, bullet: str) -> tuple[str, bool]:
+    """Replace the body of the 'Preferences & Who They Want to Meet' section with
+    a single bullet. Appends the section when missing. Returns (markdown, changed)."""
+    lines = (markdown or "").splitlines()
+    head_idx = None
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("##") and "preferences" in stripped.lower():
+            head_idx = i
+            break
+    if head_idx is None:
+        new_md = (markdown or "").rstrip() + "\n\n## Preferences & Who They Want to Meet\n\n- " + bullet + "\n"
+        return new_md, new_md != (markdown or "")
+    end = len(lines)
+    for j in range(head_idx + 1, len(lines)):
+        if lines[j].strip().startswith("## "):
+            end = j
+            break
+    new_lines = lines[: head_idx + 1] + ["", f"- {bullet}", ""] + lines[end:]
+    new_md = "\n".join(new_lines)
+    if not new_md.endswith("\n"):
+        new_md += "\n"
+    return new_md, new_md != (markdown or "")
+

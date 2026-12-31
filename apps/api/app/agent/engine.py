@@ -80,7 +80,9 @@ from app.agent.turn_support import (
     compact_sender as _compact_sender,
     emit_stage as _emit_stage,
     emit_token as _emit_token,
+    detect_self_update as _detect_self_update,
     evidence_lines as _evidence_lines,
+    rewrite_preferences_section as _rewrite_preferences_section,
     profile_gender as _profile_gender,
     profile_summary_snippet as _profile_summary_snippet,
     short_reason as _short_reason,
@@ -2247,6 +2249,15 @@ class PersonalAgentEngine:
         timings["classify_ms"] = round((time.perf_counter() - last_stage) * 1000, 1)
         last_stage = time.perf_counter()
 
+        # Explicit preference rewrites are learn turns even when the classifier
+        # (LLM or deterministic) read them as searches — the human is telling us
+        # who to look for, not asking us to look yet.
+        self_update = _detect_self_update(content)
+        if self_update is not None and not self_update["mixed_search"]:
+            classification = classification.model_copy(
+                update={"intent": "chat_and_learn", "shared_new_personal_info": True, "deterministic": True}
+            )
+
         # 3. Update persistent LLM Wiki (`profile.md`) if user shared meaningful personal info / preferences
         wiki_updated = False
         wiki_change_summary = ""
@@ -2298,6 +2309,45 @@ class PersonalAgentEngine:
                 await self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
                 await self.db.flush()
                 await self.refresh_embedding(user.id, profile)
+
+        # Deterministic preference rewrite: when the human explicitly restates who
+        # they want to meet, rewrite the Preferences section verbatim instead of
+        # hoping the ingest model preserved their wording (the screenshot bug:
+        # "meet a life partner instead of new friends" ran a friendship search).
+        if self_update is not None and self_update["desired"]:
+            new_markdown, changed = _rewrite_preferences_section(
+                profile.profile_markdown or "", self_update["bullet"]
+            )
+            if changed:
+                profile.profile_markdown = new_markdown
+                structured = dict(profile.structured_data or {})
+                structured["looking_for"] = [self_update["desired"]]
+                profile.structured_data = structured
+                if self_update["is_dating"] and user.adult_attested_at is not None:
+                    user.dating_open = True
+                profile.version += 1
+                profile.wiki_log += format_log_entry(
+                    "preference_update",
+                    f"Preferences updated from chat: {self_update['bullet']}",
+                )
+                profile.wiki_log = trim_wiki_log(profile.wiki_log)
+                await self.wiki_store.sync_to_disk(user.id, profile.profile_markdown, profile.wiki_log)
+                await self.db.flush()
+                await self.refresh_embedding(user.id, profile)
+                wiki_updated = True
+                wiki_change_summary = self_update["bullet"]
+                if not self_update["mixed_search"]:
+                    approval_note = (
+                        ""
+                        if profile.profile_approved
+                        else " This stays private to your agent — it isn't shared with other agents until you approve your profile."
+                    )
+                    synthesized_reply = (
+                        "Done — I've updated what I know about you. Your preference now reads: "
+                        f"\"{self_update['bullet']}\" I have not searched for anyone this time — "
+                        "tell me when you'd like me to."
+                        f"{approval_note}"
+                    )
 
         if speculative_task is not None and not speculative_task.done():
             speculative_task.cancel()

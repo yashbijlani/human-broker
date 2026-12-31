@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import math
 import re
 
+from app.agent.turn_support import detect_self_update
+
 STOPWORDS = {
     "the", "and", "for", "with", "who", "that", "this", "from", "have", "has",
     "are", "was", "were", "want", "meet", "find", "looking", "someone", "people",
@@ -450,6 +452,9 @@ def build_search_criteria(query_text: str, *, max_results: int = 5):
     from app.agent.protocol import SearchCriteria
 
     text = (query_text or "").strip()
+    # Negated alternatives ("a life partner instead of new friends") must not
+    # contribute search terms — the rejected phrase is the opposite of the ask.
+    text = re.sub(r"\s+(instead of|rather than)\s+[^,.;]*(?=[,.;]|$)", "", text).strip()
     kind, direction = classify_search_intent(text)
     lower = text.lower()
     seniority = ""
@@ -1556,6 +1561,13 @@ def classify_user_message(user_text: str, *, has_pending_outreach: bool = False)
     ):
         return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=False, deterministic=True)
     if re.match(r"^(actually\s+)?i (moved|relocated|just moved)\b", lower) or "update that" in lower:
+        return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=True, deterministic=True)
+
+    # Self-update utterances ("change my preferences, I want to meet a life
+    # partner instead of new friends") are profile writes, never searches:
+    # they contain discovery phrases but must not dispatch outreach.
+    _su = detect_self_update(text)
+    if _su is not None and not _su["mixed_search"]:
         return AgentIntentClassification(intent="chat_and_learn", shared_new_personal_info=True, deterministic=True)
 
     is_discovery = any(
