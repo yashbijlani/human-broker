@@ -13,6 +13,8 @@ const mockApi = vi.hoisted(() => ({
   runSavedSearch: vi.fn(),
   updatePreferences: vi.fn(),
   saveOnboardingGoals: vi.fn(),
+  getProfile: vi.fn(),
+  updateVisibility: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -56,6 +58,11 @@ function savedSearch(overrides: Partial<SavedSearchItem> = {}): SavedSearchItem 
 function renderAccount(searches: SavedSearchItem[]) {
   mockApi.whoFoundMe.mockResolvedValue({ viewers: [] });
   mockApi.listSavedSearches.mockResolvedValue(searches);
+  mockApi.getProfile.mockResolvedValue({
+    section_titles: ["Summary", "Goals"],
+    hidden_sections: ["Goals"],
+  });
+  mockApi.updateVisibility.mockResolvedValue({ hidden_sections: [] });
   return render(
     <AccountPage user={user} onSignOut={vi.fn()} onDeleted={vi.fn()} />,
   );
@@ -63,6 +70,8 @@ function renderAccount(searches: SavedSearchItem[]) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockApi.getProfile.mockResolvedValue({ section_titles: [], hidden_sections: [] });
+  mockApi.updateVisibility.mockResolvedValue({ hidden_sections: [] });
 });
 
 describe("AccountPage saved searches", () => {
@@ -162,5 +171,21 @@ describe("AccountPage saved searches", () => {
     expect(mockApi.deleteSavedSearch).toHaveBeenCalledWith(item.id);
     await waitFor(() => expect(screen.queryByText(item.name)).not.toBeInTheDocument());
     expect(screen.getByText("No saved searches yet.")).toBeInTheDocument();
+  });
+});
+
+describe("Who sees what (Settings)", () => {
+  it("renders visibility toggles and updates visibility on toggle", async () => {
+    const user = userEvent.setup();
+    renderAccount([]);
+    expect(await screen.findByText("Who sees what")).toBeInTheDocument();
+    const goalsSwitch = screen.getByRole("switch", {
+      name: "Share Goals with other agents",
+    });
+    expect(goalsSwitch).toHaveAttribute("aria-checked", "false");
+    await user.click(goalsSwitch);
+    await waitFor(() => {
+      expect(mockApi.updateVisibility).toHaveBeenCalledWith([]);
+    });
   });
 });

@@ -19,6 +19,7 @@ from app.core.errors import AppError
 from app.agent.wiki import (
     WIKI_SCHEMA_DOCUMENT,
     apply_profile_budget,
+    build_initial_profile_markdown,
     format_log_entry,
     hydrate_structured_from_markdown,
 )
@@ -282,6 +283,53 @@ async def update_profile(
     await engine.refresh_embedding(current_user.id, profile)
     await db.commit()
     return _profile_payload(profile, debug=get_settings().debug)
+
+
+@router.post("/reset")
+async def reset_profile(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    """Blank slate: erase everything the agent knows about this user.
+
+    User-level settings (dating_open, recruiter contact) are account settings,
+    not agent knowledge, and are left untouched.
+    """
+    engine = PersonalAgentEngine(db=db)
+    profile = await engine.ensure_profile(current_user)
+    profile.profile_markdown = build_initial_profile_markdown(current_user.display_name)
+    profile.headline = f"{current_user.display_name} on NameOne"
+    profile.structured_data = {}
+    profile.hidden_sections = []
+    profile.profile_approved = False
+    profile.profile_approved_at = None
+    profile.seniority = None
+    profile.remote_preference = None
+    profile.availability = None
+    profile.comp_expectation = None
+    profile.work_authorization = None
+    profile.years_experience = None
+    profile.primary_role = None
+    profile.version += 1
+    profile.wiki_log = format_log_entry(
+        "reset", "User reset agent knowledge (blank slate)"
+    )
+    await engine.wiki_store.sync_to_disk(
+        current_user.id, profile.profile_markdown, profile.wiki_log
+    )
+    await engine.refresh_embedding(current_user.id, profile)
+    await db.commit()
+    return {
+        "profile_summary": build_profile_summary(
+            profile.profile_markdown,
+            profile.hidden_sections,
+            profile.display_name,
+            profile.headline,
+        ),
+        "profile_approved": False,
+        "profile_version": profile.version,
+    }
 
 
 @router.post("/approve")

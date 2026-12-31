@@ -619,6 +619,12 @@ export const api = {
     }),
 
   getProfile: () => apiFetch<ProfileSummary>("/profile"),
+  resetProfile: () =>
+    apiFetch<{
+      profile_summary: ProfileSummary;
+      profile_approved: boolean;
+      profile_version: number;
+    }>("/profile/reset", { method: "POST" }),
 
   listSavedSearches: () => apiFetch<SavedSearchItem[]>("/saved-searches"),
 

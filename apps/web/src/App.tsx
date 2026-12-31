@@ -1165,6 +1165,10 @@ export function App() {
         <AboutYouModal
           open={aboutOpen}
           summary={profileSummary}
+          onReset={(res) => {
+            setProfileSummary(res.profile_summary);
+            setProfileApproved(res.profile_approved);
+          }}
           onClose={() => setAboutOpen(false)}
         />
       </Suspense>

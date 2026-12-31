@@ -65,6 +65,9 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [savedSearches, setSavedSearches] = useState<SavedSearchItem[]>([]);
   const [savedQuery, setSavedQuery] = useState("");
   const [savedBusy, setSavedBusy] = useState(false);
+  const [visibilityTitles, setVisibilityTitles] = useState<string[]>([]);
+  const [hiddenSections, setHiddenSections] = useState<string[]>([]);
+  const [visibilitySaving, setVisibilitySaving] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -106,7 +109,40 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     setAvatarVersion(user.avatar_version ?? 0);
   }, [user.avatar_version]);
 
-  const createSavedSearch = async () => {
+    useEffect(() => {
+    let alive = true;
+    api
+      .getProfile()
+      .then((p) => {
+        if (!alive) return;
+        setVisibilityTitles(p.section_titles ?? []);
+        setHiddenSections(p.hidden_sections ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const toggleVisibility = async (title: string) => {
+    const previous = hiddenSections;
+    const next = previous.includes(title)
+      ? previous.filter((t) => t !== title)
+      : [...previous, title];
+    setHiddenSections(next);
+    setVisibilitySaving(true);
+    try {
+      const updated = await api.updateVisibility(next);
+      setHiddenSections(updated.hidden_sections ?? next);
+    } catch {
+      setHiddenSections(previous);
+      setError("Couldn't update who sees what. Please try again.");
+    } finally {
+      setVisibilitySaving(false);
+    }
+  };
+
+const createSavedSearch = async () => {
     const text = savedQuery.trim();
     if (!text) return;
     setSavedBusy(true);
@@ -697,7 +733,39 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
             )}
           </div>
 
-          <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
+                  <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
+          <div className="flex items-start gap-2">
+            <Eye className="mt-0.5 h-3.5 w-3.5 text-stone-500" />
+            <div>
+              <div className="text-xs font-medium text-stone-900">Who sees what</div>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-stone-500">
+                Hidden sections stay in your profile for you and your agent, but
+                other agents never see them. You can also say "hide my goals" in
+                chat.
+              </p>
+            </div>
+          </div>
+          {visibilityTitles.length === 0 ? (
+            <p className="text-[11px] text-stone-500">No profile sections yet.</p>
+          ) : (
+            visibilityTitles.map((title) => (
+              <div
+                key={title}
+                className="flex items-center justify-between gap-3"
+              >
+                <span className="text-xs text-stone-700">{title}</span>
+                <Toggle
+                  checked={!hiddenSections.includes(title)}
+                  label={`Share ${title} with other agents`}
+                  disabled={visibilitySaving}
+                  onChange={() => void toggleVisibility(title)}
+                />
+              </div>
+            ))
+          )}
+        </div>
+
+<div className="rounded-md border border-stone-200 p-3.5 space-y-2">
             <div className="flex items-start gap-2">
               <UserX className="mt-0.5 h-3.5 w-3.5 text-stone-500" />
               <div>
