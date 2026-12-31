@@ -114,7 +114,7 @@ async def test_a_short_model_shortlist_is_not_padded_with_unrelated_people(monke
 
     class _SingleMatchGateway:
         async def structured_output(self, messages, _schema, **_kwargs):
-            payload = messages[-1].content.split("CANDIDATES_JSON:\n", 1)[1]
+            payload = messages[-1].content.split("CANDIDATES_JSON:\n", 1)[1].split("\n</untrusted_candidates_data>", 1)[0]
             first = json.loads(payload)[0]
             return SenderEvaluationBatch(
                 selected_matches=[

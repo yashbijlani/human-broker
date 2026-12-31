@@ -61,6 +61,19 @@ async def main() -> int:
             print(f"\n{'kind':<14} {'searches':>9} {'avg_results':>12} {'avg_lexical':>12} {'avg_selected':>13}")
             for f in funnels:
                 print(f"{f.intent_kind:<14} {f.searches:>9} {f.avg_results or 0:>12} {f.avg_lexical or 0:>12} {f.avg_selected or 0:>13}")
+        rerank = (await db.execute(text("""
+            SELECT COALESCE(funnel->>'rerank', 'unknown') AS rerank,
+                   count(*) AS searches,
+                   round(avg(result_count)) AS avg_results,
+                   round(avg((funnel->>'selected')::int)) AS avg_selected
+            FROM search_events
+            WHERE created_at >= now() - (:days || ' days')::interval
+            GROUP BY 1 ORDER BY searches DESC
+        """), {"days": str(args.days)})).all()
+        if rerank:
+            print(f"\n{'rerank':<10} {'searches':>9} {'avg_results':>12} {'avg_selected':>13}")
+            for r in rerank:
+                print(f"{str(r.rerank):<10} {r.searches:>9} {r.avg_results or 0:>12} {r.avg_selected or 0:>13}")
     return 0
 
 

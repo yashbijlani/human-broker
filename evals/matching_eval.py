@@ -350,6 +350,56 @@ def evaluate_section(name, corpus, queries, kind, stages):
     return out
 
 
+
+# ------------------------------------------------------------------ cofounder corpus
+
+COFOUNDER_PROFILES = [
+    ("c01", "ML engineer", "AI startup", ["Python", "machine learning", "LLM agents"], "Looking for a design cofounder for an AI startup."),
+    ("c02", "Backend engineer", "AI infrastructure startup", ["Rust", "distributed systems", "PostgreSQL"], "Open to a technical cofounder role at an AI startup."),
+    ("c03", "Product designer", "consumer app", ["product design", "Figma", "prototyping"], "Looking for a technical cofounder for a design-led consumer app."),
+    ("c04", "Brand designer", "climate startup", ["brand design", "identity", "storytelling"], "Open to a design cofounder role for a climate startup."),
+    ("c05", "Growth lead", "B2B SaaS", ["sales", "fundraising", "go-to-market"], "Looking for a technical cofounder who can ship a B2B SaaS product."),
+    ("c06", "Account executive", "enterprise sales", ["sales", "fundraising", "partnerships"], "Open to a cofounder role leading sales and fundraising."),
+    ("c07", "ML researcher", "applied AI", ["machine learning", "deep learning", "Python"], "Looking for a business cofounder for an applied AI startup."),
+    ("c08", "Frontend engineer", "consumer app", ["TypeScript", "React", "design systems"], "Open to a design cofounder role building a consumer app."),
+    ("c09", "Chef", "restaurant", ["fine dining", "menu planning"], "Looking for a business cofounder for a neighbourhood restaurant."),
+    ("c10", "Data scientist", "AI startup", ["Python", "machine learning", "statistics"], "Looking for a cofounder to build an AI startup together."),
+    ("c11", "AI engineer", "AI startup", ["Python", "LLM agents", "machine learning"], "Open to a technical cofounder role building an AI startup."),
+    ("c12", "UX designer", "consumer app", ["product design", "Figma", "user research"], "Looking for a design cofounder role on a consumer app."),
+    ("c13", "Design lead", "consumer app", ["product design", "design systems", "prototyping"], "Open to a design cofounder role for a consumer app."),
+    ("c14", "Sales founder", "B2B SaaS", ["sales", "fundraising", "go-to-market"], "Looking for a cofounder role in sales and fundraising."),
+    ("c15", "Growth advisor", "B2B SaaS", ["go-to-market", "fundraising", "sales"], "Open to a cofounder role owning sales and fundraising."),
+    ("c16", "Partnerships lead", "B2B SaaS", ["partnerships", "sales", "fundraising"], "Looking for a cofounder role leading sales and fundraising."),
+    ("c17", "Applied scientist", "AI startup", ["machine learning", "deep learning", "Python"], "Open to a technical cofounder role with machine learning experience."),
+]
+
+def _cofounder_profile(pid, title, stage, skills, pitch):
+    headline = f"{title} · {stage}"
+    lines = [f"# {pid}", f"> {headline}", "", "## Summary",
+             f"{title} working on {stage}. {pitch}"]
+    lines += ["", "## Background & Skills"] + [f"- {s}" for s in skills]
+    lines += ["", "## Preferences & Who They Want to Meet", f"- {pitch}"]
+    markdown = "\n".join(lines)
+    return {
+        "id": pid, "domain": title.lower(), "city": "remote", "seniority": None,
+        "remote": "remote", "years": None, "availability": "available_now",
+        "dating_open": False, "gender": "", "age": None, "dob": None,
+        "hidden_sections": [], "headline": headline, "markdown": markdown,
+        "structured": {"skills": list(skills), "location": "remote", "interests": [],
+                       "goals": [stage], "looking_for": [pitch]},
+        "interests": list(skills),
+    }
+
+def build_cofounder_corpus() -> list[dict]:
+    return [_cofounder_profile(*p) for p in COFOUNDER_PROFILES]
+
+COFOUNDER_QUERIES = [
+    ("technical cofounder for an AI startup", lambda p: p["id"] in {"c01", "c02", "c07", "c10", "c11", "c17"}),
+    ("design cofounder for a consumer app", lambda p: p["id"] in {"c03", "c04", "c08", "c12", "c13"}),
+    ("cofounder who can sell and fundraise", lambda p: p["id"] in {"c05", "c06", "c14", "c15", "c16"}),
+    ("cofounder with machine learning experience", lambda p: p["id"] in {"c01", "c07", "c10", "c11", "c17"}),
+]
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--min-dating-pr", type=float, default=0.80)
@@ -364,9 +414,13 @@ def main() -> int:
         "peer", build_peer_corpus(), PEER_QUERIES, "peer",
         {"scorer_only": dict(hard_filters=False, query_filters=False),
          "full": dict(hard_filters=True, query_filters=True)})
+    cofounder = evaluate_section(
+        "cofounder", build_cofounder_corpus(), COFOUNDER_QUERIES, "cofounder",
+        {"scorer_only": dict(hard_filters=False, query_filters=False),
+         "full": dict(hard_filters=True, query_filters=True)})
 
     failures: list[str] = []
-    for name, res in (("dating", dating), ("peer", peer)):
+    for name, res in (("dating", dating), ("peer", peer), ("cofounder", cofounder)):
         print(f"\n{name} corpus={res['corpus_size']}")
         for stage in ("scorer_only", "full"):
             m = res[stage]
@@ -381,6 +435,8 @@ def main() -> int:
         failures.append(f"dating full P@R {dating['full']['precision_at_r']} < {args.min_dating_pr}")
     if peer["full"]["precision_at_r"] < args.min_peer_pr:
         failures.append(f"peer full P@R {peer['full']['precision_at_r']} < {args.min_peer_pr}")
+    if cofounder["full"]["precision_at_r"] < args.min_peer_pr:
+        failures.append(f"cofounder full P@R {cofounder['full']['precision_at_r']} < {args.min_peer_pr}")
     for f in failures[:30]:
         print(f"  FAIL {f}")
     print("\nRESULT:", "FAIL" if failures else "PASS")

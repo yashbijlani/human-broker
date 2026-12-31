@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Briefcase, Camera, Eye, Heart, LogOut, UserX } from "lucide-react";
-import { api, type ResumeFacts, type UserSummary } from "@/lib/api";
+import { api, type ResumeFacts, type SavedSearchItem, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/Avatar";
@@ -62,6 +62,9 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [resumeSummary, setResumeSummary] = useState<string | null>(null);
   const [resumePreview, setResumePreview] = useState<ResumeFacts | null>(null);
   const [resumeSkillsText, setResumeSkillsText] = useState("");
+  const [savedSearches, setSavedSearches] = useState<SavedSearchItem[]>([]);
+  const [savedQuery, setSavedQuery] = useState("");
+  const [savedBusy, setSavedBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -77,6 +80,19 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    api
+      .listSavedSearches()
+      .then((rows) => {
+        if (alive) setSavedSearches(rows);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [user.id]);
+
+  useEffect(() => {
     setRecruiterOpen(user.open_to_recruiter_contact ?? false);
     setDatingOpen(user.dating_open ?? false);
     setError(null);
@@ -89,6 +105,60 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
     setResumeSkillsText("");
     setAvatarVersion(user.avatar_version ?? 0);
   }, [user.avatar_version]);
+
+  const createSavedSearch = async () => {
+    const text = savedQuery.trim();
+    if (!text) return;
+    setSavedBusy(true);
+    setError(null);
+    try {
+      const created = await api.createSavedSearch(text);
+      setSavedSearches((prev) => [created, ...prev]);
+      setSavedQuery("");
+      setNotice("Saved. I'll email you when new people match.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that search");
+    } finally {
+      setSavedBusy(false);
+    }
+  };
+
+  const toggleSavedAlerts = async (item: SavedSearchItem) => {
+    try {
+      const updated = await api.updateSavedSearch(item.id, {
+        alerts_enabled: !item.alerts_enabled,
+      });
+      setSavedSearches((prev) => prev.map((s) => (s.id === item.id ? updated : s)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update alerts");
+    }
+  };
+
+  const runSavedSearch = async (item: SavedSearchItem) => {
+    setSavedBusy(true);
+    setError(null);
+    try {
+      const res = await api.runSavedSearch(item.id);
+      if (res.profile_incomplete) setNotice("Complete your profile first, then run it again.");
+      else if (res.quota_exceeded) setNotice("You've reached today's search limit.");
+      else setNotice(`${res.candidates.length} matches for “${item.name}” (${res.new_matches.length} new).`);
+      const rows = await api.listSavedSearches();
+      setSavedSearches(rows);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not run that search");
+    } finally {
+      setSavedBusy(false);
+    }
+  };
+
+  const deleteSavedSearch = async (item: SavedSearchItem) => {
+    try {
+      await api.deleteSavedSearch(item.id);
+      setSavedSearches((prev) => prev.filter((s) => s.id !== item.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove that search");
+    }
+  };
 
   const previewResumeFile = async (file: File) => {
     setResumeBusy(true);
@@ -519,6 +589,79 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
               submitLabel="Save goals"
               onComplete={() => setNotice("Goals saved.")}
             />
+          </div>
+
+          <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
+            <div className="text-xs font-medium text-stone-900">Saved searches</div>
+            <p className="text-[11px] text-stone-500">
+              Save a search and I&apos;ll check it periodically, emailing you when new matches appear.
+            </p>
+            <div className="flex items-center gap-2">
+              <Input
+                value={savedQuery}
+                onChange={(e) => setSavedQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void createSavedSearch();
+                }}
+                placeholder="e.g. product designer in Berlin who works on calm AI interfaces"
+                aria-label="Saved search query"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={savedBusy || savedQuery.trim().length < 3}
+                onClick={() => void createSavedSearch()}
+              >
+                Save
+              </Button>
+            </div>
+            {savedSearches.length === 0 ? (
+              <p className="text-[11px] text-stone-500">No saved searches yet.</p>
+            ) : (
+              <ul className="space-y-2">
+                {savedSearches.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-start justify-between gap-3 rounded border border-stone-200 px-2.5 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-medium text-stone-900">
+                        {item.name}
+                      </div>
+                      <div className="truncate text-[11px] text-stone-500">
+                        {item.query_text}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <label className="flex items-center gap-1 text-[10px] text-stone-500">
+                        <input
+                          type="checkbox"
+                          checked={item.alerts_enabled}
+                          onChange={() => void toggleSavedAlerts(item)}
+                          aria-label={`Email alerts for ${item.name}`}
+                        />
+                        Alerts
+                      </label>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={savedBusy}
+                        onClick={() => void runSavedSearch(item)}
+                      >
+                        Run
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void deleteSavedSearch(item)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="rounded-md border border-stone-200 p-3.5 space-y-2">

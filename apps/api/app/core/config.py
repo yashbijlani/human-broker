@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     # Periodic retention sweep (audit/impression/ledger/token tables), off the request path.
     retention_sweep_interval_s: int = 21600
     search_event_retention_days: int = 90
+    # Saved-search alerts: periodic background check + minimum gap per saved search.
+    saved_search_alert_interval_s: int = 21600
+    saved_search_alert_min_gap_hours: int = 24
+    saved_search_alert_batch: int = 200
 
     # Search latency: criteria are built deterministically and the model is only asked to
     # expand a query when the first recall pass is thin. Recipient compatibility is evaluated
@@ -85,12 +89,10 @@ class Settings(BaseSettings):
     seed_synthetic_profiles: bool = False
 
     # Abuse + cost limits (DB-backed, survive restarts)
-    outreach_daily_cap: int = 10
     pending_per_recipient_cap: int = 1
     declined_cooldown_days: int = 14
     llm_daily_call_budget: int = 300
     llm_daily_token_budget: int = 0  # 0 = off; sum of input+output tokens per day per user
-    discovery_daily_search_cap: int = 20  # searches/day per account (enumeration guard, P0.3)
 
     # Paddle billing (sandbox defaults; live IDs via env). Empty = checkout/webhook off.
     paddle_api_key: str = ""
@@ -101,10 +103,10 @@ class Settings(BaseSettings):
     paddle_client_token_live: str = ""
     paddle_webhook_secret_live: str = ""
     # Optional source-IP allowlist for the webhook (Paddle /ips list). Off by
-    # default: via the Vercel rewrite the source IP is Vercel's, not Paddle's,
-    # so enabling it before the direct-to-Render destination is in use would
-    # false-reject. HMAC signature remains the authoritative check.
-    paddle_webhook_ip_allowlist: bool = False
+    # enforced only when paddle_environment == 'live' (live destination is direct to
+    # Render). Sandbox goes through the Vercel rewrite, whose source IP is Vercel's.
+    # HMAC signature remains the authoritative check.
+    paddle_webhook_ip_allowlist: bool = True
     paddle_environment: str = "sandbox"
     paddle_price_starter_monthly: str = ""
     paddle_price_starter_annual: str = ""
@@ -184,6 +186,10 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = 20_000
     db_idle_transaction_timeout_ms: int = 180_000
     db_pool_timeout_s: int = 10
+    # Per-replica pool budget. 0 = auto (max(20, llm_max_concurrency + 4)). Set explicitly
+    # small when running many replicas behind a connection pooler.
+    db_pool_size: int = 0
+    db_max_overflow: int = 10
     # Trust the right-most `X-Forwarded-For` hop (what an edge proxy appends). Turn this off
     # when the API is reachable directly, otherwise a client can choose its own limiter key.
     trust_proxy_headers: bool = False

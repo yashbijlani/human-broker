@@ -30,8 +30,8 @@ engine = create_async_engine(
     pool_pre_ping=True,
     # Model calls hold a session open for their duration; the pool must cover every
     # concurrent slot plus headroom for ordinary requests, or capacity means timeouts.
-    pool_size=max(20, _settings.llm_max_concurrency + 4),
-    max_overflow=10,
+    pool_size=_settings.db_pool_size or max(20, _settings.llm_max_concurrency + 4),
+    max_overflow=_settings.db_max_overflow,
     # Fail a request that cannot get a connection instead of queuing it behind an LLM call.
     pool_timeout=_settings.db_pool_timeout_s,
     connect_args=connect_args_for_url(_settings.database_url),

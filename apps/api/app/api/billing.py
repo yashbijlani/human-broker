@@ -146,7 +146,10 @@ async def paddle_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     secret = _webhook_secret(settings)
     if not secret:
         raise AppError(503, "webhook_not_configured", "Billing webhooks are not configured.")
-    if getattr(settings, "paddle_webhook_ip_allowlist", False):
+    if (
+        getattr(settings, "paddle_webhook_ip_allowlist", False)
+        and settings.paddle_environment == "live"
+    ):
         await _check_ip_allowlist(request)
     raw_body = await request.body()
     if not _verify_signature(secret, request.headers.get("paddle-signature", ""), raw_body):

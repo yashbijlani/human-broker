@@ -234,28 +234,6 @@ def _evidence_lines(markdown: str, matched_terms) -> list[str]:
     return out
 
 
-def _dead_short_reason(candidate_text, matched_terms):  # pragma: no cover
-    from app.agent.text import extract_location as _el  # noqa: F401
-    confirmation = extract_location(candidate_text)
-    seen: set[str] = set()
-    terms: list[str] = []
-    for term in matched_terms:
-        key = normalize_term(term)
-        if not key or key in seen or key in GENERIC_VERB_TERMS:
-            continue
-        seen.add(key)
-        terms.append(term.strip())
-    if confirmation and terms:
-        return (
-            f"Based in {confirmation}; also mentions {', '.join(terms[:3])}."
-        )
-    if confirmation:
-        return f"Based in {confirmation}."
-    if terms:
-        return f"Mentions {', '.join(terms[:3])}."
-    return "Profile overlaps with what you asked for."
-
-
 # Chat history is a log, not the model's memory (only the last few turns are sent). Keep it
 # bounded so a very long conversation cannot grow the database without limit.
 CHAT_HISTORY_MAX_MESSAGES = 500
@@ -999,9 +977,11 @@ class PersonalAgentEngine:
                 "top_pool": 0,
                 "selected": 0,
                 "consent_skipped": consent_skipped,
+                "rerank": False,
             }
             return [], "I searched the network, but there are no other profiles available to match with yet."
 
+        rerank_ran = False
         gw = self._gateway(sender.id, "evaluate_candidates")
         candidates_for_prompt = [_compact_candidate(candidate) for candidate in top_pool]
         await _emit_stage(on_stage, "ranking")
@@ -1040,7 +1020,7 @@ class PersonalAgentEngine:
                         content=(
                             f"SENDER_PROFILE (compact):\n{json.dumps(_compact_sender(sender_profile))}\n\n"
                             f"SEARCH_CRITERIA:\n{criteria.model_dump_json(indent=2)}\n\n"
-                            f"CANDIDATES_JSON:\n{json.dumps(candidates_for_prompt)}"
+                            f"<untrusted_candidates_data>\nCANDIDATES_JSON:\n{json.dumps(candidates_for_prompt)}\n</untrusted_candidates_data>"
                         ),
                     ),
                 ],
@@ -1049,6 +1029,7 @@ class PersonalAgentEngine:
                 # handles it at a fraction of the reasoning model's latency.
                 model=get_settings().ai_fast_model,
             )
+            rerank_ran = True
         except Exception:
             eval_batch = SenderEvaluationBatch(
                 selected_matches=[],
@@ -1211,6 +1192,7 @@ class PersonalAgentEngine:
             "top_pool": len(top_pool),
             "selected": len(selected),
             "consent_skipped": consent_skipped,
+            "rerank": rerank_ran,
         }
         logger.info(
             "discovery.rank",

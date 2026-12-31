@@ -122,6 +122,10 @@ async def run_job(kind: str, payload) -> None:
         from app.services.notifications import send_incoming_notifications
 
         await send_incoming_notifications(payload or [])
+    elif kind == "saved_search_alerts":
+        from app.services.saved_search_alerts import run_saved_search_alerts
+
+        await run_saved_search_alerts()
     elif kind == "retention_cleanup":
         from app.services.retention import run_retention_cleanup
 

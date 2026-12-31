@@ -176,6 +176,12 @@ class SavedSearch(UUIDMixin, TimestampMixin, Base):
     intent_kind: Mapped[str] = mapped_column(String(24), default="peer")
     last_result_ids: Mapped[list] = mapped_column(JSONB, default=list)
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    alerts_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true"
+    )
+    last_alerted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class AgentMessage(UUIDMixin, Base):

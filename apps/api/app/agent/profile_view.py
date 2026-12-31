@@ -7,6 +7,7 @@ requests so a recipient sees what was shared at send time.
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 from app.agent.text import candidate_gender_from_text, extract_location
 
@@ -41,18 +42,18 @@ def profile_section_titles(markdown: str) -> list[str]:
     return titles
 
 
-def build_profile_summary(
+@lru_cache(maxsize=512)
+def _build_profile_summary_cached(
     markdown: str,
-    hidden_sections: list[str] | None,
+    hidden_sections: tuple[str, ...],
     display_name: str,
-    headline: str = "",
-    *,
-    max_sections: int = 8,
-    max_items: int = 8,
-    max_item_len: int = 240,
-    max_summary_len: int = 400,
+    headline: str,
+    max_sections: int,
+    max_items: int,
+    max_item_len: int,
+    max_summary_len: int,
 ) -> dict:
-    hidden = {heading.strip().lower() for heading in (hidden_sections or []) if heading.strip()}
+    hidden = {heading.strip().lower() for heading in hidden_sections if heading.strip()}
     sections: list[ProfileSection] = []
     current: ProfileSection | None = None
     summary_parts: list[str] = []
@@ -105,6 +106,30 @@ def build_profile_summary(
         "gender": candidate_gender_from_text(markdown or ""),
         "location": extract_location(markdown or "") or "",
     }
+
+
+def build_profile_summary(
+    markdown: str,
+    hidden_sections: list[str] | None,
+    display_name: str,
+    headline: str = "",
+    *,
+    max_sections: int = 8,
+    max_items: int = 8,
+    max_item_len: int = 240,
+    max_summary_len: int = 400,
+) -> dict:
+    """Memoized pure projection: same inputs (profile version/text) hit the CPU cache."""
+    return _build_profile_summary_cached(
+        markdown or "",
+        tuple(sorted({h.strip() for h in (hidden_sections or []) if h and h.strip()})),
+        display_name,
+        headline,
+        max_sections,
+        max_items,
+        max_item_len,
+        max_summary_len,
+    )
 
 # Short, human labels for the "what are they here for" line. The shared summary is free text
 # written for another agent, so this maps the stated wishes onto four plain categories instead

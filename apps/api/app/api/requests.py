@@ -1,9 +1,11 @@
+import base64
+import json
 from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine
@@ -215,10 +217,27 @@ async def _unread_outgoing(db: AsyncSession, user: User) -> int:
     )
 
 
+def _encode_cursor(*parts) -> str:
+    payload = json.dumps([str(p) for p in parts], separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(payload).decode().rstrip("=")
+
+
+def _decode_cursor(cursor: str) -> list[str]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
+        if not isinstance(data, list):
+            raise ValueError
+        return data
+    except Exception as exc:
+        raise AppError(400, "invalid_cursor", "Invalid pagination cursor.") from exc
+
+
 @router.get("/outgoing")
 async def list_outgoing_requests(
     offset: int = Query(default=0, ge=0, le=5000),
     limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("read")),
@@ -238,16 +257,34 @@ async def list_outgoing_requests(
         )
         or 0
     )
-    rows = list(
-        (
-            await db.scalars(
-                select(IntroductionRequest)
-                .where(*filters)
-                .order_by(IntroductionRequest.created_at.desc())
-                .limit(limit)
-                .offset(offset)
+    row_query = select(IntroductionRequest).where(*filters)
+    if cursor:
+        parts = _decode_cursor(cursor)
+        if len(parts) != 2:
+            raise AppError(400, "invalid_cursor", "Invalid pagination cursor.")
+        try:
+            c_at, c_id = datetime.fromisoformat(parts[0]), UUID(parts[1])
+        except ValueError as exc:
+            raise AppError(400, "invalid_cursor", "Invalid pagination cursor.") from exc
+        row_query = row_query.where(
+            or_(
+                IntroductionRequest.created_at < c_at,
+                and_(
+                    IntroductionRequest.created_at == c_at,
+                    IntroductionRequest.id < c_id,
+                ),
             )
-        ).all()
+        )
+    row_query = row_query.order_by(
+        IntroductionRequest.created_at.desc(), IntroductionRequest.id.desc()
+    ).limit(limit)
+    if not cursor:
+        row_query = row_query.offset(offset)
+    rows = list((await db.scalars(row_query)).all())
+    next_cursor = (
+        _encode_cursor(rows[-1].created_at.isoformat(), rows[-1].id)
+        if len(rows) == limit
+        else None
     )
     contacts, avatars, synthetic = await _counterparties(db, rows, current_user.id)
 
@@ -276,7 +313,8 @@ async def list_outgoing_requests(
         ],
         "total_count": total,
         "new_count": await _unread_outgoing(db, current_user),
-        "next_offset": offset + limit if offset + limit < total else None,
+        "next_offset": offset + limit if not cursor and offset + limit < total else None,
+        "next_cursor": next_cursor,
         "pending_outreaches": [
             {
                 "id": str(p.id),
@@ -293,6 +331,7 @@ async def list_outgoing_requests(
 async def list_incoming_requests(
     offset: int = Query(default=0, ge=0, le=5000),
     limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("read")),
@@ -317,20 +356,54 @@ async def list_incoming_requests(
         )
         or 0
     )
-    rows = list(
-        (
-            await db.scalars(
-                select(IntroductionRequest)
-                .where(*filters)
-                .order_by(
-                    IntroductionRequest.agent_rank.asc(),
-                    IntroductionRequest.compatibility_score.desc(),
-                    IntroductionRequest.created_at.desc(),
-                )
-                .limit(limit)
-                .offset(offset)
+    row_query = select(IntroductionRequest).where(*filters)
+    if cursor:
+        parts = _decode_cursor(cursor)
+        if len(parts) != 4:
+            raise AppError(400, "invalid_cursor", "Invalid pagination cursor.")
+        try:
+            c_rank, c_score = int(parts[0]), int(parts[1])
+            c_at, c_id = datetime.fromisoformat(parts[2]), UUID(parts[3])
+        except ValueError as exc:
+            raise AppError(400, "invalid_cursor", "Invalid pagination cursor.") from exc
+        row_query = row_query.where(
+            or_(
+                IntroductionRequest.agent_rank > c_rank,
+                and_(
+                    IntroductionRequest.agent_rank == c_rank,
+                    IntroductionRequest.compatibility_score < c_score,
+                ),
+                and_(
+                    IntroductionRequest.agent_rank == c_rank,
+                    IntroductionRequest.compatibility_score == c_score,
+                    IntroductionRequest.created_at < c_at,
+                ),
+                and_(
+                    IntroductionRequest.agent_rank == c_rank,
+                    IntroductionRequest.compatibility_score == c_score,
+                    IntroductionRequest.created_at == c_at,
+                    IntroductionRequest.id < c_id,
+                ),
             )
-        ).all()
+        )
+    row_query = row_query.order_by(
+        IntroductionRequest.agent_rank.asc(),
+        IntroductionRequest.compatibility_score.desc(),
+        IntroductionRequest.created_at.desc(),
+        IntroductionRequest.id.desc(),
+    ).limit(limit)
+    if not cursor:
+        row_query = row_query.offset(offset)
+    rows = list((await db.scalars(row_query)).all())
+    next_cursor = (
+        _encode_cursor(
+            rows[-1].agent_rank,
+            rows[-1].compatibility_score,
+            rows[-1].created_at.isoformat(),
+            rows[-1].id,
+        )
+        if len(rows) == limit
+        else None
     )
     contacts, avatars, synthetic = await _counterparties(db, rows, current_user.id)
 
@@ -338,7 +411,8 @@ async def list_incoming_requests(
         "active_filter_instruction": current_user.incoming_filter_instruction,
         "total_count": total,
         "new_count": await _unread_incoming(db, current_user, blocked),
-        "next_offset": offset + limit if offset + limit < total else None,
+        "next_offset": offset + limit if not cursor and offset + limit < total else None,
+        "next_cursor": next_cursor,
         "incoming_requests": [
             _serialize_request(
                 r,

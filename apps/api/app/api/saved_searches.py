@@ -26,6 +26,12 @@ SAVED_SEARCHES_MAX_PER_USER = 50
 class CreateSavedSearch(BaseModel):
     query_text: str = Field(min_length=1, max_length=2000)
     name: str | None = Field(default=None, max_length=120)
+    alerts_enabled: bool = True
+
+
+class UpdateSavedSearch(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+    alerts_enabled: bool | None = None
 
 
 def _serialize(s: SavedSearch) -> dict:
@@ -37,6 +43,8 @@ def _serialize(s: SavedSearch) -> dict:
         "criteria": s.criteria or {},
         "last_result_ids": s.last_result_ids or [],
         "last_run_at": s.last_run_at.isoformat() if s.last_run_at else None,
+        "alerts_enabled": bool(getattr(s, "alerts_enabled", True)),
+        "last_alerted_at": s.last_alerted_at.isoformat() if getattr(s, "last_alerted_at", None) else None,
         "created_at": s.created_at.isoformat() if s.created_at else None,
     }
 
@@ -67,6 +75,7 @@ async def create_saved_search(
         criteria=criteria.model_dump(),
         intent_kind=criteria.intent_kind,
         last_result_ids=[],
+        alerts_enabled=payload.alerts_enabled,
     )
     db.add(saved)
     await db.commit()
@@ -89,6 +98,26 @@ async def _mine(db, user_id, saved_id: UUID) -> SavedSearch:
     if not saved or saved.user_id != user_id:
         raise AppError(404, "saved_search_not_found", "Saved search not found.")
     return saved
+
+
+@router.patch("/{saved_id}")
+async def update_saved_search(
+    saved_id: UUID,
+    payload: UpdateSavedSearch,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    saved = await _mine(db, current_user.id, saved_id)
+    if payload.name is not None:
+        cleaned = payload.name.strip()
+        if cleaned:
+            saved.name = cleaned[:120]
+    if payload.alerts_enabled is not None:
+        saved.alerts_enabled = payload.alerts_enabled
+    await db.commit()
+    await db.refresh(saved)
+    return _serialize(saved)
 
 
 @router.delete("/{saved_id}")

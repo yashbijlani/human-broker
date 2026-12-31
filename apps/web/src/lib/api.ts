@@ -419,6 +419,18 @@ async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false
   return payload as T;
 }
 
+export interface SavedSearchItem {
+  id: string;
+  name: string;
+  query_text: string;
+  intent_kind: string;
+  last_result_ids?: string[];
+  last_run_at: string | null;
+  alerts_enabled: boolean;
+  last_alerted_at: string | null;
+  created_at: string | null;
+}
+
 export const api = {
   getDemoUsers: () => apiFetch<{ demo_users: DemoUserOption[] }>("/auth/demo-users"),
 
@@ -638,6 +650,34 @@ export const api = {
     }),
 
   getProfile: () => apiFetch<ProfileSummary>("/profile"),
+
+  listSavedSearches: () => apiFetch<SavedSearchItem[]>("/saved-searches"),
+
+  createSavedSearch: (query_text: string, name?: string) =>
+    apiFetch<SavedSearchItem>("/saved-searches", {
+      method: "POST",
+      body: JSON.stringify({ query_text, ...(name ? { name } : {}) }),
+    }),
+
+  updateSavedSearch: (
+    id: string,
+    payload: { name?: string; alerts_enabled?: boolean },
+  ) =>
+    apiFetch<SavedSearchItem>(`/saved-searches/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteSavedSearch: (id: string) =>
+    apiFetch<{ deleted: boolean }>(`/saved-searches/${id}`, { method: "DELETE" }),
+
+  runSavedSearch: (id: string) =>
+    apiFetch<{
+      candidates: unknown[];
+      new_matches: string[];
+      profile_incomplete?: boolean;
+      quota_exceeded?: boolean;
+    }>(`/saved-searches/${id}/run`, { method: "POST" }),
 
   updateVisibility: (hiddenSections: string[]) =>
     apiFetch<ProfileSummary>("/profile/visibility", {

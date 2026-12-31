@@ -108,6 +108,17 @@ async def main() -> None:
             except TimeoutError:
                 pass
 
+    async def _saved_search_loop() -> None:
+        settings = get_settings()
+        while not stop.is_set():
+            await enqueue_job("saved_search_alerts", None)
+            try:
+                await asyncio.wait_for(
+                    stop.wait(), timeout=settings.saved_search_alert_interval_s
+                )
+            except TimeoutError:
+                pass
+
     # Requeue anything a previous incarnation claimed but never acked (crash,
     # OOM, or a deploy mid-job) before taking new work.
     for proc_key, q_key in (
@@ -130,6 +141,7 @@ async def main() -> None:
     logger.info("worker_started", queue=QUEUE_KEY)
     sweep_task = asyncio.create_task(_sweep_loop())
     retention_task = asyncio.create_task(_retention_loop())
+    saved_search_task = asyncio.create_task(_saved_search_loop())
     try:
         while not stop.is_set():
             # Enrich (heavy LLM evals) first, notify/main second. Claim atomically
@@ -155,10 +167,13 @@ async def main() -> None:
     finally:
         sweep_task.cancel()
         retention_task.cancel()
+        saved_search_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await sweep_task
         with contextlib.suppress(asyncio.CancelledError):
             await retention_task
+        with contextlib.suppress(asyncio.CancelledError):
+            await saved_search_task
         await redis.aclose()
         logger.info("worker_stopped")
 
