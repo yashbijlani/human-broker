@@ -196,6 +196,31 @@ def _security_headers(response, *, debug: bool) -> None:
 
 async def request_context(request: Request, call_next):
     request.state.request_id = request.headers.get("x-request-id", str(uuid.uuid4()))
+    # Cookie-authenticated mutations must carry an allowed Origin (the access cookie may
+    # be SameSite=None for cross-site API hosting, so Origin is the CSRF boundary).
+    if (
+        request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and request.url.path.startswith("/api")
+        and request.cookies.get("nb_access")
+        and not request.headers.get("authorization")
+    ):
+        origin = request.headers.get("origin")
+        if origin:
+            allowed = {
+                o.strip().rstrip("/")
+                for o in settings.cors_origins.split(",")
+                if o.strip()
+            }
+            if settings.public_base_url:
+                allowed.add(settings.public_base_url.rstrip("/"))
+            host = request.headers.get("host", "")
+            if host:
+                allowed.add(f"{request.url.scheme}://{host}")
+            if origin.rstrip("/") not in allowed:
+                return JSONResponse(
+                    status_code=403,
+                    content={"error": {"code": "invalid_origin", "message": "Cross-site request refused."}},
+                )
     started = time.perf_counter()
     response = await call_next(request)
     duration_ms = round((time.perf_counter() - started) * 1000, 1)

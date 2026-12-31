@@ -25,8 +25,12 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
 
   await expect(page.getByText(/introduction request\(s\) sent/i)).toBeVisible({ timeout: 120_000 });
 
-  // Switch to Julian and inspect the ranked inbox.
+  // Switch to Julian and inspect the ranked inbox. Wait for the new session to land
+  // before changing tabs: the account-switch effect resets desktop to Agent Chat.
   await page.getByLabel("Switch user account").selectOption("julian@nameone.dev");
+  await expect(page.getByRole("button", { name: /Open account menu/i })).toContainText(
+    "Julian Vance",
+  );
   await nav.getByRole("button", { name: /Incoming Requests/i }).click();
 
   const mayaCard = page
@@ -41,6 +45,9 @@ test("two users complete the agent-to-agent introduction lifecycle", async ({ pa
 
   // Back to Maya: accepted introductions leave the outgoing list for the thread instead.
   await page.getByLabel("Switch user account").selectOption("maya@nameone.dev");
+  await expect(page.getByRole("button", { name: /Open account menu/i })).toContainText(
+    "Maya Lin",
+  );
   await nav.getByRole("button", { name: /Outgoing Requests/i }).click();
 
   const julianCard = page

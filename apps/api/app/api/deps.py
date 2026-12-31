@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 from uuid import UUID
 
 import httpx
-from fastapi import Depends, Request
+from fastapi import Cookie, Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -304,13 +304,19 @@ async def _resolve_external_identity(
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    access_cookie: str | None = Cookie(default=None, alias="nb_access"),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    if not credentials or not credentials.credentials:
+    token = (
+        credentials.credentials
+        if credentials and credentials.credentials
+        else access_cookie
+    )
+    if not token:
         raise AppError(401, "unauthenticated", "Authentication required. Please sign in.")
 
     try:
-        payload = verify_token(credentials.credentials)
+        payload = verify_token(token)
         user_id = UUID(str(payload["sub"]))
     except Exception as exc:
         raise AppError(401, "invalid_token", "Invalid or expired authentication token.") from exc

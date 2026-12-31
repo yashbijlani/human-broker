@@ -71,6 +71,7 @@ class SessionExchangeRequest(BaseModel):
 
 
 REFRESH_COOKIE = "nb_refresh"
+ACCESS_COOKIE = "nb_access"
 
 
 def _cookie_kwargs() -> dict:
@@ -88,6 +89,33 @@ def _cookie_kwargs() -> dict:
 
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
     response.set_cookie(REFRESH_COOKIE, refresh_token, **_cookie_kwargs())
+
+
+def _set_access_cookie(response: Response, access_token: str) -> None:
+    """HttpOnly session token; JS never reads or stores the bearer credential."""
+    settings = get_settings()
+    response.set_cookie(
+        ACCESS_COOKIE,
+        access_token,
+        httponly=True,
+        secure=not settings.debug,
+        # Same deployment shape as the refresh cookie: same-origin via the web proxy
+        # locally, and possibly cross-site when the API is hosted separately.
+        samesite="lax" if settings.debug else "none",
+        path="/api",
+        max_age=72 * 3600,
+    )
+
+
+def _clear_access_cookie(response: Response) -> None:
+    settings = get_settings()
+    response.delete_cookie(
+        ACCESS_COOKIE,
+        path="/api",
+        httponly=True,
+        secure=not settings.debug,
+        samesite="lax" if settings.debug else "none",
+    )
 
 
 @router.post("/session")
@@ -150,6 +178,7 @@ async def exchange_session(
     if refresh_subject != access_subject:
         raise AppError(401, "token_mismatch", "Access and refresh tokens belong to different users.")
     _set_refresh_cookie(response, cookie_refresh)
+    _set_access_cookie(response, payload.access_token)
     return {"status": "ok"}
 
 
@@ -174,16 +203,20 @@ async def refresh_session(
         raise AppError(502, "auth_upstream_unavailable", "Could not reach the identity provider.") from exc
     if upstream.status_code != 200:
         response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+        _clear_access_cookie(response)
         raise AppError(401, "session_expired", "Your session has expired. Please sign in again.")
     data = upstream.json()
     if data.get("refresh_token"):
         _set_refresh_cookie(response, data["refresh_token"])
+    if data.get("access_token"):
+        _set_access_cookie(response, str(data["access_token"]))
     return {"access_token": data.get("access_token"), "expires_in": data.get("expires_in", 3600)}
 
 
 @router.post("/session/clear")
 async def clear_session(response: Response):
     response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+    _clear_access_cookie(response)
     return {"status": "cleared"}
 
 
@@ -313,6 +346,7 @@ async def signup(
 @router.post("/login")
 async def login(
     payload: LoginRequest,
+    response: Response,
     db: AsyncSession = Depends(get_db),
     _: None = Depends(ip_rate_limit("auth")),
 ):
@@ -331,10 +365,9 @@ async def login(
         raise AppError(401, "invalid_credentials", "Invalid email or password.")
 
     user_data = await _serialize_user(db, user)
-    return {
-        "token": create_token(user.id, email=user.email, token_version=user.token_version),
-        "user": user_data,
-    }
+    token = create_token(user.id, email=user.email, token_version=user.token_version)
+    _set_access_cookie(response, token)
+    return {"token": token, "user": user_data}
 
 
 @router.post("/verify/email")
@@ -471,6 +504,7 @@ async def list_demo_users(db: AsyncSession = Depends(get_db)):
 @router.post("/demo-login")
 async def demo_login(
     payload: DemoLoginRequest,
+    response: Response,
     db: AsyncSession = Depends(get_db),
     _: None = Depends(ip_rate_limit("auth")),
 ):
@@ -486,10 +520,9 @@ async def demo_login(
     if not user:
         raise AppError(404, "demo_user_not_found", "Requested demo account was not found.")
     user_data = await _serialize_user(db, user)
-    return {
-        "token": create_token(user.id, email=user.email, token_version=user.token_version),
-        "user": user_data,
-    }
+    token = create_token(user.id, email=user.email, token_version=user.token_version)
+    _set_access_cookie(response, token)
+    return {"token": token, "user": user_data}
 
 
 @router.post("/reset-demo")

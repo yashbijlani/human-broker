@@ -12,25 +12,12 @@ import {
 } from "lucide-react";
 import {
   api,
-  getStoredChatCache,
-  getStoredToken,
-  getStoredUser,
-  setStoredChatCache,
   setStoredUser,
-  type ChatMessageItem,
-  type ConversationItem,
-  type DemoUserOption,
-  type IntroductionRequestItem,
-  type PendingOutreach,
-  type ProfileSummary,
-  type UserSummary,
 } from "@/lib/api";
-import {
-  consumeAuthCallback,
-  getSupabaseAccessToken,
-  isSupabaseAuthConfigured,
-} from "@/lib/supabaseAuth";
 import { Avatar } from "@/components/Avatar";
+import { useAppChrome } from "@/hooks/useAppChrome";
+import { useAuthSession } from "@/hooks/useAuthSession";
+import { useWorkspaceData } from "@/hooks/useWorkspaceData";
 import { AccountMenu } from "@/components/AccountMenu";
 import { AgentChatSection } from "@/components/AgentChatSection";
 
@@ -40,15 +27,6 @@ const AuthGate = lazy(() =>
   import("@/components/AuthGate").then((m) => ({ default: m.AuthGate })),
 );
 
-// Returning users paint instantly from the last cached chat payload; the
-// workspace load that follows replaces it with fresh server state.
-const CHAT_SEED = (() => {
-  const cachedUser = getStoredUser();
-  if (!cachedUser) return null;
-  const cache = getStoredChatCache();
-  return cache && cache.user_id === cachedUser.id ? cache : null;
-})();
-const CHAT_SEED_IDS = new Set(CHAT_SEED?.messages.map((m) => m.id) ?? []);
 const AccountPage = lazy(() =>
   import("@/components/AccountPage").then((m) => ({ default: m.AccountPage })),
 );
@@ -265,63 +243,12 @@ export function App() {
     );
   }
 
-  // Seed from the cached summary so returning users get the shell instantly;
-  // boot revalidates with api.me() and clears the cache on 401.
-  const [user, setUser] = useState<UserSummary | null>(() => getStoredUser());
-  const [demoUsers, setDemoUsers] = useState<DemoUserOption[]>([]);
-  const [initializing, setInitializing] = useState(true);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const { user, setUser, demoUsers, initializing, authError, setAuthError } =
+    useAuthSession();
+  const { sidebarWidth, sidebarCollapsed, startSidebarDrag, theme, setTheme } =
+    useAppChrome();
   const [activeTab, setActiveTab] = useState<SectionTab>("chat");
   const [accountOpen, setAccountOpen] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem("hb-sidebar-width"));
-      return saved >= 56 && saved <= 384 ? saved : 256;
-    } catch {
-      return 256;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem("hb-sidebar-width", String(sidebarWidth));
-    } catch {
-      /* private mode */
-    }
-  }, [sidebarWidth]);
-  const sidebarCollapsed = sidebarWidth < 96;
-  const startSidebarDrag = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startW = sidebarWidth;
-    const move = (ev: PointerEvent) => {
-      setSidebarWidth(Math.min(384, Math.max(56, startW + ev.clientX - startX)));
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      document.body.style.cursor = "";
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    document.body.style.cursor = "col-resize";
-  };
-  const [theme, setTheme] = useState<"light" | "dark">(() =>
-    typeof document !== "undefined" &&
-    document.documentElement.classList.contains("dark")
-      ? "dark"
-      : "light",
-  );
-
-  // The inline script in index.html already applied the stored choice; this keeps React in
-  // sync when the toggle changes it and remembers the choice for the next visit.
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    try {
-      localStorage.setItem("hb-theme", theme);
-    } catch {
-      /* private mode: the class still applies for this page */
-    }
-  }, [theme]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -407,31 +334,48 @@ export function App() {
     }
   }, [activeTab, userId]);
 
-  // Agent Chat & profile-summary state (seeded from the chat cache when present)
-  const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(
-    CHAT_SEED?.profile_summary ?? null,
-  );
-  const [profileApproved, setProfileApproved] = useState(
-    CHAT_SEED?.profile_approved ?? false,
-  );
-  const [messages, setMessages] = useState<ChatMessageItem[]>(
-    CHAT_SEED?.messages ?? [],
-  );
-  const [chatLoaded, setChatLoaded] = useState(CHAT_SEED != null);
-  // Every server message id seen this session. A persisted copy of an optimistic message is
-  // by definition one we have never seen; older identical messages are not.
-  const seenMessageIds = useRef<Set<string>>(new Set(CHAT_SEED_IDS));
-  const [pendingOutreaches, setPendingOutreaches] = useState<PendingOutreach[]>(
-    CHAT_SEED?.pending_outreaches ?? [],
-  );
+  const {
+    profileSummary,
+    setProfileSummary,
+    profileApproved,
+    setProfileApproved,
+    messages,
+    setMessages,
+    chatLoaded,
+    setChatLoaded,
+    seenMessageIds,
+    pendingOutreaches,
+    setPendingOutreaches,
+    conversations,
+    setConversations,
+    outgoingRequests,
+    setOutgoingRequests,
+    incomingRequests,
+    setIncomingRequests,
+    incomingNextOffset,
+    setIncomingNextOffset,
+    outgoingNextOffset,
+    setOutgoingNextOffset,
+    outgoingTotal,
+    setOutgoingTotal,
+    incomingTotal,
+    setIncomingTotal,
+    newIncoming,
+    setNewIncoming,
+    newOutgoing,
+    setNewOutgoing,
+    loadingRequests,
+    setLoadingRequests,
+    errorBanner,
+    setErrorBanner,
+    loadGen,
+    loadWorkspaceData,
+  } = useWorkspaceData();
   const [sendingChat, setSendingChat] = useState(false);
   const [chatStage, setChatStage] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState("");
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
-
-  // Human-to-human threads
-  const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [liveMessage, setLiveMessage] = useState<{
     conversation_id: string;
     message: { id: string; body: string; mine: boolean; created_at: string };
@@ -443,24 +387,6 @@ export function App() {
     sender: { id: string; display_name: string };
     at: number;
   } | null>(null);
-
-  // Requests state
-  const [outgoingRequests, setOutgoingRequests] = useState<
-    IntroductionRequestItem[]
-  >([]);
-  const [incomingRequests, setIncomingRequests] = useState<
-    IntroductionRequestItem[]
-  >([]);
-  const [incomingNextOffset, setIncomingNextOffset] = useState<number | null>(
-    null,
-  );
-  const [outgoingNextOffset, setOutgoingNextOffset] = useState<number | null>(
-    null,
-  );
-  const [outgoingTotal, setOutgoingTotal] = useState(0);
-  const [incomingTotal, setIncomingTotal] = useState(0);
-  const [newIncoming, setNewIncoming] = useState(0);
-  const [newOutgoing, setNewOutgoing] = useState(0);
   const [loadingMoreIncoming, setLoadingMoreIncoming] = useState(false);
   const [loadingMoreOutgoing, setLoadingMoreOutgoing] = useState(false);
   const [reportTarget, setReportTarget] = useState<{
@@ -468,89 +394,11 @@ export function App() {
     displayName: string;
     messageId?: string;
   } | null>(null);
-  const [loadingRequests, setLoadingRequests] = useState(false);
-
-  // "What your agent knows" modal + account modal
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) setStoredUser(user);
   }, [user]);
-
-  // Generation guard: overlapping loads (boot, poll, post-action refresh) must not let a
-  // slower earlier response overwrite fresher state.
-  const loadGen = useRef(0);
-  const loadWorkspaceData = useCallback(async () => {
-    const gen = ++loadGen.current;
-    setLoadingRequests(true);
-    setErrorBanner(null);
-    try {
-      // Start everything at once, but paint chat as soon as chat state lands —
-      // the slower request lists must not hold the hero/message surface hostage.
-      const chatP = api.getChatState();
-      const restP = Promise.all([
-        api.getOutgoingRequests(),
-        api.getIncomingRequests(),
-        api.getConversations(),
-      ]);
-      const chatRes = await chatP;
-      if (gen !== loadGen.current) return;
-      setProfileSummary(chatRes.profile_summary);
-      setProfileApproved(chatRes.profile_approved);
-      // A refresh mid-turn must not wipe the optimistic message the human just sent.
-      // Only server rows never seen this session can be the persisted copy of a pending
-      // message. Matching against older history drops the bubble when the same text was
-      // sent before (their server timestamp is ahead of a skewed phone clock).
-      const freshServer = chatRes.messages.filter((m) => !seenMessageIds.current.has(m.id));
-      for (const m of chatRes.messages) seenMessageIds.current.add(m.id);
-      setMessages((prev) => {
-        const stillPending = prev.filter((m) => {
-          if (!m.id.startsWith("pending-")) return false;
-          const pendingTs = Date.parse(m.created_at);
-          return !freshServer.some((s) => {
-            if (s.role !== "user" || s.content !== m.content) return false;
-            const serverTs = Date.parse(s.created_at);
-            if (Number.isNaN(serverTs) || Number.isNaN(pendingTs)) return false;
-            return serverTs >= pendingTs - 5000;
-          });
-        });
-        return stillPending.length
-          ? [...chatRes.messages, ...stillPending]
-          : chatRes.messages;
-      });
-      setChatLoaded(true);
-      const [outRes, incRes, convRes] = await restP;
-      if (gen !== loadGen.current) return;
-      setPendingOutreaches(outRes.pending_outreaches);
-      setOutgoingRequests(outRes.outgoing_requests);
-      setOutgoingNextOffset(outRes.next_offset);
-      setOutgoingTotal(outRes.total_count);
-      setNewOutgoing(outRes.new_count);
-      setIncomingRequests(incRes.incoming_requests);
-      setIncomingNextOffset(incRes.next_offset);
-      setIncomingTotal(incRes.total_count);
-      setNewIncoming(incRes.new_count);
-      setConversations(convRes.conversations);
-      const cacheUserId = getStoredUser()?.id;
-      if (cacheUserId) {
-        setStoredChatCache(cacheUserId, {
-          messages: chatRes.messages,
-          profile_summary: chatRes.profile_summary,
-          profile_approved: chatRes.profile_approved,
-          pending_outreaches: outRes.pending_outreaches,
-        });
-      }
-    } catch (err) {
-      if (gen !== loadGen.current) return;
-      setChatLoaded(true);
-      setErrorBanner(
-        err instanceof Error ? err.message : "Failed to load data",
-      );
-    } finally {
-      if (gen === loadGen.current) setLoadingRequests(false);
-    }
-  }, []);
 
   // Compatibility settles asynchronously; refresh a couple of times while any row is provisional.
   const provisionalPolls = useRef(0);
@@ -570,63 +418,6 @@ export function App() {
     }, 4000);
     return () => window.clearTimeout(timer);
   }, [incomingRequests, loadWorkspaceData]);
-
-  useEffect(() => {
-    let mounted = true;
-    async function boot() {
-      try {
-        // Never block the sign-in screen on a cold API or the demo list.
-        api
-          .getDemoUsers()
-          .then((res) => {
-            if (mounted) setDemoUsers(res.demo_users);
-          })
-          .catch(() => undefined);
-
-        const token = getStoredToken();
-        try {
-          await consumeAuthCallback();
-          setAuthError(null);
-        } catch (err) {
-          setAuthError(
-            err instanceof Error ? err.message : "Google sign-in failed.",
-          );
-        }
-        const supabaseToken =
-          !token && isSupabaseAuthConfigured
-            ? await getSupabaseAccessToken()
-            : null;
-        if (token || supabaseToken) {
-          const meRes = await api.me();
-          if (mounted) {
-            setUser(meRes.user);
-          }
-        }
-      } catch (err) {
-        const status = (err as { status?: number } | null)?.status;
-        if (status === 401) {
-          setUser(null);
-          await api.logout();
-        } else if (mounted) {
-          // Transient failure (offline, 5xx, asleep worker): keep the stored session
-          // and say so, instead of destroying it and forcing a fresh sign-in.
-          setAuthError(
-            err instanceof Error && err.message
-              ? `Couldn\u2019t reach NameOne (${err.message}). Your session is saved \u2014 try again.`
-              : "Couldn\u2019t reach NameOne. Your session is saved \u2014 try again.",
-          );
-        }
-      } finally {
-        if (mounted) {
-          setInitializing(false);
-        }
-      }
-    }
-    void boot();
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (user) {

@@ -1,6 +1,8 @@
 """Human-to-human messages, unlocked by an accepted introduction."""
 
 import asyncio
+import base64
+import binascii
 import json
 from datetime import datetime, timezone
 from uuid import UUID
@@ -8,7 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, limiter, user_rate_limit
@@ -82,28 +84,90 @@ async def _people(db: AsyncSession, ids: set[UUID]) -> dict[UUID, dict]:
     }
 
 
+def _encode_cursor(activity: datetime, conversation_id: UUID) -> str:
+    payload = json.dumps(
+        {"activity": activity.isoformat(), "id": str(conversation_id)},
+        separators=(",", ":"),
+    ).encode()
+    return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+
+def _decode_cursor(cursor: str) -> tuple[datetime, UUID]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        raw = base64.b64decode(padded.encode("ascii"), altchars=b"-_", validate=True)
+        payload = json.loads(raw)
+        if not isinstance(payload, dict):
+            raise ValueError
+        activity_raw = payload.get("activity")
+        id_raw = payload.get("id")
+        if not isinstance(activity_raw, str) or not isinstance(id_raw, str):
+            raise ValueError
+        activity = datetime.fromisoformat(activity_raw)
+        if activity.tzinfo is None:
+            raise ValueError
+        conversation_id = UUID(id_raw)
+    except (binascii.Error, UnicodeError, ValueError, TypeError):
+        raise AppError(400, "invalid_cursor", "Invalid pagination cursor.") from None
+    return activity, conversation_id
+
+
 @router.get("")
 async def list_conversations(
+    cursor: str | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     _: None = Depends(user_rate_limit("read")),
 ):
-    rows = (
-        await db.scalars(
-            select(Conversation)
-            .where(
-                (Conversation.user_a_id == current_user.id)
-                | (Conversation.user_b_id == current_user.id)
+    cursor_position = _decode_cursor(cursor) if cursor is not None else None
+    blocked = await blocked_user_ids(db, current_user.id)
+    latest_activity = (
+        select(
+            ConversationMessage.conversation_id,
+            func.max(ConversationMessage.created_at).label("latest_at"),
+        )
+        .group_by(ConversationMessage.conversation_id)
+        .subquery()
+    )
+    activity = func.greatest(
+        Conversation.created_at,
+        func.coalesce(Conversation.last_message_at, Conversation.created_at),
+        func.coalesce(latest_activity.c.latest_at, Conversation.created_at),
+    )
+    other_id = case(
+        (Conversation.user_a_id == current_user.id, Conversation.user_b_id),
+        else_=Conversation.user_a_id,
+    )
+    query = (
+        select(Conversation, activity.label("activity_at"))
+        .outerjoin(latest_activity, latest_activity.c.conversation_id == Conversation.id)
+        .where(
+            (Conversation.user_a_id == current_user.id)
+            | (Conversation.user_b_id == current_user.id)
+        )
+    )
+    if blocked:
+        query = query.where(other_id.notin_(blocked))
+    if cursor_position is not None:
+        cursor_activity, cursor_id = cursor_position
+        query = query.where(
+            or_(
+                activity < cursor_activity,
+                and_(activity == cursor_activity, Conversation.id < cursor_id),
             )
-            .order_by(
-                Conversation.last_message_at.desc().nullslast(),
-                Conversation.created_at.desc(),
-            )
-            .limit(100)
+        )
+    result = (
+        await db.execute(
+            query.order_by(activity.desc(), Conversation.id.desc()).limit(limit + 1)
         )
     ).all()
+    has_more = len(result) > limit
+    page = result[:limit]
+    rows = [row[0] for row in page]
+    activity_by_id = {row[0].id: row[1] for row in page}
     if not rows:
-        return {"conversations": [], "unread_total": 0}
+        return {"conversations": [], "unread_total": 0, "next_cursor": None}
 
     ids = [row.id for row in rows]
     people = await _people(db, {_other_id(row, current_user.id) for row in rows})
@@ -165,33 +229,35 @@ async def list_conversations(
         ).all()
     )
 
-    blocked = await blocked_user_ids(db, current_user.id)
     items = []
+    last_activity: datetime | None = None
+    last_id: UUID | None = None
     for row in rows:
         other = people.get(_other_id(row, current_user.id))
-        if not other or UUID(other["id"]) in blocked:
+        if not other:
             continue
-        activity = row.last_message_at or latest_at.get(row.id) or row.created_at
-        activity_candidates = [
-            value for value in (row.last_message_at, latest_at.get(row.id)) if value is not None
-        ]
-        if activity_candidates:
-            activity = max([row.created_at, *activity_candidates])
+        activity_at = activity_by_id[row.id]
         items.append(
             {
                 "id": str(row.id),
                 "person": other,
                 "last_message": previews.get(row.id, ""),
-                "last_message_at": activity.isoformat(),
+                "last_message_at": activity_at.isoformat(),
                 "matched_at": row.created_at.isoformat(),
                 "matched_reason": reason_by_request.get(row.request_id, ""),
                 "unread": int(unread.get(row.id, 0)),
             }
         )
-    items.sort(key=lambda item: item["last_message_at"], reverse=True)
+        last_activity, last_id = activity_at, row.id
+    next_cursor = (
+        _encode_cursor(last_activity, last_id)
+        if has_more and last_activity is not None and last_id is not None
+        else None
+    )
     return {
         "conversations": items,
         "unread_total": sum(item["unread"] for item in items),
+        "next_cursor": next_cursor,
     }
 
 

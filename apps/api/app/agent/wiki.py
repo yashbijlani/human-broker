@@ -14,7 +14,13 @@ from app.agent.protocol import (
     WikiPatchResult,
     WikiSynthesisResult,
 )
-from app.agent.storage import DiskWikiStorage, NoopWikiStorage, WikiStorage
+from app.agent.storage import (
+    DiskWikiStorage,
+    NoopWikiStorage,
+    S3WikiStorage,
+    WikiStorage,
+    build_s3_client,
+)
 from app.agent.text import extract_domains, extract_location
 from app.ai.provider import ChatMessage
 from app.core.config import get_settings
@@ -540,13 +546,20 @@ class PersistentWikiStore:
             self.backend: WikiStorage = backend
         elif settings.wiki_storage_backend == "none":
             self.backend = NoopWikiStorage()
+        elif settings.wiki_storage_backend == "s3":
+            self.backend = S3WikiStorage(
+                settings.s3_bucket,
+                settings.s3_prefix,
+                WIKI_SCHEMA_DOCUMENT,
+                client=build_s3_client(settings),
+            )
         else:
             self.backend = DiskWikiStorage(settings.wiki_storage_dir, WIKI_SCHEMA_DOCUMENT)
 
     def user_dir(self, user_id: UUID | str) -> Path:
         try:
             return self.backend.user_dir(user_id)
-        except OSError:
+        except Exception:
             logger.warning("wiki_mirror_unavailable", extra={"user_id": str(user_id)})
             return Path(".")
 
@@ -558,13 +571,13 @@ class PersistentWikiStore:
     ) -> None:
         try:
             await asyncio.to_thread(self.backend.sync, user_id, profile_markdown, wiki_log)
-        except OSError:
+        except Exception:
             logger.warning("wiki_mirror_sync_failed", extra={"user_id": str(user_id)})
 
     async def append_raw_message(self, user_id: UUID | str, role: str, content: str) -> None:
         try:
             await asyncio.to_thread(self.backend.append_raw, user_id, role, content)
-        except OSError:
+        except Exception:
             logger.warning("wiki_mirror_append_failed", extra={"user_id": str(user_id)})
 
 

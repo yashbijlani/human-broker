@@ -74,10 +74,22 @@ class Settings(BaseSettings):
     # turns; wastes ~1k tokens on discarded turns. Set False to disable.
     speculative_ingest_enabled: bool = True
 
+    # Avatar binary storage: Postgres by default, optional S3-compatible object storage.
+    avatar_storage_backend: str = "database"  # database | s3
+
     # LLM Wiki mirror (Postgres remains the source of truth)
     wiki_storage_dir: str = str(ROOT_DIR / "data" / "wiki")
-    wiki_storage_backend: str = "disk"  # disk | none
+    wiki_storage_backend: str = "disk"  # disk | none | s3
     max_shared_profile_chars: int = 6000
+
+    # Optional S3-compatible object storage (used only when a backend selects "s3").
+    # Blank access key fields fall back to boto3's default credential chain.
+    s3_bucket: str = ""
+    s3_region: str = "us-east-1"
+    s3_endpoint_url: str = ""
+    s3_prefix: str = "nameone"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
 
     # Demo mode: seeding, account switcher and /auth/reset-demo.
     # Production must run with DEMO_MODE=false and DEBUG=false.

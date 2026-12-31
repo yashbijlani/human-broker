@@ -1,5 +1,4 @@
 import {
-  getSupabaseAccessToken,
   isSupabaseAuthConfigured,
   refreshAccessToken,
   signOutSupabase,
@@ -277,26 +276,6 @@ export interface IntroductionRequestItem {
   created_at: string;
 }
 
-export function getStoredToken(): string | null {
-  // The app JWT persists in localStorage so a sign-in survives closing the browser
-  // (72h expiry bounds the window; the Supabase refresh token stays in the httpOnly
-  // cookie and is never readable by JS). sessionStorage held the previous build's
-  // token and is migrated up once.
-  try {
-    const persisted = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (persisted) return persisted;
-    const legacy = sessionStorage.getItem(TOKEN_STORAGE_KEY);
-    if (legacy) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, legacy);
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-      return legacy;
-    }
-  } catch {
-    /* storage unavailable */
-  }
-  return null;
-}
-
 const USER_STORAGE_KEY = "human_broker_cached_user";
 
 export function getStoredUser(): UserSummary | null {
@@ -364,41 +343,34 @@ export function setStoredChatCache(userId: string, cache: Omit<StoredChatCache, 
   }
 }
 
-export function setStoredToken(token: string | null): void {
+export function setStoredToken(_token: string | null): void {
+  // Token persistence is server-side (httpOnly cookie); only clear local caches on logout.
   try {
-    if (token) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (_token === null) {
       localStorage.removeItem(USER_STORAGE_KEY);
       localStorage.removeItem(CHAT_STORAGE_KEY);
     }
-    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
     /* storage unavailable */
   }
 }
 
 async function apiFetch<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
-  const localToken = getStoredToken();
-  const token =
-    localToken ?? (isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null);
-
   const headers = new Headers(init.headers || {});
   if (!headers.has("Content-Type") && init.body && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
-  }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
   }
 
   const res = await fetch(`${API_BASE}/api${path}`, {
     ...init,
     headers,
+    credentials: "include",
     signal: init.signal ?? AbortSignal.timeout(90_000),
   });
 
-  if (res.status === 401 && !localToken && !retried && isSupabaseAuthConfigured) {
+  if (res.status === 401 && !retried && isSupabaseAuthConfigured) {
     const refreshed = await refreshAccessToken();
     if (refreshed) return apiFetch<T>(path, init, true);
   }
@@ -534,15 +506,12 @@ export const api = {
     onToken?: (fragment: string) => void,
     autoApproveProfile = false,
   ): Promise<ChatTurnResponse> => {
-    const localToken = getStoredToken();
-    const token =
-      localToken ?? (isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = `Bearer ${token}`;
 
     const res = await fetch(`${API_BASE}/api/agent/chat/stream`, {
       method: "POST",
       headers,
+      credentials: "include",
       body: JSON.stringify({ content, auto_approve_profile: autoApproveProfile }),
       signal: AbortSignal.timeout(120_000),
     });
@@ -804,13 +773,13 @@ export const api = {
       sender: { id: string; display_name: string };
     }) => void,
   ) => {
-    const localToken = getStoredToken();
-    const token =
-      localToken ?? (isSupabaseAuthConfigured ? await getSupabaseAccessToken() : null);
     const headers: Record<string, string> = { Accept: "text/event-stream" };
-    if (token) headers.Authorization = `Bearer ${token}`;
 
-    const res = await fetch(`${API_BASE}/api/conversations/stream`, { headers, signal });
+    const res = await fetch(`${API_BASE}/api/conversations/stream`, {
+      headers,
+      credentials: "include",
+      signal,
+    });
     if (!res.ok || !res.body) {
       // Throwing lets the caller's backoff actually engage: a silent return
       // reset the reconnect delay and hammered the endpoint every second.

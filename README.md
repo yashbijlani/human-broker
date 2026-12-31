@@ -154,7 +154,7 @@ Move on when deploy downtime has real cost or one instance can't carry load. Two
 
 | Seam | Today | Multi-instance |
 |---|---|---|
-| `app/agent/storage.py` | `DiskWikiStorage` on a volume | `WIKI_STORAGE_BACKEND=none` (Postgres only) or object storage |
+| `app/agent/storage.py` | `DiskWikiStorage` on a volume | `WIKI_STORAGE_BACKEND=none` (Postgres only) or `s3` (bucket via `S3_*`) |
 | `app/core/rate_limit.py` | `MemoryLimiter` per process | Redis-backed `Limiter` |
 
 Then add replicas behind a load balancer and move LLM dispatch to a background worker.

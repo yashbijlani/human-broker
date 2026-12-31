@@ -5,6 +5,7 @@
     "dev": "npm --workspace apps/web run dev",
     "build": "npm --workspace apps/web run build",
     "typecheck": "npm --workspace apps/web run typecheck",
+    "test": "npm --workspace apps/web run test",
     "test:e2e": "npm --workspace apps/web exec playwright test",
     "test:api": "cd apps/api && ../../.venv/bin/pytest",
     "eval": "cd apps/api && PYTHONPATH=. ../../.venv/bin/python ../../evals/run.py",

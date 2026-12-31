@@ -69,6 +69,23 @@ from app.agent.safety import (
     wrap_untrusted,
 )
 from app.agent.discovery import lexical_recall, recent_complete_profiles
+from app.agent.turn_support import (
+    CAPABILITIES_REPLY,
+    CANDIDATE_FIELD_CHARS,
+    DISALLOWED_REPLY,
+    GREETING_REPLY,
+    OUT_OF_SCOPE_REPLY,
+    compact_candidate as _compact_candidate,
+    compact_items as _compact_items,
+    compact_sender as _compact_sender,
+    emit_stage as _emit_stage,
+    emit_token as _emit_token,
+    evidence_lines as _evidence_lines,
+    profile_gender as _profile_gender,
+    profile_summary_snippet as _profile_summary_snippet,
+    short_reason as _short_reason,
+    trim_sentences as _trim_sentences,
+)
 from app.agent.text import (
     build_search_criteria,
     classify_user_message,
@@ -116,23 +133,6 @@ logger = logging.getLogger(__name__)
 # between identical roles.
 _TURN_ORDER = case((AgentMessage.role == "user", 0), else_=1)
 
-# Shown instead of a model call when a message is outside the agent's two jobs. The reply
-# states both jobs and hands the user a working next step, so a rejection still moves the
-# conversation forward.
-OUT_OF_SCOPE_REPLY = (
-    "I'm your agent for two things: getting to know you, and finding people worth your time. "
-    "General questions and tasks aren't part of that, so I'll leave them aside.\n\n"
-    "Tell me something about yourself — what you work on, what you care about, who you'd like "
-    "to meet — and I'll put it to work."
-)
-
-# A people search that no one could explain to the other person. Short and specific: the
-# generic two-jobs paragraph reads as a dodge when the request itself is the problem.
-DISALLOWED_REPLY = (
-    "I won't help find people for that. I only arrange introductions you could explain "
-    "to the other person."
-)
-
 # Inbox re-ranking sends one profile snapshot per request to the model. Both the number of
 # requests and the size of each snapshot must be bounded: an account with hundreds of pending
 # introductions would otherwise build a prompt that costs more than the whole daily budget.
@@ -150,90 +150,6 @@ EMBEDDING_BACKFILL_PER_SEARCH = 50
 # stay bounded. The DB daily outreach cap is the separate hard ceiling.
 MAX_REQUESTED_RESULTS = 25
 
-# The ranking call used to send both full profiles: ~26k characters for a ten-person ask, which
-# is why a flash model needed eight seconds. A compact structured view carries the matching
-# signal at a fraction of the tokens.
-CANDIDATE_FIELD_CHARS = 90
-
-# Reasons are written in code from grounded facts. They used to come from the model, which
-# spent most of the call's latency inventing prose like "aligns on design, new, wants".
-_REASON_STOPWORDS = frozenset(
-    {
-        "new", "news", "want", "wants", "like", "likes", "love", "loves", "good", "great",
-        "people", "person", "someone", "anyone", "some", "more", "very", "just", "also",
-        "talk", "talking", "chat", "chatting", "conversation", "conversations", "random",
-        "with", "from", "that", "this", "have", "about", "into", "their", "them", "they",
-        "work", "works", "working", "thing", "things", "stuff", "nice", "cool",
-    }
-)
-
-
-def _trim_sentences(text: str, max_sentences: int = 2) -> str:
-    """Deterministic brevity: cap a model-written summary at N sentences in code,
-    not by hoping the prompt's 'be brief' instruction held."""
-    parts = [
-        part.strip()
-        for part in re.split(r"(?<=[.!?])\s+", (text or "").strip())
-        if part.strip()
-    ]
-    return " ".join(parts[:max_sentences]) if parts else (text or "")
-
-
-def _short_reason(cand: dict) -> str:
-    """One grounded sentence: confirmed location, then the concrete terms that matched."""
-    from app.agent.text import GENERIC_VERB_TERMS, extract_location, normalize_term
-
-    confirmation = extract_location(cand.get("profile_markdown", ""))
-    seen: set[str] = set()
-    terms: list[str] = []
-    for term in cand.get("matched_terms") or []:
-        key = normalize_term(term)
-        if not key or key in seen or key in GENERIC_VERB_TERMS:
-            continue
-        seen.add(key)
-        terms.append(term.strip())
-    if confirmation and terms:
-        return f"Based in {confirmation}; also mentions {', '.join(terms[:3])}."
-    if confirmation:
-        return f"Based in {confirmation}."
-    if terms:
-        return f"Mentions {', '.join(terms[:3])}."
-    return "Profile overlaps with what you asked for."
-
-
-def _evidence_lines(markdown: str, matched_terms) -> list[str]:
-    """Verbatim lines from the redacted profile that contain a matched term."""
-    out: list[str] = []
-    seen: set[str] = set()
-    lines: list[str] = []
-    for raw in (markdown or "").splitlines():
-        line = raw.strip()
-        if not line or line.startswith(("#", ">")):
-            continue
-        content = line.lstrip("-*• ").strip()
-        lowered = content.lower()
-        # Template scaffolding is never evidence about the person.
-        if lowered.startswith(("_share your", "_tell your", "_describe")):
-            continue
-        if content.startswith("_") and content.endswith("_") and len(content) > 1:
-            continue
-        if "is building their personal knowledge profile" in lowered:
-            continue
-        lines.append(content)
-    for term in (matched_terms or [])[:3]:
-        needle = str(term).lower()[:6]
-        if len(needle) < 3:
-            continue
-        for line in lines:
-            if needle in line.lower():
-                clipped = " ".join(line.lstrip("-*• ").split())[:160]
-                if clipped and clipped not in seen:
-                    seen.add(clipped)
-                    out.append(clipped)
-                break
-    return out
-
-
 # Chat history is a log, not the model's memory (only the last few turns are sent). Keep it
 # bounded so a very long conversation cannot grow the database without limit.
 CHAT_HISTORY_MAX_MESSAGES = 500
@@ -243,141 +159,6 @@ INCOMING_DECISION_RE = re.compile(
     r"\b(say yes to|say no to|approve|accept|decline|reject|pass on)\b", re.IGNORECASE
 )
 ACCEPT_VERBS = frozenset({"approve", "accept", "say yes to"})
-
-GREETING_REPLY = (
-    "Hello. I keep a private profile of what matters about you, and I use it to find people "
-    "whose agents I can approach for an introduction — with your approval on every one.\n\n"
-    "Start wherever is easiest: what you're working on, what you're good at, or who you'd "
-    "like to meet."
-)
-
-# Every use case, in one place. "What can you do for me?" must list them all — meeting
-# people is only one of the jobs (hiring, cofounders, dating and inbox management count too).
-CAPABILITIES_REPLY = (
-    "Here's what I can do for you:\n\n"
-    "- **Learn about you** — tell me who you are; I keep a private profile and use it for "
-    "matching. You approve exactly what other agents see.\n"
-    "- **Find people** — friends and peers, sparring or activity partners, collaborators, "
-    "and co-founders or business partners, matched on fit rather than just similarity.\n"
-    "- **Hiring, both ways** — find candidates whose experience fits a role, or find a job "
-    "that fits you. Opt in under Account.\n"
-    "- **Dating introductions** — matched on the preferences and dealbreakers you state. "
-    "Opt in under Account.\n"
-    "- **Manage your inbox** — ask me to rank, filter or summarize incoming requests by "
-    "what matters to you, and I re-order them.\n"
-    "- **Broker introductions** — I draft every outreach and nothing is sent until you "
-    "approve it. Once both sides accept, you two talk directly.\n\n"
-    "Start with something about yourself — or just tell me who you'd like to meet."
-)
-
-
-async def _emit_stage(on_stage, stage: str) -> None:
-    """Progress for the streaming UI. A broken listener must never break the turn."""
-    if on_stage is None:
-        return
-    try:
-        await on_stage(stage)
-    except Exception:
-        return
-
-
-async def _emit_token(on_token, fragment: str) -> None:
-    """A streamed reply fragment. Same contract as _emit_stage: never break the turn."""
-    if on_token is None or not fragment:
-        return
-    try:
-        await on_token(fragment)
-    except Exception:
-        return
-
-
-def _compact_items(values, limit: int, item_chars: int = CANDIDATE_FIELD_CHARS) -> list[str]:
-    out: list[str] = []
-    for value in (values or [])[:limit]:
-        text = str(value).strip()
-        if text:
-            out.append(text[:item_chars])
-    return out
-
-
-def _profile_summary_snippet(markdown: str, limit: int = 240) -> str:
-    """The prose summary only — enough for nuance, not the whole document."""
-    match = re.search(r"^##\s+Summary\s*$", markdown or "", re.MULTILINE)
-    text = markdown[match.end() :] if match else (markdown or "")
-    following = re.search(r"^##\s+", text, re.MULTILINE)
-    if following:
-        text = text[: following.start()]
-    return " ".join(text.split())[:limit]
-
-
-def _profile_gender(markdown: str) -> str:
-    """A stated gender from `profile.md`; blank when the person never said."""
-    match = re.search(
-        r"^\s*gender\s*:\s*(woman|man|non[\s-]?binary|genderqueer|genderfluid|agender|female|male|other)\b",
-        markdown or "",
-        re.IGNORECASE | re.MULTILINE,
-    )
-    if not match:
-        return ""
-    raw = re.sub(r"\s+", "-", re.sub(r"non[\s-]?binary", "non-binary", match.group(1).lower()))
-    return {
-        "female": "woman", "male": "man", "non-binary": "other",
-        "genderqueer": "other", "genderfluid": "other", "agender": "other",
-    }.get(raw, raw)
-
-
-def _compact_sender(profile: Profile) -> dict:
-    """The matching signal from the sender's profile, without the prose.
-
-    The full Markdown is read by humans and by the wiki; ranking only needs the typed fields.
-    """
-    data = profile.structured_data or {}
-    return {
-        "headline": (profile.headline or "")[:200],
-        "summary": _profile_summary_snippet(profile.profile_markdown, 300),
-        "location": str(data.get("location") or "")[:80],
-        "gender": _profile_gender(profile.profile_markdown),
-        "interests": _compact_items(data.get("interests"), 4),
-        "skills": _compact_items(data.get("skills"), 4),
-        "goals": _compact_items(data.get("goals"), 3),
-        "personality": _compact_items(data.get("personality"), 3),
-        "preferences": _compact_items(data.get("preferences"), 2),
-        "looking_for": _compact_items(data.get("looking_for"), 3),
-    }
-
-
-def _compact_candidate(candidate: dict) -> dict:
-    data = candidate.get("structured") or {}
-    return {
-        "user_id": candidate["user_id"],
-        "display_name": sanitize_untrusted(candidate["display_name"], 80),
-        "headline": sanitize_untrusted(candidate["headline"] or "", 160),
-        "summary": sanitize_untrusted(
-            candidate.get("profile_summary") or "", 240
-        ),
-        "location": str(data.get("location") or "")[:80],
-        "gender": candidate.get("gender") or "",
-        "interests": [
-            sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
-            for v in _compact_items(data.get("interests"), 4)
-        ],
-        "skills": [
-            sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
-            for v in _compact_items(data.get("skills"), 4)
-        ],
-        "goals": [
-            sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
-            for v in _compact_items(data.get("goals"), 2)
-        ],
-        "matched_terms": [
-            sanitize_untrusted(v, 40) for v in (candidate.get("matched_terms") or [])[:5]
-        ],
-        "looking_for": [
-            sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
-            for v in _compact_items(data.get("looking_for"), 2)
-        ],
-    }
-
 
 class PersonalAgentEngine:
     """Independent Personal AI Agent & Central Agent-to-Agent Broker Engine."""
