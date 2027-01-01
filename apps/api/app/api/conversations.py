@@ -175,11 +175,17 @@ async def list_conversations(
 
     # Why they matched: the sender agent's one-line reason from the original request.
     reason_rows = await db.execute(
-        select(IntroductionRequest.id, IntroductionRequest.sender_reason).where(
-            IntroductionRequest.id.in_([row.request_id for row in rows])
-        )
+        select(
+            IntroductionRequest.id,
+            IntroductionRequest.sender_reason,
+            IntroductionRequest.outcome_feedback,
+        ).where(IntroductionRequest.id.in_([row.request_id for row in rows]))
     )
-    reason_by_request = {row[0]: row[1] for row in reason_rows.all()}
+    reason_by_request: dict = {}
+    outcome_by_request: dict = {}
+    for req_id, reason, outcome in reason_rows.all():
+        reason_by_request[req_id] = reason
+        outcome_by_request[req_id] = outcome
 
     newest = (
         await db.execute(
@@ -244,8 +250,10 @@ async def list_conversations(
                 "person": other,
                 "last_message": previews.get(row.id, ""),
                 "last_message_at": activity_at.isoformat(),
+                "request_id": str(row.request_id),
                 "matched_at": row.created_at.isoformat(),
                 "matched_reason": reason_by_request.get(row.request_id, ""),
+                "outcome_feedback": outcome_by_request.get(row.request_id),
                 "unread": int(unread.get(row.id, 0)),
             }
         )

@@ -16,6 +16,7 @@ interface IncomingRequestsSectionProps {
   onRespond: (
     requestId: string,
     decision: "accepted" | "declined",
+    declineReason?: string,
   ) => Promise<void>;
   onReport: (userId: string, displayName: string) => void;
 }
@@ -42,6 +43,15 @@ const statusLabels: Record<string, string> = {
   declined: "You passed",
 };
 
+const DECLINE_REASONS: Array<[string, string]> = [
+  ["not_relevant", "Not relevant"],
+  ["wrong_intent", "Different intent"],
+  ["too_far", "Too far"],
+  ["not_my_type", "Not my type"],
+  ["already_know", "Already know them"],
+  ["other", "Something else"],
+];
+
 export function IncomingRequestsSection({
   requests,
   totalCount,
@@ -53,6 +63,7 @@ export function IncomingRequestsSection({
   onReport,
 }: IncomingRequestsSectionProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [declineId, setDeclineId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [profileRequest, setProfileRequest] =
     useState<IntroductionRequestItem | null>(null);
@@ -60,10 +71,12 @@ export function IncomingRequestsSection({
   const handleDecision = async (
     id: string,
     decision: "accepted" | "declined",
+    declineReason?: string,
   ) => {
     setBusyId(id);
     try {
-      await onRespond(id, decision);
+      await onRespond(id, decision, declineReason);
+      setDeclineId(null);
     } finally {
       setBusyId(null);
     }
@@ -183,7 +196,7 @@ export function IncomingRequestsSection({
                           variant="outline"
                           size="sm"
                           disabled={busy}
-                          onClick={() => handleDecision(req.id, "declined")}
+                          onClick={() => setDeclineId(req.id)}
                         >
                           <X className="h-3.5 w-3.5" />
                           No thanks
@@ -200,6 +213,33 @@ export function IncomingRequestsSection({
                     )}
                   </div>
                 </div>
+
+                {req.status === "pending" && declineId === req.id && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-lg border border-stone-200/80 bg-stone-50/70 px-2.5 py-2">
+                    <span className="mr-1 text-[11.5px] text-stone-500">
+                      What wasn&apos;t a fit?
+                    </span>
+                    {DECLINE_REASONS.map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleDecision(req.id, "declined", value)}
+                        className="rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[11.5px] text-stone-700 hover:border-stone-400 hover:text-stone-900 disabled:opacity-50"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeclineId(null)}
+                      className="px-1.5 py-0.5 text-[11.5px] text-stone-500 underline-offset-2 hover:underline"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
 
                 <p
                   className={`mt-3 text-[13.5px] leading-relaxed text-stone-700 ${

@@ -34,6 +34,18 @@ router = APIRouter(prefix="/requests", tags=["requests"])
 
 class RespondRequestPayload(BaseModel):
     decision: str
+    decline_reason: str | None = None
+
+
+class OutcomeFeedbackPayload(BaseModel):
+    outcome: str
+
+
+DECLINE_REASONS = frozenset({
+    "not_relevant", "wrong_intent", "too_far", "not_my_type", "already_know", "other",
+})
+
+OUTCOME_FEEDBACK_VALUES = frozenset({"talking", "met", "no_connection"})
 
 def _merge_profile_tags(summary, markdown: str, display_name: str = "") -> dict:
     """Rows dispatched before gender/location tags existed carry an older snapshot.
@@ -88,6 +100,9 @@ def _serialize_request(
         "sender_match_score": r.sender_match_score,
         "status": r.status,
         "responded_at": r.responded_at.isoformat() if r.responded_at else None,
+        "decline_reason": r.decline_reason,
+        "outcome_feedback": r.outcome_feedback,
+        "outcome_feedback_at": r.outcome_feedback_at.isoformat() if r.outcome_feedback_at else None,
         "created_at": r.created_at.isoformat(),
         # Only populated for accepted requests, and only for the deciding pair.
         "counterparty_contact": counterparty_contact if r.status == "accepted" else None,
@@ -459,6 +474,8 @@ async def respond_to_incoming_request(
 ):
     if payload.decision not in {"accepted", "declined"}:
         raise AppError(400, "invalid_decision", "Decision must be 'accepted' or 'declined'.")
+    if payload.decline_reason is not None and payload.decline_reason not in DECLINE_REASONS:
+        raise AppError(400, "invalid_decline_reason", "Unknown decline reason.")
     if payload.decision == "accepted":
         require_verified(current_user)
         require_adult(current_user)
@@ -480,7 +497,11 @@ async def respond_to_incoming_request(
             IntroductionRequest.recipient_id == current_user.id,
             IntroductionRequest.status == "pending",
         )
-        .values(status=payload.decision, responded_at=datetime.now(timezone.utc))
+        .values(
+            status=payload.decision,
+            responded_at=datetime.now(timezone.utc),
+            decline_reason=payload.decline_reason if payload.decision == "declined" else None,
+        )
         .execution_options(synchronize_session=False)
     )
     if transition.rowcount == 0:
@@ -535,6 +556,34 @@ async def respond_to_incoming_request(
                 else {current_user.id: bool(current_user.is_synthetic)}
             ),
         )
+    }
+
+
+@router.post("/{request_id}/outcome")
+async def submit_request_outcome(
+    request_id: UUID,
+    payload: OutcomeFeedbackPayload,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    """Either participant reports how an accepted introduction went."""
+    if payload.outcome not in OUTCOME_FEEDBACK_VALUES:
+        raise AppError(400, "invalid_outcome", "Unknown outcome feedback.")
+    req = await db.get(IntroductionRequest, request_id)
+    if not req or current_user.id not in (req.sender_id, req.recipient_id):
+        raise AppError(404, "request_not_found", "Introduction request not found.")
+    if req.status != "accepted":
+        raise AppError(409, "request_not_accepted", "Only accepted introductions can be rated.")
+    req.outcome_feedback = payload.outcome
+    req.outcome_feedback_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(req)
+    return {
+        "status": "ok",
+        "request_id": str(req.id),
+        "outcome_feedback": req.outcome_feedback,
+        "outcome_feedback_at": req.outcome_feedback_at.isoformat() if req.outcome_feedback_at else None,
     }
 
 

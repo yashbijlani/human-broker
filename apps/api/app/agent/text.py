@@ -491,6 +491,19 @@ def build_search_criteria(query_text: str, *, max_results: int = 5):
     )
 
 
+def build_search_criteria_variants(query_text: str, *, max_results: int = 5):
+    """Criteria per named intent when the ask mixes intents, else one variant."""
+    from app.agent.intents import split_multi_intent_query
+
+    segments = split_multi_intent_query(query_text)
+    if len(segments) <= 1:
+        return [build_search_criteria(query_text, max_results=max_results)]
+    return [
+        build_search_criteria(segment, max_results=max_results)
+        for _kind, _direction, segment in segments
+    ]
+
+
 def _resume_years(lower: str) -> int | None:
     """Experience stated as a duration. Bare ``N years`` first-match also catches ages and
     school spans, so explicit experience phrasing wins; implausible values are dropped."""

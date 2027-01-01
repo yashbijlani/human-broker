@@ -69,6 +69,66 @@ def classify_search_intent(text: str) -> tuple[IntentKind, HiringDirection]:
     return "peer", ""
 
 
+_PEER_SIGNAL_RE = re.compile(
+    r"\b(friends?|friendship|companions?|buddy|buddies|mentors?|mentee|investors?|"
+    r"network\w*|community|hobb(?:y|ies)|activity partners?|people to (?:meet|hang)|"
+    r"meet people|social)\b",
+    re.IGNORECASE,
+)
+_MULTI_SPLIT_RE = re.compile(
+    r"\s*(?:,|;|&|\band\b|\bplus\b|\balso\b|\bor\b)\s*",
+    re.IGNORECASE,
+)
+
+
+def mentioned_intent_kinds(text: str) -> set[str]:
+    """Every intent family named in a piece of free text (deterministic)."""
+    lower = (text or "").lower()
+    kinds: set[str] = set()
+    if _DATING_RE.search(lower):
+        kinds.add("dating")
+    if _FIND_JOB_RE.search(lower) or _HIRING_RE.search(lower):
+        kinds.add("hiring")
+    if _COFOUNDER_RE.search(lower):
+        kinds.add("cofounder")
+    if _COLLAB_RE.search(lower):
+        kinds.add("collaboration")
+    if _PEER_SIGNAL_RE.search(lower):
+        kinds.add("peer")
+    return kinds
+
+
+def split_multi_intent_query(text: str) -> list[tuple[IntentKind, HiringDirection, str]]:
+    """Split a mixed ask ("friends, partners, investors") into per-intent subqueries.
+
+    A normal sentence with one search ask stays a single variant (the full text is
+    preserved). Segments only count when they independently name an intent or a
+    clear peer target; filler conjunctions ("and remote") never split a query.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        kind, direction = classify_search_intent(raw)
+        return [(kind, direction, raw)]
+    parts = [part.strip(" .,;") for part in _MULTI_SPLIT_RE.split(raw) if part.strip(" .,;")]
+    signalled: list[tuple[IntentKind, HiringDirection, str]] = []
+    for part in parts:
+        kind, direction = classify_search_intent(part)
+        if kind != "peer" or direction or _PEER_SIGNAL_RE.search(part):
+            signalled.append((kind, direction, part))
+    deduped: list[tuple[IntentKind, HiringDirection, str]] = []
+    seen: set[tuple[str, str, str]] = set()
+    for kind, direction, part in signalled:
+        key = (kind, direction, part.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append((kind, direction, part))
+    if len(deduped) >= 2:
+        return deduped
+    kind, direction = classify_search_intent(raw)
+    return [(kind, direction, raw)]
+
+
 # --- Per-kind prompt blocks ---------------------------------------------------
 
 SENDER_RUBRIC: dict[str, str] = {

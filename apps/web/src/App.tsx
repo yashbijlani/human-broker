@@ -648,10 +648,11 @@ export function App() {
   const handleRespondIncoming = async (
     requestId: string,
     decision: "accepted" | "declined",
+    declineReason?: string,
   ) => {
     setErrorBanner(null);
     try {
-      const res = await api.respondToRequest(requestId, decision);
+      const res = await api.respondToRequest(requestId, decision, declineReason);
       // A match leaves the inbox: you two talk in Messages from here.
       setIncomingRequests((prev) =>
         decision === "accepted"
@@ -667,6 +668,24 @@ export function App() {
     } catch (err) {
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to update request",
+      );
+    }
+  };
+
+  const handleOutcomeFeedback = async (requestId: string, outcome: string) => {
+    setErrorBanner(null);
+    try {
+      const res = await api.submitRequestOutcome(requestId, outcome);
+      setConversations((prev) =>
+        prev.map((item) =>
+          item.request_id === requestId
+            ? { ...item, outcome_feedback: res.outcome_feedback }
+            : item,
+        ),
+      );
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : "Failed to save feedback",
       );
     }
   };
@@ -1094,6 +1113,7 @@ export function App() {
                 liveEvent={liveMessage}
                 typingEvent={typingEvent}
                 onRefresh={refreshWorkspace}
+                onOutcomeFeedback={handleOutcomeFeedback}
                 onReport={(messageId, senderName) => {
                   const person = conversations
                     .map((item) => item.person)

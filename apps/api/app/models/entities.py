@@ -249,6 +249,10 @@ class IntroductionRequest(UUIDMixin, TimestampMixin, Base):
     matches_active_filter: Mapped[bool] = mapped_column(Boolean, default=True)
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Feedback loop: one-tap reason on decline, post-acceptance outcome from either side.
+    decline_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    outcome_feedback: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    outcome_feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Declared to match migrations 0001/0004/0015 exactly (alembic check-clean).
     __table_args__ = (
         Index(
@@ -514,10 +518,13 @@ class PushSubscription(UUIDMixin, TimestampMixin, Base):
     """One browser Web Push subscription per (user, browser endpoint)."""
 
     __tablename__ = "push_subscriptions"
+    __table_args__ = (
+        UniqueConstraint("endpoint", name="push_subscriptions_endpoint_key"),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    endpoint: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    p256dh: Mapped[str] = mapped_column(String, nullable=False)
-    auth: Mapped[str] = mapped_column(String, nullable=False)
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False)
+    p256dh: Mapped[str] = mapped_column(Text, nullable=False)
+    auth: Mapped[str] = mapped_column(Text, nullable=False)

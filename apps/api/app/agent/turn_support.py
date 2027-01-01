@@ -220,6 +220,9 @@ def compact_candidate(candidate: dict) -> dict:
             sanitize_untrusted(v, CANDIDATE_FIELD_CHARS)
             for v in compact_items(data.get("looking_for"), 2)
         ],
+        "recipient_fit": candidate.get("recipient_fit"),
+        "ranking_score": candidate.get("ranking_score"),
+        "matched_intent_kind": candidate.get("matched_intent_kind"),
     }
 
 # ---------------------------------------------------------- self-update utterances

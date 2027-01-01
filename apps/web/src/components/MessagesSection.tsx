@@ -26,6 +26,7 @@ interface MessagesSectionProps {
   openRequest?: { conversationId: string; nonce: number } | null;
   onSelectedConversationChange?: (conversationId: string | null) => void;
   onRefresh: () => void;
+  onOutcomeFeedback?: (requestId: string, outcome: string) => Promise<void> | void;
   onReport: (messageId: string, senderName: string) => void;
 }
 
@@ -44,6 +45,7 @@ export function MessagesSection({
   liveEvent,
   typingEvent,
   onRefresh,
+  onOutcomeFeedback,
   onReport,
   openRequest,
   onSelectedConversationChange,
@@ -56,6 +58,7 @@ export function MessagesSection({
   const [error, setError] = useState<string | null>(null);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [peerTyping, setPeerTyping] = useState(false);
+  const [outcomeBusy, setOutcomeBusy] = useState(false);
   const typingTimer = useRef<number | null>(null);
   const lastTypingSent = useRef(0);
   const typingActive = useRef(false);
@@ -385,6 +388,43 @@ export function MessagesSection({
                       </p>
                     )}
                   </div>
+                )}
+                {selected.request_id && !selected.outcome_feedback && (
+                  <div className="mx-auto w-full max-w-md rounded-xl border border-stone-200/80 bg-stone-50/70 px-3.5 py-3 text-center">
+                    <p className="text-[12px] font-medium text-stone-700">
+                      Did this introduction go anywhere?
+                    </p>
+                    <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                      {[
+                        ["talking", "Still talking"],
+                        ["met", "Met up"],
+                        ["no_connection", "Didn't click"],
+                      ].map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          disabled={outcomeBusy}
+                          onClick={async () => {
+                            if (!selected.request_id || !onOutcomeFeedback) return;
+                            setOutcomeBusy(true);
+                            try {
+                              await onOutcomeFeedback(selected.request_id, value);
+                            } finally {
+                              setOutcomeBusy(false);
+                            }
+                          }}
+                          className="rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11.5px] text-stone-700 hover:border-stone-400 hover:text-stone-900 disabled:opacity-50"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {selected.request_id && selected.outcome_feedback && (
+                  <p className="text-center text-[11px] text-stone-400">
+                    Thanks — feedback saved.
+                  </p>
                 )}
                 {loadingThread ? (
                   <p className="text-center text-[13px] text-stone-500">Opening…</p>

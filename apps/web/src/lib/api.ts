@@ -25,8 +25,10 @@ export interface ConversationItem {
   person: ConversationPerson;
   last_message: string;
   last_message_at: string;
+  request_id?: string;
   matched_at: string;
   matched_reason: string;
+  outcome_feedback?: string | null;
   unread: number;
 }
 
@@ -273,6 +275,9 @@ export interface IntroductionRequestItem {
   counterparty_contact?: string | null;
   status: "pending" | "accepted" | "declined";
   responded_at: string | null;
+  decline_reason?: string | null;
+  outcome_feedback?: string | null;
+  outcome_feedback_at?: string | null;
   created_at: string;
 }
 
@@ -607,10 +612,20 @@ export const api = {
   markOutgoingSeen: () =>
     apiFetch<{ status: string }>("/requests/outgoing/seen", { method: "POST" }),
 
-  respondToRequest: (requestId: string, decision: "accepted" | "declined") =>
+  respondToRequest: (
+    requestId: string,
+    decision: "accepted" | "declined",
+    declineReason?: string,
+  ) =>
     apiFetch<{ request: IntroductionRequestItem }>(`/requests/${requestId}/respond`, {
       method: "POST",
-      body: JSON.stringify({ decision }),
+      body: JSON.stringify({ decision, decline_reason: declineReason }),
+    }),
+
+  submitRequestOutcome: (requestId: string, outcome: string) =>
+    apiFetch<{ outcome_feedback: string }>(`/requests/${requestId}/outcome`, {
+      method: "POST",
+      body: JSON.stringify({ outcome }),
     }),
 
   resetIncomingFilter: () =>

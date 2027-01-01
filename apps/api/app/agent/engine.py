@@ -39,6 +39,7 @@ from app.agent.intents import (
     recipient_rubric,
     sender_rubric,
 )
+from app.agent.bilateral import blended_rank_score, recipient_fit_score
 from app.agent.product import PRODUCT_BRIEF, PRODUCT_FACTS
 from app.agent.profile_view import build_profile_summary, profile_section_titles
 from app.agent.embeddings import (
@@ -90,6 +91,7 @@ from app.agent.turn_support import (
 )
 from app.agent.text import (
     build_search_criteria,
+    build_search_criteria_variants,
     classify_user_message,
     extract_keywords,
     extract_normalized_terms,
@@ -460,39 +462,59 @@ class PersonalAgentEngine:
         sender_profile: Profile,
         criteria: SearchCriteria,
         on_stage=None,
+        criteria_variants: list[SearchCriteria] | None = None,
     ) -> tuple[list[dict], str]:
         """Discovers candidates via a bounded full-text prefilter, then ranks them with the agent."""
         started = time.perf_counter()
-        query_text = self._query_text(criteria)
         settings = get_settings()
-        # Consent shaping for recall: same server-derived classification the
-        # scoring loop uses later, pushed into SQL so gated intents (dating,
-        # recruiter->candidate) don't burn pool slots on opted-out profiles.
-        _recall_kind, _recall_direction = classify_search_intent(query_text)
-        consent_pred = consent_recall_predicate(_recall_kind, _recall_direction, User)
+        variants = list(criteria_variants or [criteria])
+        if not variants:
+            variants = [criteria]
+        query_texts: list[str] = []
+        variant_kinds: list[tuple[str, str]] = []
+        consent_preds = []
+        for variant in variants:
+            qtext = self._query_text(variant)
+            kind, direction = classify_search_intent(qtext)
+            variant.intent_kind = kind
+            variant.hiring_direction = direction
+            query_texts.append(qtext)
+            variant_kinds.append((kind, direction))
+            consent_preds.append(consent_recall_predicate(kind, direction, User))
+        query_text = query_texts[0]
+        intent_kind, hiring_direction = variant_kinds[0]
+        criteria.intent_kind, criteria.hiring_direction = variant_kinds[0]
+        multi_intent = len(variants) > 1
+        consent_pred = consent_preds[0]
 
         blocked_ids = await blocked_recipient_ids(self.db, sender)
         blocked_ids |= await blocked_user_ids(self.db, sender.id)
 
         await _emit_stage(on_stage, "searching")
-        lexical_rows = await self._lexical_recall(
-            query_text, sender.id, consent_predicate=consent_pred, criteria=criteria
-        )
-
-        # --- Semantic recall (pgvector), fused with lexical via Reciprocal Rank Fusion ---
-        semantic_ids: list[UUID] = []
-        if embeddings_available(settings) and query_text:
-            gateway = self._gateway(sender.id, "embedding_recall")
-            semantic_ids = await semantic_recall_ids(
-                self.db,
-                gateway,
-                query_text,
-                exclude_user_ids=[sender.id, *blocked_ids],
-                consent_predicate=consent_pred,
-                criteria=criteria,
+        lexical_lists: list[list[UUID]] = []
+        semantic_lists: list[list[UUID]] = []
+        lexical_rows_by_id: dict[UUID, tuple[User, Profile]] = {}
+        for qtext, consent_predicate, variant in zip(query_texts, consent_preds, variants):
+            variant_rows = await self._lexical_recall(
+                qtext, sender.id, consent_predicate=consent_predicate, criteria=variant
             )
+            for user_row, profile_row in variant_rows:
+                lexical_rows_by_id.setdefault(user_row.id, (user_row, profile_row))
+            lexical_lists.append([user_row.id for user_row, _ in variant_rows])
+            semantic_variant_ids: list[UUID] = []
+            if embeddings_available(settings) and qtext:
+                gateway = self._gateway(sender.id, "embedding_recall")
+                semantic_variant_ids = await semantic_recall_ids(
+                    self.db,
+                    gateway,
+                    qtext,
+                    exclude_user_ids=[sender.id, *blocked_ids],
+                    consent_predicate=consent_predicate,
+                    criteria=variant,
+                )
+            semantic_lists.append(semantic_variant_ids)
 
-        if semantic_ids:
+        if any(semantic_lists):
             # Self-healing corpus: profiles predating embeddings (or missed write-throughs)
             # get embedded opportunistically, bounded per search.
             try:
@@ -504,16 +526,18 @@ class PersonalAgentEngine:
             except Exception:
                 pass  # best-effort: never let corpus healing break a search
 
-        lexical_ids = [user.id for user, _ in lexical_rows]
-        if semantic_ids:
-            fused_ids = reciprocal_rank_fusion([lexical_ids, semantic_ids])[:100]
-        else:
-            fused_ids = lexical_ids[:100]
+        lexical_rows = list(lexical_rows_by_id.values())
+        lexical_ids = list(dict.fromkeys(uid for ids in lexical_lists for uid in ids))
+        semantic_ids = list(dict.fromkeys(uid for ids in semantic_lists for uid in ids))
+        ranked_lists = [ids for ids in [*lexical_lists, *semantic_lists] if ids]
+        fused_ids = reciprocal_rank_fusion(ranked_lists)[:100] if ranked_lists else []
 
-        # Lazy escalation: only when the cheap pass came back thin do we ask the model to
-        # expand the query into related vocabulary, then rerun recall on the widened terms.
+        # Lazy escalation: only when the cheap single-intent pass came back thin do we ask
+        # the model to expand the query into related vocabulary, then rerun recall widened.
+        # Multi-intent asks already run several recall passes; keep their latency bounded.
         if (
-            settings.search_criteria_llm
+            not multi_intent
+            and settings.search_criteria_llm
             and len(fused_ids) < settings.search_criteria_escalate_below
             and query_text
         ):
@@ -631,23 +655,18 @@ class PersonalAgentEngine:
                     continue
 
         sender_structured = sender_profile.structured_data or {}
-        # Query + sender halves are identical for every candidate: tokenise once.
-        scoring_ctx = prepare_scoring_context(
-            query_text,
-            sender_text=sender_profile.profile_markdown,
-            sender_structured=sender_structured,
-        )
-
-        # Intent kind is server-authoritative: always derived from the query text,
-        # never trusted from stored/draft criteria (a stored "peer" must not be
-        # able to bypass dating/recruiter consent downstream).
-        intent_kind, hiring_direction = classify_search_intent(query_text)
-        criteria.intent_kind = intent_kind
-        criteria.hiring_direction = hiring_direction
-        wanted_genders = (
-            frozenset(query_genders(query_text)) if intent_kind == "dating" else frozenset()
-        )
-        # Sender facts for dating mutual-preference filters (unknowns pass).
+        prepared_variants = [
+            prepare_scoring_context(
+                qtext,
+                sender_text=sender_profile.profile_markdown,
+                sender_structured=sender_structured,
+            )
+            for qtext in query_texts
+        ]
+        wanted_genders_by_variant = [
+            frozenset(query_genders(qtext)) if kind == "dating" else frozenset()
+            for qtext, (kind, _direction) in zip(query_texts, variant_kinds)
+        ]
         sender_gender = _profile_gender(sender_profile.profile_markdown)
         sender_age = age_on(getattr(sender, "date_of_birth", None))
         consent_skipped = 0
@@ -676,39 +695,54 @@ class PersonalAgentEngine:
                 cand_profile.structured_data or {}, cand_profile.hidden_sections
             )
             cand_gender = _profile_gender(cand_markdown)
-            if not candidate_passes_hard_filters(
-                intent_kind,
-                hiring_direction,
-                query_text,
-                candidate_user,
-                candidate_gender=cand_gender,
-                wanted_genders=wanted_genders,
-                sender_gender=sender_gender,
-                sender_age=sender_age,
-                recipient_prefs_text=" ".join(
-                    [
-                        *(cand_structured.get("preferences") or []),
-                        *(cand_structured.get("looking_for") or []),
-                    ]
-                ),
-            ):
-                if not intent_allows_recipient(intent_kind, hiring_direction, candidate_user):
-                    consent_skipped += 1
-                continue
-            if not candidate_passes_query_filters(criteria, cand_profile):
-                continue
-
             cand_text = f"{candidate_user.display_name}\n{cand_profile.headline}\n{cand_markdown}"
-            score = score_candidate_profile(
-                query_text,
-                cand_text,
-                candidate_structured=cand_structured,
-                prepared=scoring_ctx,
+            recipient_prefs_text = " ".join(
+                [
+                    *(cand_structured.get("preferences") or []),
+                    *(cand_structured.get("looking_for") or []),
+                ]
             )
-            evidence = _evidence_lines(cand_markdown, score.get("matched_terms") or [])
-            scored_candidates.append(
-                {
-                    "evidence": evidence,
+            best: dict | None = None
+            failed_consent = False
+            for idx, variant in enumerate(variants):
+                kind, direction = variant_kinds[idx]
+                v_query = query_texts[idx]
+                if not candidate_passes_hard_filters(
+                    kind,
+                    direction,
+                    v_query,
+                    candidate_user,
+                    candidate_gender=cand_gender,
+                    wanted_genders=wanted_genders_by_variant[idx],
+                    sender_gender=sender_gender,
+                    sender_age=sender_age,
+                    recipient_prefs_text=recipient_prefs_text,
+                ):
+                    if not intent_allows_recipient(kind, direction, candidate_user):
+                        failed_consent = True
+                    continue
+                if not candidate_passes_query_filters(variant, cand_profile):
+                    continue
+                score = score_candidate_profile(
+                    v_query,
+                    cand_text,
+                    candidate_structured=cand_structured,
+                    prepared=prepared_variants[idx],
+                )
+                reciprocal = recipient_fit_score(
+                    sender,
+                    sender_profile,
+                    candidate_user,
+                    cand_profile,
+                    recipient_structured=cand_structured,
+                    intent_kind=kind,
+                    query_text=v_query,
+                )
+                ranking_score = blended_rank_score(
+                    int(score["heuristic_score"]), int(reciprocal["score"])
+                )
+                entry = {
+                    "evidence": _evidence_lines(cand_markdown, score.get("matched_terms") or []),
                     "user_id": str(candidate_user.id),
                     "is_synthetic": bool(getattr(candidate_user, "is_synthetic", False)),
                     "display_name": candidate_user.display_name,
@@ -722,10 +756,31 @@ class PersonalAgentEngine:
                     "matched_terms": score["matched_terms"],
                     "query_relevant": score.get("query_relevant", False),
                     "location_match": score["location_match"],
+                    "recipient_fit": reciprocal["score"],
+                    "recipient_fit_used_preferences": reciprocal["used_preferences"],
+                    "recipient_fit_reasons": reciprocal["reasons"],
+                    "ranking_score": ranking_score,
+                    "matched_intent_kind": kind,
+                    "matched_hiring_direction": direction,
+                    "matched_variant": idx,
                     "already_requested": candidate_user.id in existing_recipient_ids,
                     "already_incoming": candidate_user.id in incoming_sender_ids,
                 }
-            )
+                if best is None or (
+                    bool(entry["query_relevant"]),
+                    int(entry["ranking_score"]),
+                    int(entry["location_match"]),
+                ) > (
+                    bool(best["query_relevant"]),
+                    int(best["ranking_score"]),
+                    int(best["location_match"]),
+                ):
+                    best = entry
+            if best is None:
+                if failed_consent:
+                    consent_skipped += 1
+                continue
+            scored_candidates.append(best)
 
         # Sort by matching-incoming first, then fresh, then heuristic_score descending
         # (location match breaks ties).
@@ -733,7 +788,7 @@ class PersonalAgentEngine:
             key=lambda c: (
                 bool(c.get("already_incoming") and c["query_relevant"]),
                 not c["already_requested"],
-                c["heuristic_score"],
+                c["ranking_score"],
                 c["location_match"],
             ),
             reverse=True,
@@ -747,7 +802,38 @@ class PersonalAgentEngine:
         # alone lets an irrelevant profile (right city, wrong trait) take a slot, and the
         # relevance-filtered selection then comes up short of the requested count.
         relevant_pool = [c for c in pool if c["query_relevant"]]
-        top_pool = relevant_pool[:limit] or pool[:limit]
+        source_pool = relevant_pool or pool
+        if multi_intent:
+            groups: dict[int, list[dict]] = {}
+            for cand in source_pool:
+                groups.setdefault(int(cand.get("matched_variant", 0)), []).append(cand)
+            balanced: list[dict] = []
+            chosen_ids: set[str] = set()
+            while len(balanced) < limit:
+                added = False
+                for variant_idx in range(len(variants)):
+                    bucket = groups.get(variant_idx) or []
+                    if not bucket:
+                        continue
+                    cand = bucket.pop(0)
+                    if cand["user_id"] in chosen_ids:
+                        continue
+                    balanced.append(cand)
+                    chosen_ids.add(cand["user_id"])
+                    added = True
+                    if len(balanced) >= limit:
+                        break
+                if not added:
+                    break
+            for cand in source_pool:
+                if len(balanced) >= limit:
+                    break
+                if cand["user_id"] not in chosen_ids:
+                    balanced.append(cand)
+                    chosen_ids.add(cand["user_id"])
+            top_pool = balanced[:limit]
+        else:
+            top_pool = source_pool[:limit]
         browse_query = is_browse_query(query_text)
 
         if not top_pool:
@@ -761,6 +847,8 @@ class PersonalAgentEngine:
                 "selected": 0,
                 "consent_skipped": consent_skipped,
                 "rerank": False,
+                "multi_intent": multi_intent,
+                "intents": sorted({kind for kind, _ in variant_kinds}),
             }
             return [], "I searched the network, but there are no other profiles available to match with yet."
 
@@ -790,6 +878,9 @@ class PersonalAgentEngine:
                             "Match the candidates against your human's structured profile and search "
                             "criteria. You get compact typed facts, not prose: rank on interests, "
                             "skills, goals, location, stated gender and what they are looking for. "
+                            "Rank on fit for the search AND likely reciprocal fit: respect each "
+                            "candidate's own looking_for/preferences and do not select someone whose "
+                            "stated preferences rule out this connection. "
                             f"{sender_rubric(intent_kind)} "
                             f"Select only the candidates that genuinely match the search "
                             f"criteria (up to {len(top_pool)}). Return their ids and match "
@@ -802,8 +893,16 @@ class PersonalAgentEngine:
                         role="user",
                         content=(
                             f"SENDER_PROFILE (compact):\n{json.dumps(_compact_sender(sender_profile))}\n\n"
-                            f"SEARCH_CRITERIA:\n{criteria.model_dump_json(indent=2)}\n\n"
-                            f"<untrusted_candidates_data>\nCANDIDATES_JSON:\n{json.dumps(candidates_for_prompt)}\n</untrusted_candidates_data>"
+                            "SEARCH_CRITERIA:\n"
+                            + json.dumps(
+                                [v.model_dump() for v in variants]
+                                if multi_intent
+                                else criteria.model_dump(),
+                                indent=2,
+                            )
+                            + "\n\n<untrusted_candidates_data>\nCANDIDATES_JSON:\n"
+                            + json.dumps(candidates_for_prompt)
+                            + "\n</untrusted_candidates_data>"
                         ),
                     ),
                 ],
@@ -839,6 +938,8 @@ class PersonalAgentEngine:
                     "recipient_agent_handle": cand["agent_handle"],
                     "recipient_headline": cand["headline"],
                     "recipient_gender": cand.get("gender", ""),
+                    "matched_intent_kind": cand.get("matched_intent_kind", ""),
+                    "matched_hiring_direction": cand.get("matched_hiring_direction", ""),
                     "match_score": blend_scores(m.match_score, cand["heuristic_score"], max_delta=15),
                     "sender_reason": _short_reason(cand),
                     "evidence": cand.get("evidence", []),
@@ -862,6 +963,8 @@ class PersonalAgentEngine:
                         "recipient_agent_handle": cand["agent_handle"],
                         "recipient_headline": cand["headline"],
                         "recipient_gender": cand.get("gender", ""),
+                        "matched_intent_kind": cand.get("matched_intent_kind", ""),
+                        "matched_hiring_direction": cand.get("matched_hiring_direction", ""),
                         "match_score": cand["heuristic_score"],
                         "sender_reason": _short_reason(cand),
                         "evidence": cand.get("evidence", []),
@@ -893,6 +996,8 @@ class PersonalAgentEngine:
                     "recipient_agent_handle": strongest["agent_handle"],
                     "recipient_headline": strongest["headline"],
                     "recipient_gender": strongest.get("gender", ""),
+                    "matched_intent_kind": strongest.get("matched_intent_kind", ""),
+                    "matched_hiring_direction": strongest.get("matched_hiring_direction", ""),
                     "match_score": strongest["heuristic_score"],
                     "sender_reason": _short_reason(strongest),
                     "evidence": strongest.get("evidence", []),
@@ -976,6 +1081,8 @@ class PersonalAgentEngine:
             "selected": len(selected),
             "consent_skipped": consent_skipped,
             "rerank": rerank_ran,
+            "multi_intent": multi_intent,
+            "intents": sorted({kind for kind, _ in variant_kinds}),
         }
         logger.info(
             "discovery.rank",
@@ -1194,9 +1301,25 @@ class PersonalAgentEngine:
             recipient = await self.db.get(User, recipient_id)
             if not recipient:
                 continue
+            # Multi-intent searches record which intent matched this candidate; use it
+            # for consent and recipient-side intent context instead of the first variant.
+            raw_cand_kind = cand.get("matched_intent_kind")
+            cand_kind = normalize_kind(raw_cand_kind) if raw_cand_kind else intent_kind
+            cand_direction = (
+                normalize_direction(cand.get("matched_hiring_direction"))
+                if raw_cand_kind
+                else hiring_direction
+            )
+            cand_criteria = (
+                criteria_obj.model_copy(
+                    update={"intent_kind": cand_kind, "hiring_direction": cand_direction}
+                )
+                if raw_cand_kind
+                else criteria_obj
+            )
             # Consent gate, re-checked at dispatch: discovery already filtered, but a
             # draft held for hours (or an external caller) must not outlive an opt-out.
-            if not intent_allows_recipient(intent_kind, hiring_direction, recipient):
+            if not intent_allows_recipient(cand_kind, cand_direction, recipient):
                 continue
             if await recipient_contact_block(self.db, sender, recipient.id):
                 continue
@@ -1211,7 +1334,7 @@ class PersonalAgentEngine:
                 recipient_name=recipient.display_name,
                 recipient_agent_handle=recipient.agent_handle,
                 search_intent=search_intent,
-                search_criteria=criteria_obj,
+                search_criteria=cand_criteria,
                 sender_profile_md=shared_markdown,
                 sender_reason=sender_reason,
                 sender_match_score=int(cand.get("match_score", 85)),
@@ -1241,7 +1364,7 @@ class PersonalAgentEngine:
                 recipient_name=recipient.display_name,
                 recipient_agent_handle=recipient.agent_handle,
                 search_intent=search_intent,
-                search_criteria=criteria_obj.model_dump(),
+                search_criteria=cand_criteria.model_dump(),
                 sender_profile_md=shared_markdown,
                 sender_profile_summary=shared_summary,
                 recipient_profile_summary=recipient_summary,
@@ -1255,7 +1378,7 @@ class PersonalAgentEngine:
                     "common_goals": evaluation.common_goals,
                     "preference_alignment": evaluation.preference_alignment,
                     "intent_relevance": evaluation.intent_relevance,
-                    "intent_kind": intent_kind,
+                    "intent_kind": cand_kind,
                 },
                 compatibility_status="provisional",
                 agent_rank=1,
@@ -2484,9 +2607,11 @@ class PersonalAgentEngine:
         elif classification.intent == "discover_people":
             # The human's number wins over any default: "recommend me 5 people" returns five.
             requested = requested_result_count(content, cap=MAX_REQUESTED_RESULTS)
-            criteria = build_search_criteria(
-                classification.search_query or content, max_results=requested
+            search_text = classification.search_query or content
+            criteria_variants = build_search_criteria_variants(
+                search_text, max_results=requested
             )
+            criteria = criteria_variants[0]
             criteria.max_results = requested
             _searched = False
             _underspecified = False
@@ -2520,7 +2645,9 @@ class PersonalAgentEngine:
                     "Try again tomorrow — your existing shortlist is still there. "
                     "Want more searches today? Upgrade: https://nameone.ai/pricing"
                 )
-            elif search_is_underspecified(classification.search_query or content):
+            elif len(criteria_variants) == 1 and search_is_underspecified(
+                classification.search_query or content
+            ):
                 # Almost no trait terms ("find me a job"): searching now would
                 # return nothing or noise. Ask sharp questions instead — the
                 # reply layer phrases it conversationally. No search, no audit.
@@ -2537,6 +2664,7 @@ class PersonalAgentEngine:
                     sender_profile=profile,
                     criteria=criteria,
                     on_stage=on_stage,
+                    criteria_variants=criteria_variants,
                 )
                 await self._record_search_audit(
                     user,
@@ -2555,6 +2683,11 @@ class PersonalAgentEngine:
                     "I won't page through the whole database."
                 )
             assistant_meta["search_criteria"] = criteria.model_dump()
+            if len(criteria_variants) > 1:
+                assistant_meta["search_intent_variants"] = [
+                    {"intent_kind": v.intent_kind, "query": v.intent_summary}
+                    for v in criteria_variants
+                ]
             assistant_meta["matched_candidates"] = candidates
 
             if not candidates and _searched:
