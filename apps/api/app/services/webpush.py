@@ -72,7 +72,11 @@ async def send_push_to_user(session: AsyncSession, user_id: UUID, payload: dict)
 
 
 async def notify_new_message(
-    recipient_id: UUID, sender_name: str, body: str, conversation_id: UUID | str
+    recipient_id: UUID,
+    sender_name: str,
+    body: str,
+    conversation_id: UUID | str,
+    message_id: UUID | str | None = None,
 ) -> None:
     """Fire-and-forget entry point used by the conversations send path."""
     try:
@@ -85,6 +89,8 @@ async def notify_new_message(
                     "body": body[:120],
                     "url": "/",
                     "tag": f"conversation-{conversation_id}",
+                    "conversation_id": str(conversation_id),
+                    "message_id": str(message_id) if message_id is not None else None,
                 },
             )
     except Exception:  # push must never break chat sends

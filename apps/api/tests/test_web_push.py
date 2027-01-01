@@ -122,8 +122,9 @@ async def test_notify_new_message_sends_prunes_and_respects_toggle(monkeypatch):
 
     try:
         conv_id = uuid.uuid4()
+        mid = uuid.uuid4()
         await webpush_service.notify_new_message(
-            recipient_id, "Sender Name", "hello there", conv_id
+            recipient_id, "Sender Name", "hello there", conv_id, mid
         )
         assert len(calls) == 1
         info, payload = calls[0]
@@ -132,6 +133,8 @@ async def test_notify_new_message_sends_prunes_and_respects_toggle(monkeypatch):
         assert decoded["title"] == "Sender Name"
         assert decoded["body"] == "hello there"
         assert decoded["tag"] == f"conversation-{conv_id}"
+        assert decoded["conversation_id"] == str(conv_id)
+        assert decoded["message_id"] == str(mid)
 
         # 410 Gone prunes the subscription.
         status_box["status"] = 410

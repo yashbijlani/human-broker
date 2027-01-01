@@ -23,6 +23,8 @@ interface MessagesSectionProps {
     typing: boolean;
     sender: { id: string; display_name: string };
   } | null;
+  openRequest?: { conversationId: string; nonce: number } | null;
+  onSelectedConversationChange?: (conversationId: string | null) => void;
   onRefresh: () => void;
   onReport: (messageId: string, senderName: string) => void;
 }
@@ -43,6 +45,8 @@ export function MessagesSection({
   typingEvent,
   onRefresh,
   onReport,
+  openRequest,
+  onSelectedConversationChange,
 }: MessagesSectionProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ConversationMessageItem[]>([]);
@@ -60,6 +64,15 @@ export function MessagesSection({
   onRefreshRef.current = onRefresh;
   const threadGen = useRef(0);
   const selectedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    onSelectedConversationChange?.(selectedId);
+  }, [selectedId, onSelectedConversationChange]);
+
+  useEffect(() => {
+    if (openRequest && conversations.some((item) => item.id === openRequest.conversationId)) {
+      setSelectedId(openRequest.conversationId);
+    }
+  }, [openRequest, conversations]);
 
   // Seed blocked state from the server: it must survive reload, not reset with the tab.
   useEffect(() => {

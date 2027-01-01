@@ -449,6 +449,6 @@ async def send_message(
         },
     )
     asyncio.create_task(
-        notify_new_message(other_id, current_user.display_name, body, conversation.id)
+        notify_new_message(other_id, current_user.display_name, body, conversation.id, message.id)
     )
     return {"message": _serialize_message(message, current_user.id)}

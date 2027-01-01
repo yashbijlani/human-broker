@@ -20,6 +20,7 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 import { useWorkspaceData } from "@/hooks/useWorkspaceData";
 import { AccountMenu } from "@/components/AccountMenu";
 import { AgentChatSection } from "@/components/AgentChatSection";
+import { IncomingMessageToast } from "@/components/IncomingMessageToast";
 
 // Non-chat surfaces load on demand: the initial bundle carries only the shell
 // and agent chat (the LCP path). Everything below splits out.
@@ -395,6 +396,70 @@ export function App() {
     messageId?: string;
   } | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [incomingToast, setIncomingToast] = useState<{
+    key: string;
+    title: string;
+    body: string;
+    conversationId: string;
+  } | null>(null);
+  const [messagesOpenRequest, setMessagesOpenRequest] = useState<{
+    conversationId: string;
+    nonce: number;
+  } | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const seenToastKeysRef = useRef<Set<string>>(new Set());
+  const selectedConversationRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedConversationRef.current = selectedConversationId;
+  }, [selectedConversationId]);
+  const showIncomingToastRef = useRef<
+    (args: { key: string; title: string; body: string; conversationId: string }) => void
+  >(() => {});
+  showIncomingToastRef.current = ({ key, title, body, conversationId }) => {
+    if (seenToastKeysRef.current.has(key)) return;
+    if (seenToastKeysRef.current.size > 100) seenToastKeysRef.current.clear();
+    seenToastKeysRef.current.add(key);
+    if (selectedConversationRef.current === conversationId) return;
+    setIncomingToast({ key, title, body, conversationId });
+  };
+  useEffect(() => {
+    if (!incomingToast) return;
+    const timer = window.setTimeout(() => setIncomingToast(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [incomingToast]);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const handler = (event: MessageEvent) => {
+      const data = event.data as
+        | {
+            type?: string;
+            payload?: {
+              title?: string;
+              body?: string;
+              conversation_id?: string;
+              message_id?: string;
+            };
+            conversationId?: string;
+          }
+        | undefined;
+      if (!data) return;
+      if (data.type === "nameone:push" && data.payload) {
+        const p = data.payload;
+        showIncomingToastRef.current({
+          key: p.message_id ?? `${p.conversation_id ?? "conv"}:${Date.now()}`,
+          title: p.title || "New message",
+          body: p.body || "",
+          conversationId: p.conversation_id || "",
+        });
+      } else if (data.type === "nameone:open-conversation" && data.conversationId) {
+        setIncomingToast(null);
+        setActiveTab("messages");
+        setMessagesOpenRequest({ conversationId: data.conversationId, nonce: Date.now() });
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", handler);
+    return () => navigator.serviceWorker.removeEventListener("message", handler);
+  }, []);
 
   useEffect(() => {
     if (user) setStoredUser(user);
@@ -436,6 +501,14 @@ export function App() {
         try {
           await api.streamConversations((payload) => {
             setLiveMessage(payload);
+            if (!payload.message.mine) {
+              showIncomingToastRef.current({
+                key: payload.message.id,
+                title: payload.sender.display_name,
+                body: payload.message.body,
+                conversationId: payload.conversation_id,
+              });
+            }
             setConversations((prev) =>
               prev
                 .map((item) =>
@@ -1033,6 +1106,8 @@ export function App() {
                     });
                   }
                 }}
+              openRequest={messagesOpenRequest}
+              onSelectedConversationChange={setSelectedConversationId}
               />
               </Suspense>
             </div>
@@ -1162,6 +1237,21 @@ export function App() {
       )}
 
       <Suspense fallback={null}>
+        {incomingToast ? (
+          <IncomingMessageToast
+            title={incomingToast.title}
+            body={incomingToast.body}
+            onView={() => {
+              setActiveTab("messages");
+              setMessagesOpenRequest({
+                conversationId: incomingToast.conversationId,
+                nonce: Date.now(),
+              });
+              setIncomingToast(null);
+            }}
+            onDismiss={() => setIncomingToast(null)}
+          />
+        ) : null}
         <AboutYouModal
           open={aboutOpen}
           summary={profileSummary}
