@@ -61,4 +61,20 @@ describe("AboutYouModal", () => {
     expect(mockApi.resetProfile).not.toHaveBeenCalled();
     expect(screen.queryByText(/cannot be undone/i)).not.toBeInTheDocument();
   });
+  it("hides the footer hint when there is nothing to show", () => {
+    render(<AboutYouModal open summary={summary} onClose={vi.fn()} />);
+    expect(screen.queryByText(/To change any of this/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Start from a blank slate/)).not.toBeInTheDocument();
+  });
+
+  it("shows the footer hint when the profile has sections", () => {
+    const withSections = {
+      display_name: "Yash Bijlani",
+      sections: [{ title: "Summary", items: ["Systems engineer"] }],
+    } as unknown as ProfileSummary;
+    render(<AboutYouModal open summary={withSections} onClose={vi.fn()} />);
+    expect(screen.getByText(/To change any of this/)).toBeInTheDocument();
+    expect(screen.queryByText(/Start from a blank slate/)).not.toBeInTheDocument();
+  });
+
 });

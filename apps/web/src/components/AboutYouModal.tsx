@@ -66,10 +66,12 @@ export function AboutYouModal({ open, summary, onClose, onReset }: AboutYouModal
         <div className="rounded-md border border-stone-200 bg-stone-50 p-4">
           <ProfileSummaryView summary={summary} />
         </div>
-        <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
-          To change any of this, just tell your agent in chat — it updates what it
-          knows from the conversation.
-        </p>
+        {summary.sections?.length ? (
+          <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+            To change any of this, just tell your agent in chat — it updates what it
+            knows from the conversation.
+          </p>
+        ) : null}
         <div className="mt-5 border-t border-stone-200 pt-4">
           <div className="flex items-center gap-2">
             <RotateCcw className="h-3.5 w-3.5 text-stone-500" />
@@ -77,11 +79,6 @@ export function AboutYouModal({ open, summary, onClose, onReset }: AboutYouModal
               Reset what your agent knows
             </h3>
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
-            Start from a blank slate: erases your profile and everything your agent
-            has learned about you. Account settings like dating and recruiter
-            contact stay as they are.
-          </p>
           {!confirmReset ? (
             <button
               type="button"
