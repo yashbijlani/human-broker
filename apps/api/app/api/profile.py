@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, Request, UploadFile
 from pydantic import BaseModel, Field
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.engine import PersonalAgentEngine, enrich_compatibility
@@ -29,6 +30,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.idempotency import fetch_cached_response, normalize_key, store_response
 from app.models.entities import User
+from app.models.entities import ProfileEmbedding
 from app.services.notifications import send_incoming_notifications
 from app.services.jobs import enqueue_job
 
@@ -318,7 +320,12 @@ async def reset_profile(
     await engine.wiki_store.sync_to_disk(
         current_user.id, profile.profile_markdown, profile.wiki_log
     )
-    await engine.refresh_embedding(current_user.id, profile)
+    # Blank slate needs no semantic vector: drop the stale embedding instead of
+    # embedding the empty template. Embedding is a live provider call that can
+    # hang to the HTTP timeout; the sweep worker backfills off the request path.
+    await db.execute(
+        delete(ProfileEmbedding).where(ProfileEmbedding.user_id == current_user.id)
+    )
     await db.commit()
     return {
         "profile_summary": build_profile_summary(

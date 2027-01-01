@@ -18,7 +18,7 @@ from app.api.deps import provision_user_records
 from app.core.database import SessionLocal, engine as db_engine
 from app.core.security import create_token
 from app.main import app
-from app.models.entities import IntroductionRequest, Profile, User
+from app.models.entities import IntroductionRequest, Profile, ProfileEmbedding, User
 
 
 RICH_MD = """# Rich User
@@ -46,6 +46,7 @@ async def _cleanup(db, user_id: uuid.UUID) -> None:
         )
     )
     await db.execute(delete(Profile).where(Profile.user_id == user_id))
+    await db.execute(delete(ProfileEmbedding).where(ProfileEmbedding.user_id == user_id))
     await db.execute(delete(User).where(User.id == user_id))
     await db.commit()
 
@@ -81,6 +82,7 @@ async def test_profile_reset_blanks_learned_profile_keeps_settings():
         profile.availability = "available_now"
         profile.primary_role = "engineer"
         profile.years_experience = 7
+        db.add(ProfileEmbedding(user_id=user.id, model="test-model", content_hash="seed", embedding=[0.0] * 1536))
         version_before = profile.version
         await db.commit()
         user_id, email, display_name = user.id, user.email, user.display_name
@@ -117,6 +119,12 @@ async def test_profile_reset_blanks_learned_profile_keeps_settings():
             user = await db.get(User, user_id)
             assert user.dating_open is True
             assert user.open_to_recruiter_contact is True
+            embeddings = (
+                await db.scalars(
+                    select(ProfileEmbedding).where(ProfileEmbedding.user_id == user_id)
+                )
+            ).all()
+            assert embeddings == []
     finally:
         async with SessionLocal() as db:
             await _cleanup(db, user_id)
