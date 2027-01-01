@@ -18,6 +18,9 @@ class ProfileSection:
     items: list[str]
 
 
+_LOCATION_ITEM_RE = re.compile(r"^(based|lives|living|located|residing)\s+(in|near|around)\b", re.IGNORECASE)
+
+
 def _clip(text: str, limit: int) -> str:
     """Trim on a word boundary so previews never end mid-word."""
     text = " ".join(text.split())
@@ -74,6 +77,14 @@ def _build_profile_summary_cached(
         elif line.startswith(("- ", "* ")):
             item = line[2:].strip()
             if not item or item.startswith("_") or len(current.items) >= max_items:
+                continue
+            if current.title.lower() == "interests & curiosity" and _LOCATION_ITEM_RE.match(item):
+                loc = item.strip(" .")
+                sentence = loc if loc.lower().startswith(("based in", "lives in", "living in", "located in", "residing in")) else f"Based in {loc.removesuffix('.')}."
+                if not sentence.endswith("."):
+                    sentence += "."
+                if sentence.lower() not in " ".join(summary_parts).lower():
+                    summary_parts.append(sentence)
                 continue
             current.items.append(_clip(item, max_item_len))
         elif current.title.lower() == "summary" and not line.startswith("_"):

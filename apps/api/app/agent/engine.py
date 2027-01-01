@@ -2496,7 +2496,7 @@ class PersonalAgentEngine:
                 assistant_meta["profile_incomplete"] = True
                 candidates = []
                 match_summary = (
-                    elicitation_question(user, profile, content)
+                    elicitation_question(user, profile, content, [m["content"] for m in recent_dicts if m.get("role") == "assistant"][-6:])
                     or (
                         "Tell me a bit about yourself first — where you are, what you do, "
                         "and who you want to meet — then I can search."
@@ -2627,6 +2627,7 @@ class PersonalAgentEngine:
                     "1. Learn about your human through natural conversation and maintain their `profile.md` knowledge base.\n"
                     "2. Help them discover and connect with compatible people by reaching out to other users' agents.\n"
                     "3. Evaluate and rank incoming introduction requests from other agents.\n"
+                    "4. When your human just shared facts about themselves, acknowledge them briefly and close by saying you will be on the lookout and will keep them notified — do not immediately follow with another question about their profile.\n"
                     "Answer the question that was actually asked, in the first sentence. Lead with the "
                     "direct answer, then add at most one supporting detail. Keep it to 1-2 short sentences "
                     "unless they explicitly ask for a list or a fuller explanation. Never open with a "
@@ -2665,7 +2666,7 @@ class PersonalAgentEngine:
             # Elicitation: profile depth is what makes every later search work, so ask
             # for the one missing structured fact this message hints at. Deterministic;
             # only fires when the fact is actually missing.
-            hint = elicitation_question(user, profile, content)
+            hint = elicitation_question(user, profile, content, [m["content"] for m in recent_dicts if m.get("role") == "assistant"][-6:])
             if hint and hint not in reply_text:
                 reply_text = reply_text.rstrip() + "\n\n" + hint
 

@@ -330,25 +330,71 @@ def missing_profile_facts(profile: object) -> list[str]:
     return missing
 
 
-def elicitation_question(user: object, profile: object, user_text: str) -> str:
+def elicitation_question(user: object, profile: object, user_text: str, recent_assistant_texts=()) -> str:
     """One natural follow-up for a still-missing fact, keyed to what the human hinted at.
 
-    Deterministic on purpose: the model reply path varies, the question must not.
+    Phrasing rotates by profile version so the same opener does not repeat
+    verbatim on every turn, and a fact already asked about in recent assistant
+    messages is not re-asked until the human answers it.
     """
     missing = missing_profile_facts(profile)
     if not missing:
         return ""
     text = (user_text or "").lower()
+    version = int(getattr(profile, "version", 0) or 0)
+
+    candidates: list[tuple[str, tuple[str, ...]]] = []
     if "location" in missing and _JOB_SEEK_HINT.search(text):
-        return "Quick one so I search well — where are you based, and roughly what kind of role are you aiming for?"
+        candidates.append(("location", (
+            "Quick one so I search well — where are you based, and roughly what kind of role are you aiming for?",
+            "Where are you based, and roughly what kind of role are you aiming for? That helps me search better.",
+            "To search well — where are you based, and what kind of role are you aiming for?",
+            "Where are you based, and what work are you hoping to find?",
+        )))
     if "looking_for" in missing and _DATING_HINT.search(text):
-        return "Quick one so I search well — are you hoping for something serious, casual dating, or just meeting people?"
+        candidates.append(("looking_for", (
+            "Quick one so I search well — are you hoping for something serious, casual dating, or just meeting people?",
+            "Are you hoping for something serious, casual dating, or just meeting people?",
+            "What are you in the mood for — something serious, casual dating, or just meeting people?",
+            "For dating, are you hoping for something serious, casual dating, or just meeting people?",
+        )))
     if "skills" in missing and (_JOB_SEEK_HINT.search(text) or _COFOUNDER_HINT.search(text)):
-        return "Quick one so I search well — what's your strongest skill or the work you're known for?"
+        candidates.append(("skills", (
+            "Quick one so I search well — what's your strongest skill or the work you're known for?",
+            "What's your strongest skill, or the work you're known for?",
+            "If someone asked what you do best, what would you say — your strongest skill or signature work?",
+            "Your strongest skill would really help me search — what are you known for?",
+        )))
     if "location" in missing and _DATING_HINT.search(text):
-        return "Quick one so I search well — where are you based? Distance matters a lot for this."
+        candidates.append(("location", (
+            "Quick one so I search well — where are you based? Distance matters a lot for this.",
+            "Where are you based? For dating, distance matters a lot.",
+            "Quick check — where are you based? Nearby matches will rank higher.",
+            "Where are you based? It changes who shows up for dating searches.",
+        )))
     if "location" in missing:
-        return "Quick one so I search well — where are you based?"
+        candidates.append(("location", (
+            "Quick one so I search well — where are you based?",
+            "Where are you based?",
+            "Quick check — where are you based?",
+            "Where are you based? It helps me prioritize nearby people.",
+        )))
     if "looking_for" in missing:
-        return "Quick one so I search well — who are you hoping to meet?"
+        candidates.append(("looking_for", (
+            "Quick one so I search well — who are you hoping to meet?",
+            "Who are you hoping to meet?",
+            "What kind of people are you hoping to meet?",
+            "Who would you like me to look for?",
+        )))
+
+    asked_markers = {
+        "location": ("where are you based", "where are you located", "what city", "where do you live"),
+        "skills": ("strongest skill", "known for", "do best"),
+        "looking_for": ("hoping to meet", "serious, casual", "kind of people are you hoping"),
+    }
+    recent = " ".join(recent_assistant_texts or ()).lower()
+    for fact, variants in candidates:
+        if recent and any(marker in recent for marker in asked_markers.get(fact, ())):
+            continue
+        return variants[version % len(variants)]
     return ""

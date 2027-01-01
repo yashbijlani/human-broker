@@ -56,6 +56,7 @@ Instead of rediscovering who the user is from raw chat logs on every query, the 
 - **Extend and synthesize, never blindly append**: Integrate new facts into the appropriate section rather than tacking raw chat lines onto the bottom.
 - **Deduplicate**: Never store duplicate bullets or repeat the same trait in multiple phrasings.
 - **Resolve contradictions**: When the user updates or corrects a fact (e.g., changing city, shifting project focus, revising preferences), replace the superseded claim with the current truth.
+- **Location is not an interest**: where the person is based/lives is a background fact — state it in the Summary (e.g. "Based in Jakarta, Indonesia.") and the structured location field. Never list location as a bullet under Interests & Curiosity.
 - **Canonical Markdown Sections**:
   - `# <Display Name>`
   - `> <Concise 1-line headline>`
@@ -223,6 +224,81 @@ def profile_gained_facts(current_markdown: str, updated_markdown: str) -> bool:
     return _profile_prose(updated_markdown) != _profile_prose(current_markdown)
 
 
+_LOCATION_FACT_RE = re.compile(
+    r"^(based|lives|living|located|residing)\s+(in|near|around)\b", re.IGNORECASE
+)
+
+
+def _is_location_fact(text: str) -> bool:
+    return bool(_LOCATION_FACT_RE.match((text or "").strip(" .")))
+
+
+def _append_summary_sentence(markdown: str, sentence: str) -> str:
+    lines = markdown.splitlines()
+    start = next(
+        (i for i, l in enumerate(lines) if l.strip().lower() == "## summary"), None
+    )
+    if start is None:
+        base = markdown.rstrip()
+        return (base + f"\n\n## Summary\n{sentence}\n") if base else f"## Summary\n{sentence}\n"
+    end = next(
+        (j for j in range(start + 1, len(lines)) if lines[j].strip().startswith("## ")),
+        len(lines),
+    )
+    last = end - 1
+    while last > start and not lines[last].strip():
+        last -= 1
+    if last == start:
+        lines.insert(start + 1, sentence)
+    else:
+        sep = "" if lines[last].rstrip().endswith((".", "!", "?")) else "."
+        lines[last] = lines[last].rstrip() + sep + " " + sentence
+    return "\n".join(lines) + "\n"
+
+
+def repair_location_facts(markdown: str, data):
+    """Move location statements out of Interests & Curiosity into Summary.
+
+    The schema has no location section, so ingest models sometimes park
+    "Based in X" under Interests. Location belongs in the Summary prose
+    (and the derived structured `location` field), never as an interest.
+    """
+    moved: list[str] = []
+    kept: list[str] = []
+    for item in list(getattr(data, "interests", []) or []):
+        if _is_location_fact(item):
+            loc = item.strip(" .")
+            if loc:
+                moved.append(loc)
+        else:
+            kept.append(item)
+    if hasattr(data, "interests"):
+        data.interests = kept
+
+    out: list[str] = []
+    section = ""
+    for line in (markdown or "").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            section = stripped[3:].strip().lower()
+        if section == "interests & curiosity" and stripped.startswith(("- ", "* ")):
+            if _is_location_fact(stripped[2:].strip()):
+                continue
+        out.append(line)
+
+    md = "\n".join(out)
+    for loc in moved:
+        sentence = loc if loc.lower().startswith(("based in", "lives in", "living in", "located in", "residing in")) else f"Based in {loc.removesuffix('.')}."
+        if not sentence.endswith("."):
+            sentence += "."
+        if sentence.lower() in md.lower():
+            continue
+        md = _append_summary_sentence(md, sentence)
+    if not md.endswith("\n"):
+        md += "\n"
+    return md, data
+
+
 def parse_profile_markdown(
     markdown: str,
 ) -> tuple[str, str, ProfileStructuredData, dict[str, list[str]]]:
@@ -266,6 +342,8 @@ def parse_profile_markdown(
         if category is not None:
             bullet = line[2:].strip() if line.startswith("- ") else line
             if bullet and not _is_placeholder_bullet(bullet):
+                if category == "interests" and _is_location_fact(bullet):
+                    continue
                 target = getattr(structured, category)
                 if bullet not in target:
                     target.append(bullet)
@@ -1031,7 +1109,7 @@ async def _try_patch_ingest(
                 "If the user shared no new personal facts, `should_update=false` and no operations. "
                 "Set `needs_full_rewrite=true` only when the change is structural (reorganizing "
                 "sections, rewriting the summary wholesale). `agent_reply`: one or two sentences, "
-                "address them as `you`, never third person or by name."
+                "address them as `you`, never third person or by name. When they just shared facts about themselves, acknowledge what you learned and close warmly (e.g. say you will keep an eye out and let them know when someone good turns up) — do not end with another question asking for more profile details."
             ),
         ),
         ChatMessage(
@@ -1069,7 +1147,7 @@ async def _try_patch_ingest(
     )
 
 
-async def ingest_turn_into_wiki(
+async def _ingest_turn_into_wiki_inner(
     gateway: "AIGateway",
     display_name: str,
     current_markdown: str,
@@ -1101,7 +1179,7 @@ async def ingest_turn_into_wiki(
                 "Record a stated gender as a `Gender: …` line at the end of the Summary; never guess it. "
                 "2. Also write a warm, concise conversational reply (1-2 sentences) in `agent_reply` responding directly to the user. "
                 "Address them as `you`; never describe them in the third person or by name. The `profile.md` "
-                "is written about them for other agents — do not mirror its voice."
+                "is written about them for other agents — do not mirror its voice. When they just shared facts about themselves, acknowledge what you learned and close warmly (e.g. say you will keep an eye out and let them know when someone good turns up) — do not end with another question asking for more profile details."
             ),
         ),
         ChatMessage(
@@ -1193,3 +1271,31 @@ async def ingest_turn_into_wiki(
             user_message=user_message,
             source_message_id=source_message_id,
         )
+
+
+async def ingest_turn_into_wiki(
+    gateway,
+    display_name,
+    current_markdown,
+    current_structured,
+    user_message,
+    recent_history,
+    source_message_id=None,
+):
+    """Ingest wrapper: after either ingest path, repair location placement."""
+    result = await _ingest_turn_into_wiki_inner(
+        gateway,
+        display_name,
+        current_markdown,
+        current_structured,
+        user_message,
+        recent_history,
+        source_message_id,
+    )
+    if result.should_update and result.updated_profile_markdown:
+        repaired_md, repaired_data = repair_location_facts(
+            result.updated_profile_markdown, result.structured_data
+        )
+        result.updated_profile_markdown = repaired_md
+        result.structured_data = repaired_data
+    return result

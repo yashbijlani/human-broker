@@ -449,6 +449,7 @@ async def seed_synthetic_profiles(db: AsyncSession, count: int = 100) -> None:
             agent_handle=spec["agent_handle"],
             is_demo=True,
             is_synthetic=True,
+            dating_open=True,
             email_verified_at=datetime.now(timezone.utc),
             date_of_birth=date(1990, 1, 1),
             adult_attested_at=datetime.now(timezone.utc),
