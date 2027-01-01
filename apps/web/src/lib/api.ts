@@ -619,6 +619,20 @@ export const api = {
     }),
 
   getProfile: () => apiFetch<ProfileSummary>("/profile"),
+  getVapidPublicKey: () =>
+    apiFetch<{ public_key: string }>("/notifications/push/vapid-public-key"),
+  subscribePush: (subscription: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }) =>
+    apiFetch<{ status: string }>("/notifications/push-subscriptions", {
+      method: "POST",
+      body: JSON.stringify(subscription),
+    }),
+  unsubscribePush: (endpoint: string) =>
+    apiFetch<{ status: string }>(`/notifications/push-subscriptions?endpoint=${encodeURIComponent(endpoint)}`, {
+      method: "DELETE",
+    }),
   resetProfile: () =>
     apiFetch<{
       profile_summary: ProfileSummary;

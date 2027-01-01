@@ -26,6 +26,7 @@ from app.models.entities import (
     User,
 )
 from app.services import realtime
+from app.services.webpush import notify_new_message
 from app.services.conversations import touch_last_message
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
@@ -446,5 +447,8 @@ async def send_message(
             "message": _serialize_message(message, current_user.id),
             "sender": sender,
         },
+    )
+    asyncio.create_task(
+        notify_new_message(other_id, current_user.display_name, body, conversation.id)
     )
     return {"message": _serialize_message(message, current_user.id)}

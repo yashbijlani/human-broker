@@ -144,6 +144,11 @@ class Settings(BaseSettings):
     # Public origin used for unsubscribe links in email (e.g. https://app.example.com)
     public_base_url: str = ""
     resend_api_key: str = ""
+    # Web Push (VAPID). Empty keys -> push is unconfigured and sending is a
+    # no-op. The private key is a secret: env-only, never committed.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:support@nameone.ai"
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""

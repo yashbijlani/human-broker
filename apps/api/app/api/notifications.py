@@ -2,13 +2,93 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import ip_rate_limit
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from app.api.deps import get_current_user, ip_rate_limit, user_rate_limit
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.models.entities import User
+from app.models.entities import PushSubscription, User
 from app.services.notifications import verify_unsubscribe_token
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
+
+
+class _PushKeysIn(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=512)
+    auth: str = Field(min_length=1, max_length=512)
+
+
+class _PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=4096)
+    keys: _PushKeysIn
+
+
+@router.get("/push/vapid-public-key")
+async def vapid_public_key(_: None = Depends(user_rate_limit("read"))):
+    return {"public_key": get_settings().vapid_public_key}
+
+
+@router.get("/push-subscriptions")
+async def list_push_subscriptions(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("read")),
+):
+    rows = (
+        await db.scalars(
+            select(PushSubscription).where(PushSubscription.user_id == current_user.id)
+        )
+    ).all()
+    return {"subscriptions": [{"endpoint": row.endpoint} for row in rows]}
+
+
+@router.post("/push-subscriptions")
+async def create_push_subscription(
+    payload: _PushSubscriptionIn,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    existing = await db.scalar(
+        select(PushSubscription).where(PushSubscription.endpoint == payload.endpoint)
+    )
+    if existing is None:
+        db.add(
+            PushSubscription(
+                user_id=current_user.id,
+                endpoint=payload.endpoint,
+                p256dh=payload.keys.p256dh,
+                auth=payload.keys.auth,
+            )
+        )
+    elif existing.user_id == current_user.id:
+        existing.p256dh = payload.keys.p256dh
+        existing.auth = payload.keys.auth
+    else:
+        raise AppError(409, "endpoint_in_use", "This push subscription belongs to another account.")
+    await db.commit()
+    return {"status": "subscribed"}
+
+
+@router.delete("/push-subscriptions")
+async def delete_push_subscription(
+    endpoint: str = Query(min_length=1, max_length=4096),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(user_rate_limit("respond")),
+):
+    sub = await db.scalar(
+        select(PushSubscription).where(
+            PushSubscription.endpoint == endpoint,
+            PushSubscription.user_id == current_user.id,
+        )
+    )
+    if sub is not None:
+        await db.delete(sub)
+        await db.commit()
+    return {"status": "unsubscribed"}
 
 _PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8" />

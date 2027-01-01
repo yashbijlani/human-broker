@@ -4,6 +4,15 @@ import { App } from "./App";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import "./index.css";
 
+// Web Push: register the service worker so browser notifications can arrive
+// with every tab closed. Subscribing itself only happens from the explicit
+// toggle in Settings.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>

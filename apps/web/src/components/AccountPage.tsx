@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Briefcase, Camera, Eye, Heart, LogOut, UserX } from "lucide-react";
+import { Briefcase, Camera, Bell, Eye, Heart, LogOut, UserX } from "lucide-react";
 import { api, type ResumeFacts, type SavedSearchItem, type UserSummary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,15 @@ interface AccountPageProps {
   user: UserSummary;
   onSignOut: () => void;
   onDeleted: () => void;
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length) as Uint8Array<ArrayBuffer>;
+  for (let i = 0; i < rawData.length; i++) outputArray[i] = rawData.charCodeAt(i);
+  return outputArray;
 }
 
 function Toggle({
@@ -65,6 +74,9 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
   const [savedSearches, setSavedSearches] = useState<SavedSearchItem[]>([]);
   const [savedQuery, setSavedQuery] = useState("");
   const [savedBusy, setSavedBusy] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushSupported, setPushSupported] = useState(false);
   const [visibilityTitles, setVisibilityTitles] = useState<string[]>([]);
   const [hiddenSections, setHiddenSections] = useState<string[]>([]);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
@@ -141,6 +153,60 @@ export function AccountPage({ user, onSignOut, onDeleted }: AccountPageProps) {
       setVisibilitySaving(false);
     }
   };
+
+useEffect(() => {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  setPushSupported(true);
+  let alive = true;
+  navigator.serviceWorker.ready
+    .then((registration) => registration.pushManager.getSubscription())
+    .then((subscription) => {
+      if (alive) setPushEnabled(Boolean(subscription));
+    })
+    .catch(() => {});
+  return () => {
+    alive = false;
+  };
+}, []);
+
+const togglePush = async () => {
+  if (pushBusy) return;
+  setPushBusy(true);
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    if (pushEnabled) {
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        await api.unsubscribePush(subscription.endpoint);
+        await subscription.unsubscribe();
+      }
+      setPushEnabled(false);
+    } else {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setError("Browser notifications were not allowed. You can enable them in your browser settings.");
+        return;
+      }
+      const { public_key } = await api.getVapidPublicKey();
+      if (!public_key) {
+        setError("Browser notifications are not available yet.");
+        return;
+      }
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(public_key),
+      });
+      await api.subscribePush(
+        subscription.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } },
+      );
+      setPushEnabled(true);
+    }
+  } catch {
+    setError("Could not update browser notifications. Please try again.");
+  } finally {
+    setPushBusy(false);
+  }
+};
 
 const createSavedSearch = async () => {
     const text = savedQuery.trim();
@@ -732,6 +798,34 @@ const createSavedSearch = async () => {
               <p className="text-[11px] text-stone-500">{billingNotice}</p>
             )}
           </div>
+
+                  <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
+                    <div className="flex items-start gap-2">
+                      <Bell className="mt-0.5 h-3.5 w-3.5 text-stone-500" />
+                      <div>
+                        <div className="text-xs font-medium text-stone-900">Browser notifications</div>
+                        <p className="text-[11px] text-stone-500">
+                          Get a notification when someone messages you, even with this tab closed.
+                        </p>
+                      </div>
+                    </div>
+                    {pushSupported ? (
+                      <button
+                        type="button"
+                        onClick={() => void togglePush()}
+                        disabled={pushBusy}
+                        className="rounded-md bg-stone-900 px-3 py-1.5 text-xs font-medium text-stone-50 disabled:opacity-50"
+                      >
+                        {pushBusy
+                          ? "Working…"
+                          : pushEnabled
+                            ? "Turn off browser notifications"
+                            : "Turn on browser notifications"}
+                      </button>
+                    ) : (
+                      <p className="text-[11px] text-stone-500">Not supported in this browser.</p>
+                    )}
+                  </div>
 
                   <div className="rounded-md border border-stone-200 p-3.5 space-y-2">
           <div className="flex items-start gap-2">
