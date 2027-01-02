@@ -40,12 +40,12 @@ export function AboutYouModal({ open, summary, onClose, onReset }: AboutYouModal
   };
 
   return (
-    <DialogShell labelledBy="about-you-title" onClose={onClose}>
+    <DialogShell labelledBy="about-you-title" onClose={onClose} panelClassName="w-full max-w-3xl max-h-[90vh]">
       <div className="flex items-start justify-between border-b border-stone-200 px-5 py-3.5 bg-stone-50/70">
         <div className="flex items-center gap-2">
-          <Eye className="h-4 w-4 text-stone-700" />
+          <Eye className="h-5 w-5 text-stone-700" />
           <div>
-            <h2 id="about-you-title" className="text-sm font-semibold text-stone-900">
+            <h2 id="about-you-title" className="text-base font-semibold text-stone-900">
               What your agent knows
             </h2>
           </div>
@@ -59,12 +59,12 @@ export function AboutYouModal({ open, summary, onClose, onReset }: AboutYouModal
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto p-5">
-        <div className="rounded-md border border-stone-200 bg-stone-50 p-4">
+      <div className="flex-1 overflow-y-auto p-6">
+        <div className="rounded-md border border-stone-200 bg-stone-50 p-5">
           <ProfileSummaryView summary={summary} />
         </div>
         {summary.sections?.length ? (
-          <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+          <p className="mt-3 text-xs leading-relaxed text-stone-500">
             To change any of this, just tell your agent in chat — it updates what it
             knows from the conversation.
           </p>
@@ -74,25 +74,25 @@ export function AboutYouModal({ open, summary, onClose, onReset }: AboutYouModal
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="mt-3 rounded-md border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+              className="mt-3 rounded-md border border-stone-300 px-3.5 py-2 text-[13px] font-medium text-stone-700 hover:bg-stone-100"
             >
               Reset my agent&apos;s memory
             </button>
           ) : (
-            <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3">
-              <p className="text-[11px] leading-relaxed text-red-800">
+            <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-4">
+              <p className="text-xs leading-relaxed text-red-800">
                 This permanently erases what your agent knows about you. This
                 cannot be undone.
               </p>
               {resetError && (
-                <p className="mt-2 text-[11px] text-red-700">{resetError}</p>
+                <p className="mt-2 text-xs text-red-700">{resetError}</p>
               )}
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
                   disabled={resetting}
-                  className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 disabled:opacity-50"
+                  className="rounded-md border border-stone-300 bg-white px-3.5 py-2 text-[13px] font-medium text-stone-700 disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -100,7 +100,7 @@ export function AboutYouModal({ open, summary, onClose, onReset }: AboutYouModal
                   type="button"
                   onClick={() => void doReset()}
                   disabled={resetting}
-                  className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                  className="rounded-md bg-red-600 px-3.5 py-2 text-[13px] font-medium text-white disabled:opacity-50"
                 >
                   {resetting ? "Resetting…" : "Reset everything"}
                 </button>

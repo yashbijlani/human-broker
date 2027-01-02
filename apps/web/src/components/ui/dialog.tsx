@@ -5,10 +5,12 @@ export function DialogShell({
   labelledBy,
   onClose,
   children,
+  panelClassName = "w-full max-w-xl max-h-[85vh]",
 }: {
   labelledBy: string;
   onClose: () => void;
   children: React.ReactNode;
+  panelClassName?: string;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const restoreFocus = useRef<Element | null>(null);
@@ -63,7 +65,7 @@ export function DialogShell({
         aria-modal="true"
         aria-labelledby={labelledBy}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-lg border border-stone-200 bg-white shadow-xl overflow-hidden"
+        className={`${panelClassName} flex flex-col rounded-lg border border-stone-200 bg-white shadow-xl overflow-hidden`}
       >
         {children}
       </div>

@@ -14,16 +14,16 @@ export function ProfileSummaryView({
   return (
     <div className={compact ? "space-y-2" : "space-y-3.5"}>
       {summary.summary && (
-        <p className="text-[13px] leading-relaxed text-stone-800">
+        <p className="text-[14.5px] leading-relaxed text-stone-800">
           {summary.summary}
         </p>
       )}
       {sections.map((section) => (
         <div key={section.title}>
-          <div className="mb-1 text-[12px] font-semibold text-stone-500">
+          <div className="mb-1 text-[13px] font-semibold text-stone-500">
             {section.title}
           </div>
-          <ul className="list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-stone-700 marker:text-stone-300">
+          <ul className="list-disc space-y-1 pl-4 text-[14.5px] leading-relaxed text-stone-700 marker:text-stone-300">
             {section.items.map((item) => (
               <li key={item}>{item}</li>
             ))}
