@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Eye, RotateCcw, X } from "lucide-react";
+import { Eye, X } from "lucide-react";
 import { api, type ProfileSummary } from "@/lib/api";
 import { ProfileSummaryView } from "@/components/ProfileSummaryView";
 import { DialogShell } from "@/components/ui/dialog";
@@ -48,9 +48,6 @@ export function AboutYouModal({ open, summary, onClose, onReset }: AboutYouModal
             <h2 id="about-you-title" className="text-sm font-semibold text-stone-900">
               What your agent knows
             </h2>
-            <p className="text-[11px] text-stone-500">
-              {summary.display_name} · updated through your conversations
-            </p>
           </div>
         </div>
         <button
@@ -73,12 +70,6 @@ export function AboutYouModal({ open, summary, onClose, onReset }: AboutYouModal
           </p>
         ) : null}
         <div className="mt-5 border-t border-stone-200 pt-4">
-          <div className="flex items-center gap-2">
-            <RotateCcw className="h-3.5 w-3.5 text-stone-500" />
-            <h3 className="text-xs font-medium text-stone-900">
-              Reset what your agent knows
-            </h3>
-          </div>
           {!confirmReset ? (
             <button
               type="button"

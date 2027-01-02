@@ -104,7 +104,11 @@ def _build_profile_summary_cached(
         if summary.lower() in ("", display_name.lower()):
             summary = ""
     hl = _clip(headline or "", 240)
-    if hl.lower() == f"{display_name.lower()} on nameone":
+    _first_name = display_name.split()[0].lower() if display_name.split() else ""
+    if hl.lower() in {
+        f"{display_name.lower()} on nameone",
+        f"member on nameone represented by {_first_name}-agent",
+    }:
         hl = ""
 
     return {

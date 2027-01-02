@@ -78,3 +78,14 @@ describe("AboutYouModal", () => {
   });
 
 });
+
+describe("AboutYouModal header text", () => {
+  it("shows no subtitle, no reset heading, and keeps the reset button", () => {
+    render(<AboutYouModal open summary={summary} onClose={vi.fn()} />);
+    expect(screen.queryByText(/updated through your conversations/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Reset what your agent knows/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Reset my agent's memory/i }),
+    ).toBeInTheDocument();
+  });
+});

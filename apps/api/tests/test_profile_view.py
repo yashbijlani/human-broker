@@ -78,3 +78,15 @@ def test_summary_carries_gender_and_location_tags():
     assert build_profile_summary("# X\n\nGender: non-binary\n", [], "X")["gender"] == "other"
     # No stated gender -> no gender tag value.
     assert build_profile_summary("# X\n\n## Summary\n\nDesigner.\n", [], "X")["gender"] == ""
+
+
+def test_default_member_headline_is_not_projected():
+    md = "# Yash Bijlani\n\n## Summary\n\nSystems engineer.\n"
+    summary = build_profile_summary(
+        md,
+        [],
+        "Yash Bijlani",
+        "Member on NameOne represented by yash-agent",
+    )
+    assert summary["headline"] == ""
+    assert "represented by" not in str(summary)

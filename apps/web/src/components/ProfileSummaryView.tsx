@@ -13,9 +13,6 @@ export function ProfileSummaryView({
 
   return (
     <div className={compact ? "space-y-2" : "space-y-3.5"}>
-      {summary.headline && (
-        <p className="text-[13px] italic text-stone-500">{summary.headline}</p>
-      )}
       {summary.summary && (
         <p className="text-[13px] leading-relaxed text-stone-800">
           {summary.summary}
